@@ -5,6 +5,7 @@ import com.tiffles.travelingtavern.domain.model.characters.CharacterChanges
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.chats.ChatActivity
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
+import com.tiffles.travelingtavern.domain.model.characters.CreatedCharacter
 import com.tiffles.travelingtavern.domain.model.characters.NewCharacter
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
@@ -66,13 +67,16 @@ class FakeCharacterRepository : CharacterRepository {
     var createdAvatar: String? = "New.png"
     var createFailure = CreateCharacterFailure.Failed
 
+    /** Whether [createCharacter] got the picture there too. */
+    var createSavesPicture = true
+
     /** When set, [createCharacter] suspends until it completes. */
     var createGate: CompletableDeferred<Unit>? = null
 
-    override suspend fun createCharacter(character: NewCharacter): Result<String> {
+    override suspend fun createCharacter(character: NewCharacter): Result<CreatedCharacter> {
         createdCharacters += character
         createGate?.await()
-        return createdAvatar?.let { Result.success(it) } ?: Result.failure(CreateCharacterException(createFailure))
+        return createdAvatar?.let { Result.success(CreatedCharacter(it, createSavesPicture)) } ?: Result.failure(CreateCharacterException(createFailure))
     }
 
     val loadedCards = mutableListOf<String>()
@@ -158,7 +162,6 @@ fun character(name: String, id: String = "$name.png", hasGreeting: Boolean? = nu
     name = name,
     avatarUrl = "http://192.0.2.1:8000/thumbnail?type=avatar&file=$id",
     portraitUrl = "http://192.0.2.1:8000/characters/$id",
-    lastChatAt = null,
     hasGreeting = hasGreeting
 )
 

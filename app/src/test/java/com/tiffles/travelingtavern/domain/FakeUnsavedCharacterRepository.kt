@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.domain
 
+import com.tiffles.travelingtavern.domain.model.characters.CreatedCharacter
 import com.tiffles.travelingtavern.domain.model.characters.NewCharacter
 import com.tiffles.travelingtavern.domain.repository.UnsavedCharacterRepository
 
@@ -22,7 +23,7 @@ class FakeUnsavedCharacterRepository : UnsavedCharacterRepository {
         if (!saving) kept = null
     }
 
-    override suspend fun <T> whileSaving(character: NewCharacter, save: suspend () -> Result<T>): Result<T> {
+    override suspend fun whileSaving(character: NewCharacter, save: suspend () -> Result<CreatedCharacter>): Result<CreatedCharacter> {
         kept = character
         saving = true
         return save().also {

@@ -20,6 +20,7 @@ import com.tiffles.travelingtavern.data.settings.ServerCredentials
 import com.tiffles.travelingtavern.di.ApplicationScope
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.repository.LocalNetworkAccess
 import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
 import com.tiffles.travelingtavern.domain.model.session.ParkReason
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -27,6 +28,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import javax.inject.Inject
@@ -44,6 +46,7 @@ class WebViewHolder @Inject constructor(
     private val bridge: BridgeInstaller,
     private val lease: LeaseStateStore,
     private val restarter: AppRestarter,
+    private val localNetwork: LocalNetworkAccess,
     @ApplicationScope private val scope: CoroutineScope
 ) : PageReloader {
     // The WebView holds this wrapper, not an Activity, so no Activity can leak through it.
@@ -115,6 +118,7 @@ class WebViewHolder @Inject constructor(
             observeServerConfig(it)
             observeSillyTavernStart()
             observePageState()
+            observeUnreachable()
             observeReloadPending()
         }
     }
@@ -320,6 +324,17 @@ class WebViewHolder @Inject constructor(
     /** Lets the bridge drop the signed-in account's lists when the page reaches the sign-in page. */
     private fun observePageState() {
         scope.launch { pageState.collect(bridge::onPageState) }
+    }
+
+    /** A server that didn't answer may only be missing Android's local network permission, e.g. after the update to Android 17. */
+    private fun observeUnreachable() {
+        scope.launch {
+            pageState.collectLatest { state ->
+                val baseUrl = loadedBaseUrl
+                if (state != PageState.Error(PageError.Unreachable) || baseUrl == null) return@collectLatest
+                if (localNetwork.isMissingFor(baseUrl)) tracker.onLocalNetworkBlocked()
+            }
+        }
     }
 
     /**

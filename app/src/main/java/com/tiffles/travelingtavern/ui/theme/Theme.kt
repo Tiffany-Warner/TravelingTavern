@@ -12,7 +12,7 @@ import androidx.compose.ui.platform.LocalContext
 
 // Secondary maps to the same amber so NavigationBar's selected-tab indicator
 // (secondaryContainer) uses the accent. Tertiary stays neutral.
-private val DarkColorScheme = darkColorScheme(
+internal val DarkColorScheme = darkColorScheme(
     primary = AmberDark,
     onPrimary = OnAmberDark,
     primaryContainer = AmberContainerDark,

@@ -35,6 +35,13 @@ sealed interface MemoriesCard {
         val first: MemoryFirst? = null
     ) : MemoriesCard {
         val isEmpty: Boolean get() = memories + summaries + trackers + clips == 0
+
+        /** Too few messages for a memory to be worth making, so the card doesn't push for one. */
+        val isFewUncovered: Boolean get() = uncovered in 1..MAX_FEW
+    }
+
+    private companion object {
+        const val MAX_FEW = 4
     }
 }
 

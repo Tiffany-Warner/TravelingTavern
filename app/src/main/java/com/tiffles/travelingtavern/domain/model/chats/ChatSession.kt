@@ -14,7 +14,6 @@ data class TappedMessage(
     val messageId: Int,
     val sendDate: String,
     val senderName: String,
-    val isUser: Boolean,
     val isLatest: Boolean,
     val isHidden: Boolean,
     val isPicture: Boolean = false

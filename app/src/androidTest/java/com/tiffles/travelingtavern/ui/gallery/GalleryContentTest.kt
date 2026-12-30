@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.util.Base64
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +35,7 @@ import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.pictures.GalleryPicture
 import com.tiffles.travelingtavern.ui.chat.pictures.large.LargePictureActions
 import com.tiffles.travelingtavern.ui.chat.pictures.large.LargePictureStatus
+import com.tiffles.travelingtavern.ui.components.PicturesProblem
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -70,6 +72,7 @@ class GalleryContentTest {
                         isKnown = true
                     },
                     onMakePicture = { calls += "make" },
+                    onOpenPictureSettings = { calls += "settings" },
                     onRetry = { calls += "retry" }
                 ),
                 largeActions = LargePictureActions(
@@ -114,6 +117,27 @@ class GalleryContentTest {
     }
 
     @Test
+    fun withPictures_fromAChat_offersToMakeAnother_andTheSettings() {
+        show(GalleryUiState("Ivy", pictures(40), canMakePicture = true, hasPictureSettings = true))
+        text(R.string.gallery_make).assertIsDisplayed().performClick()
+        icon(R.string.character_picture_settings).assertIsDisplayed().performClick()
+        assertEquals(listOf<Any?>("make", "settings"), calls)
+    }
+
+    @Test
+    fun beforePicturesAreSetUp_theSettingsAreMissing() {
+        show(GalleryUiState("Ivy", pictures(3), canMakePicture = true))
+        icon(R.string.character_picture_settings).assertDoesNotExist()
+    }
+
+    @Test
+    fun failed_withoutPictures_onlyOffersRetry() {
+        show(GalleryUiState("Ivy", problem = PicturesProblem.NotLoaded, canMakePicture = true))
+        text(R.string.webview_retry).assertIsDisplayed()
+        text(R.string.gallery_make).assertDoesNotExist()
+    }
+
+    @Test
     fun empty_fromEditCharacter_onlySaysSo() {
         show(GalleryUiState("Ivy", emptyList()))
         text(R.string.gallery_empty, "Ivy").assertIsDisplayed()
@@ -122,7 +146,7 @@ class GalleryContentTest {
 
     @Test
     fun failed_withoutPictures_canBeTriedAgain() {
-        show(GalleryUiState("Ivy", problem = GalleryProblem.NotLoaded))
+        show(GalleryUiState("Ivy", problem = PicturesProblem.NotLoaded))
         composeRule.onAllNodesWithText(string(R.string.gallery_failed)).assertCountEquals(1)
         text(R.string.webview_retry).performClick()
         assertEquals(listOf<Any?>("retry"), calls)
@@ -130,18 +154,28 @@ class GalleryContentTest {
 
     @Test
     fun failed_withPictures_keepsThem() {
-        show(GalleryUiState("Ivy", pictures(3), problem = GalleryProblem.NotLoaded))
+        show(GalleryUiState("Ivy", pictures(3), problem = PicturesProblem.NotLoaded))
         text(R.string.gallery_failed).assertIsDisplayed()
         icon(R.string.gallery_picture, 1, 3).assertIsDisplayed()
-        composeRule.runOnIdle { state = state.copy(problem = GalleryProblem.NotConnected(PageError.Unreachable)) }
+        composeRule.runOnIdle { state = state.copy(problem = PicturesProblem.NotConnected(PageError.Unreachable)) }
         text(R.string.webview_retry).performClick()
         icon(R.string.gallery_picture, 1, 3).assertIsDisplayed()
         assertEquals(listOf<Any?>("retry"), calls)
     }
 
     @Test
+    fun connecting_takesThePlaceOfTheBanner() {
+        show(GalleryUiState("Ivy", pictures(3), isConnecting = true))
+        text(R.string.banner_connecting).assertIsDisplayed()
+        icon(R.string.gallery_picture, 1, 3).assertIsDisplayed()
+        text(R.string.webview_retry).assertDoesNotExist()
+        composeRule.runOnIdle { state = state.copy(pictures = emptyList()) }
+        text(R.string.gallery_empty, "Ivy").assertDoesNotExist()
+    }
+
+    @Test
     fun notConnected_andNothingRead_isNotEmpty() {
-        show(GalleryUiState("Ivy", emptyList(), problem = GalleryProblem.NotConnected(PageError.Unreachable)))
+        show(GalleryUiState("Ivy", emptyList(), problem = PicturesProblem.NotConnected(PageError.Unreachable)))
         text(R.string.webview_retry).assertIsDisplayed()
         text(R.string.gallery_empty, "Ivy").assertDoesNotExist()
     }
@@ -184,7 +218,7 @@ class GalleryContentTest {
         }
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         try {
-            val url = file.toURI().toString()
+            val url = dataUri(file)
             show(pictures(3).map { it.copy(url = url) }.let { GalleryUiState("Ivy", it, open = it[1]) })
             composeRule.waitUntil(5_000) { isLeftEdgeGreen() }
             icon(R.string.gallery_picture, 2, 3).performTouchInput {
@@ -293,4 +327,7 @@ class GalleryContentTest {
         tester.emulateSavedInstanceStateRestore()
         text(R.string.large_picture_number, 3, 3).assertIsDisplayed()
     }
+
+    /** The picture as text: Coil can't open a file: address on Windows. */
+    private fun dataUri(file: File): String = "data:image/png;base64," + Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
 }

@@ -22,6 +22,8 @@ import com.tiffles.travelingtavern.domain.model.voice.VoiceFailure
 import com.tiffles.travelingtavern.domain.model.voice.VoiceSampleFrom
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.ui.components.ErrorLine
+import com.tiffles.travelingtavern.ui.components.SwitchRow
+import com.tiffles.travelingtavern.ui.settings.voice.AnswerSwitchState
 import com.tiffles.travelingtavern.ui.settings.voice.SampleProblem
 import com.tiffles.travelingtavern.ui.settings.voice.VoiceList
 import com.tiffles.travelingtavern.ui.settings.voice.VoicePickActions
@@ -33,6 +35,7 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 @Composable
 fun VoicePickList(list: VoiceList.Loaded, state: VoicePickUiState, actions: VoicePickActions, modifier: Modifier = Modifier) {
     LazyColumn(modifier = modifier.selectableGroup(), contentPadding = PaddingValues(bottom = 8.dp)) {
+        if (state.answers != null) item(contentType = "answers") { AnswerSwitch(state, actions.onAnswers) }
         item(contentType = "from") { VoicesFromLine(state.service, actions.onOpenCharacterVoices) }
         item(contentType = "intro") {
             Text(
@@ -58,6 +61,25 @@ fun VoicePickList(list: VoiceList.Loaded, state: VoicePickUiState, actions: Voic
                 SampleLines(voice.id, state, actions.onOpenCharacterVoices)
             }
         }
+    }
+}
+
+/** Whether the character answers voice notes with one, on the page and in Chat's sheet. Nothing for the default voice, or without voices. */
+@Composable
+fun AnswerSwitch(state: VoicePickUiState, onAnswers: (Boolean) -> Unit) {
+    val answers = state.answers ?: return
+    // Not known yet, or gone.
+    val name = state.characterName?.ifEmpty { null } ?: return
+    val detail = stringResource(R.string.voice_answers_detail, name)
+    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        SwitchRow(
+            label = stringResource(R.string.voice_answers),
+            supporting = if (answers.mayCharge) detail + "\n" + stringResource(R.string.voice_answers_cost) else detail,
+            checked = answers.isOn,
+            onCheckedChange = onAnswers,
+            enabled = !answers.isSaving
+        )
+        answers.problem?.let { VoicePickProblemLine(it) }
     }
 }
 
@@ -101,7 +123,8 @@ private fun VoicePickListPreview() {
         characterName = "Theo",
         service = VoiceService.Kokoro,
         list = list,
-        sampleProblem = SampleProblem("a", VoiceFailure.Unreached, VoiceService.Kokoro)
+        sampleProblem = SampleProblem("a", VoiceFailure.Unreached, VoiceService.Kokoro),
+        answers = AnswerSwitchState(isOn = true)
     )
     TravelingTavernTheme { VoicePickList(list, state, VoicePickActions()) }
 }

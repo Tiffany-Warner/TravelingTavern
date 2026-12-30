@@ -35,6 +35,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -60,6 +61,7 @@ import com.tiffles.travelingtavern.domain.model.chats.RecentChat
 import com.tiffles.travelingtavern.ui.chats.components.ChatLabelLine
 import com.tiffles.travelingtavern.ui.chats.components.ChatOptionsSheet
 import com.tiffles.travelingtavern.ui.components.CharacterAvatar
+import com.tiffles.travelingtavern.ui.components.dialogs.ChatLorebookChoice
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteChatDialog
 import com.tiffles.travelingtavern.ui.components.dialogs.NameDialog
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
@@ -89,6 +91,7 @@ fun ChatsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     val optionsState by viewModel.optionsState.collectAsStateWithLifecycle()
+    val lorebookChoice by viewModel.lorebookChoice.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
     val now by rememberNow()
@@ -125,7 +128,9 @@ fun ChatsScreen(
         onDelete = viewModel::onDelete,
         onDismissOptions = viewModel::onDismissOptions,
         onConfirmDelete = viewModel::onConfirmDelete,
-        onDismissDelete = viewModel::onDismissDelete
+        onDismissDelete = viewModel::onDismissDelete,
+        lorebook = lorebookChoice,
+        onDeleteLorebookChange = viewModel::onDeleteLorebookChange
     )
 }
 
@@ -154,6 +159,8 @@ private fun ChatsEventSnackbars(viewModel: ChatsViewModel, snackbarHostState: Sn
                     if (result == SnackbarResult.ActionPerformed) viewModel.onUndoHide(event.chat)
                 }
                 ChatsEvent.ChatLoading -> snackbarHostState.showSnackbar(resources.getString(R.string.chat_loading))
+                is ChatsEvent.LorebookLeft ->
+                    snackbarHostState.showSnackbar(resources.getString(R.string.chat_delete_lorebook_left, event.name))
                 is ChatsEvent.DeleteFailed -> snackbarHostState.showSnackbar(
                     resources.getString(if (event.busy) R.string.delete_character_busy else R.string.chats_delete_failed)
                 )
@@ -176,6 +183,8 @@ fun ChatsDialogs(
     onDismissOptions: () -> Unit,
     onConfirmDelete: () -> Unit,
     onDismissDelete: () -> Unit,
+    lorebook: ChatLorebookChoice = ChatLorebookChoice(),
+    onDeleteLorebookChange: (Boolean) -> Unit = {},
     zone: ZoneId = ZoneId.systemDefault()
 ) {
     state.optionsFor?.let { chat ->
@@ -210,7 +219,9 @@ fun ChatsDialogs(
             confirmLabel = stringResource(R.string.chats_option_delete),
             isWorking = state.isDeleting,
             onConfirm = onConfirmDelete,
-            onDismiss = onDismissDelete
+            onDismiss = onDismissDelete,
+            lorebook = lorebook,
+            onDeleteLorebookChange = onDeleteLorebookChange
         )
     }
 }
@@ -308,13 +319,13 @@ private fun ChatList(
     onChatLongPress: (RecentChat) -> Unit,
     listState: LazyListState
 ) {
+    chats.firstOrNull()?.let { StayAtTop(firstKey = it.rowKey(0), listState = listState) }
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(vertical = 8.dp)
     ) {
-        // A character can have several chats, so the key is the pair (the position if the file is unknown).
-        itemsIndexed(chats, key = { index, chat -> chat.character.id + "/" + (chat.chatFile ?: "#$index") }) { _, chat ->
+        itemsIndexed(chats, key = { index, chat -> chat.rowKey(index) }) { _, chat ->
             ChatRow(
                 chat = chat,
                 now = now,
@@ -323,6 +334,21 @@ private fun ChatList(
                 onLongClick = { onChatLongPress(chat) }
             )
         }
+    }
+}
+
+/** A character can have several chats, so the key is the pair (the position if the file is unknown). */
+private fun RecentChat.rowKey(index: Int): String = character.id + "/" + (chatFile ?: "#$index")
+
+/**
+ * A new chat, or one with a new message, comes in as the first row ([firstKey]): a list that is at its top
+ * shows it, where the list would keep the old first row in place and leave the new one hidden above it.
+ */
+@Composable
+private fun StayAtTop(firstKey: String, listState: LazyListState) {
+    SideEffect {
+        val shown = listState.layoutInfo.visibleItemsInfo.firstOrNull() ?: return@SideEffect
+        if (shown.index == 0 && shown.key != firstKey) listState.requestScrollToItem(0)
     }
 }
 

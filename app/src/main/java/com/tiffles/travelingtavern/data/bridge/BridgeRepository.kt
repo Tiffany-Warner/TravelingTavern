@@ -42,8 +42,10 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     private val _isReady = MutableStateFlow(false)
     private val _server = MutableStateFlow<String?>(null)
     private val _setupNeeded = MutableStateFlow(false)
+    private val _isChatAtRest = MutableStateFlow(true)
     private val _pictureState = MutableStateFlow(BridgeMessage.PictureState())
     private val _generating = MutableStateFlow(false)
+    private val _isEditing = MutableStateFlow(false)
     private val _stuckPage = MutableStateFlow<StuckPage?>(null)
     private val _openChat = MutableStateFlow<ChatRef?>(null)
     private val _mindRead = MutableStateFlow<ChatMindRead?>(null)
@@ -96,11 +98,17 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
      */
     val setupNeeded: StateFlow<Boolean> = _setupNeeded.asStateFlow()
 
+    /** Visual novel mode's Full screen leaves the face free now (see `VisualNovelRest`); true again on every reload. */
+    val isChatAtRest: StateFlow<Boolean> = _isChatAtRest.asStateFlow()
+
     /** The picture the page is making; none again on every reload. */
     val pictureState: StateFlow<BridgeMessage.PictureState> = _pictureState.asStateFlow()
 
     /** True while SillyTavern is generating (Stop is shown); false again on every reload. */
     val generating: StateFlow<Boolean> = _generating.asStateFlow()
+
+    /** True while a message is open in SillyTavern's editor; false again on every reload. */
+    val isEditing: StateFlow<Boolean> = _isEditing.asStateFlow()
 
     /** What SillyTavern is stuck at, null for nothing; null again on every reload. */
     val stuckPage: StateFlow<StuckPage?> = _stuckPage.asStateFlow()
@@ -143,6 +151,8 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         _server.value = null
         _setupNeeded.value = false
         _generating.value = false
+        _isEditing.value = false
+        _isChatAtRest.value = true
         _pictureState.value = BridgeMessage.PictureState()
         _stuckPage.value = null
         _openChat.value = null
@@ -190,7 +200,9 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.VoiceSettings -> _voiceSettings.value = message.toDomain()
             is BridgeMessage.PictureSettings -> _pictureSettings.value = message.toDomain()
             is BridgeMessage.PictureState -> _pictureState.value = message
+            is BridgeMessage.VisualNovelRest -> _isChatAtRest.value = message.rest
             is BridgeMessage.GenerationState -> _generating.value = message.running
+            is BridgeMessage.EditState -> _isEditing.value = message.editing
             is BridgeMessage.PageStuck -> _stuckPage.value = message.toDomain()
             is BridgeMessage.ChatChanged -> onOpenChat(chatRef(message.characterId, message.chatFile))
             is BridgeMessage.ChatOpened -> onOpenChat(chatRef(message.characterId, message.chatFile))
@@ -212,7 +224,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.Unknown -> Log.d(TAG, "Ignored unknown bridge message type: ${message.type}")
             is BridgeMessage.MessageReceived,
             is BridgeMessage.LorebookEntries, is BridgeMessage.LorebookResult, is BridgeMessage.TokenCount,
-            is BridgeMessage.LorebookAdding, is BridgeMessage.ChatLorebook,
+            is BridgeMessage.LorebookAdding, is BridgeMessage.ChatLorebook, is BridgeMessage.DeletableLorebook,
             is BridgeMessage.PersonaResult, is BridgeMessage.CharacterResult, is BridgeMessage.CharacterCard,
             is BridgeMessage.CharacterDraft, is BridgeMessage.ImportResult, is BridgeMessage.CharacterIds,
             is BridgeMessage.NewChatResult, is BridgeMessage.MindReadResult,
@@ -225,12 +237,14 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.PictureResult, BridgeMessage.PictureStopped, is BridgeMessage.PictureRefused, is BridgeMessage.PictureDescribe,
             is BridgeMessage.PictureChange, is BridgeMessage.PictureSetUp, is BridgeMessage.PictureOpened, is BridgeMessage.PictureDeleted,
             is BridgeMessage.OwnPicture, is BridgeMessage.Gallery, is BridgeMessage.GalleryDeleted,
+            is BridgeMessage.Expressions, is BridgeMessage.ExpressionResult,
+            is BridgeMessage.Emotion, BridgeMessage.EmotionsReady, is BridgeMessage.EmotionsPrepared,
             is BridgeMessage.RealTime, is BridgeMessage.RealTimeResult,
             is BridgeMessage.PresetResult, is BridgeMessage.PresetNames,
             is BridgeMessage.PresetAdding, is BridgeMessage.PresetRules,
             is BridgeMessage.ConnectResult, is BridgeMessage.ExtensionResult,
             is BridgeMessage.ApiConnectResult, is BridgeMessage.ApiResult, is BridgeMessage.ApiModels,
-            is BridgeMessage.MessageTapped, is BridgeMessage.LatestActionTapped,
+            is BridgeMessage.ChatPlace, is BridgeMessage.MessageTapped, is BridgeMessage.LatestActionTapped,
             is BridgeMessage.ChatResult, is BridgeMessage.ImpersonateReady,
             is BridgeMessage.MemoryPreviewResult, is BridgeMessage.MemoryJobResult, is BridgeMessage.MemoryCommandOver,
             is BridgeMessage.MemoryBookChanged, is BridgeMessage.MemoryBook, is BridgeMessage.MessagePicked, is BridgeMessage.ChatDisplay,
@@ -280,6 +294,11 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.PictureDeleted -> if (ok) "pictureDeleted ok" else "pictureDeleted ${error.orEmpty()}"
         is BridgeMessage.Gallery -> if (ok) "gallery ok (${files.size})" else "gallery ${error.orEmpty()}"
         is BridgeMessage.GalleryDeleted -> "galleryDeleted ok=$ok"
+        is BridgeMessage.Expressions -> if (ok) "expressions ok (${files.size})" else "expressions ${error.orEmpty()}"
+        is BridgeMessage.ExpressionResult -> if (ok) "expressionResult ok" else "expressionResult ${error.orEmpty()}"
+        // Not which one.
+        is BridgeMessage.Emotion -> "emotion"
+        is BridgeMessage.EmotionsPrepared -> if (ok) "emotionsPrepared ok" else "emotionsPrepared ${error.orEmpty()}"
         is BridgeMessage.VoiceList -> "voiceList ok=$ok (${voices.size})"
         is BridgeMessage.VoiceModels -> "voiceModels ok=$ok (${models.size})"
         is BridgeMessage.VoiceSample -> "voiceSample ok=$ok"
@@ -297,6 +316,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.PresetNames -> "presetNames ok=$ok hasOld=$hasOld hasNew=$hasNew"
         is BridgeMessage.CharacterIds -> if (ok) "characterIds (${ids.size})" else "characterIds failed"
         is BridgeMessage.GenerationState -> "generationState $running"
+        is BridgeMessage.EditState -> "editState $editing"
         is BridgeMessage.PageStuck -> "pageStuck $cause"
         is BridgeMessage.LeaseState -> "leaseState $state ${reason.orEmpty()}"
         is BridgeMessage.LeaseNotice -> "leaseNotice $kind"

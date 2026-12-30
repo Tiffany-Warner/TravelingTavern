@@ -100,14 +100,14 @@ class RealTimeViewModelTest {
         realTime.saveGate = CompletableDeferred()
         vm.setOn(true)
         assertEquals(open(RealTime(isOn = true), isSaving = true), vm.state)
-        vm.setNoticesAway(false)
+        vm.setOn(false)
         assertEquals("one at a time", listOf("${haru.id} on=true"), realTime.changes)
         realTime.saveGate?.complete(Unit)
         assertEquals(open(RealTime(isOn = true)), vm.state)
 
-        vm.setNoticesAway(false)
-        assertEquals(open(RealTime(isOn = true, noticesAway = false)), vm.state)
-        assertEquals("${haru.id} away=false", realTime.changes.last())
+        vm.setOn(false)
+        assertEquals(open(RealTime()), vm.state)
+        assertEquals("${haru.id} on=false", realTime.changes.last())
     }
 
     @Test
@@ -120,7 +120,7 @@ class RealTimeViewModelTest {
         vm.setOn(false)
         assertEquals(open(home, problem = RealTimeProblem.NotSaved, home = TOKYO, clock = TOKYO), vm.state)
         realTime.result = RealTimeChange.Busy
-        vm.setNoticesAway(false)
+        vm.setOn(false)
         assertEquals(open(home, problem = RealTimeProblem.Busy, home = TOKYO, clock = TOKYO), vm.state)
         realTime.result = RealTimeChange.Saved
         vm.setOn(false)
@@ -185,7 +185,7 @@ class RealTimeViewModelTest {
 
     @Test
     fun `a picked city shows at once, closes the list once saved and moves the clock line then`() = runTest(dispatcher) {
-        realTime.saved = Result.success(RealTime(isOn = true, noticesAway = false))
+        realTime.saved = Result.success(RealTime(isOn = true))
         val vm = viewModel()
         vm.open()
         vm.onChooseHome()
@@ -194,7 +194,7 @@ class RealTimeViewModelTest {
         val closings = closings(vm)
         realTime.saveGate = CompletableDeferred()
         vm.setHome(OSAKA)
-        val osaka = RealTime(isOn = true, noticesAway = false, zone = "Asia/Tokyo", city = "Osaka")
+        val osaka = RealTime(isOn = true, zone = "Asia/Tokyo", city = "Osaka")
         assertEquals(open(osaka, isSaving = true, home = OSAKA).copy(isChoosingHome = true), vm.state)
         vm.setHome(TOKYO)
         assertEquals("one at a time", listOf("${haru.id} home=Asia/Tokyo/Osaka"), realTime.changes)
@@ -208,7 +208,7 @@ class RealTimeViewModelTest {
         vm.setHome(null)
         vm.onScreenResumed()
         assertEquals("${haru.id} home=null/null", realTime.changes.last())
-        assertEquals(open(RealTime(isOn = true, noticesAway = false)), vm.state)
+        assertEquals(open(RealTime(isOn = true)), vm.state)
     }
 
     @Test
@@ -336,6 +336,28 @@ class RealTimeViewModelTest {
         realTime.result = RealTimeChange.Newer
         vm.setOn(false)
         assertNull(vm.state.clockCity)
+    }
+
+    @Test
+    fun `whether it is on is what the card has, and unknown before and with a newer version's setting`() = runTest(dispatcher) {
+        val vm = viewModel()
+        backgroundScope.launch(dispatcher) { vm.isOn.collect {} }
+        assertNull(vm.isOn.value)
+        realTime.inPage = Result.success(RealTime(isOn = false))
+        vm.onScreenShown()
+        assertEquals(false, vm.isOn.value)
+
+        realTime.saved = Result.success(RealTime(isOn = false))
+        vm.open()
+        realTime.saveGate = CompletableDeferred()
+        vm.setOn(true)
+        assertEquals("not saved yet", false, vm.isOn.value)
+        realTime.saveGate?.complete(Unit)
+        assertEquals(true, vm.isOn.value)
+
+        realTime.inPage = Result.success(RealTime(isNewer = true))
+        vm.onScreenShown()
+        assertNull(vm.isOn.value)
     }
 
     @Test

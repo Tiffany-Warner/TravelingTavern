@@ -4,13 +4,26 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * The app's theme colors for the clean chat layout, set by the app shell whenever the theme
- * changes and re-sent to the page after every load. Main thread only.
+ * The app's theme colors, text size and visual novel mode for the clean chat layout, set by the app shell whenever they
+ * change and re-sent to the page after every load. Main thread only.
  */
 @Singleton
 class PageThemeStore @Inject constructor() {
     var theme: PageTheme? = null
+
+    /** What the size of messages' text is multiplied by; null until the saved choice has been read. */
+    var textScale: Double? = null
+
+    /** Visual novel mode's look; null while the page looks as without it. */
+    var visualNovel: PageVisualNovel? = null
 }
+
+/**
+ * How the page looks in visual novel mode, over the picture the app draws behind it. [immersion]: text without boxes. [full]: text up
+ * to the page's top edge, except at rest; else, and at rest, from [top] (dp) down. [tint]: the character's color as `#rrggbb`.
+ * [typing]: the keyboard is open; never together with [full], and the row under the newest message is away.
+ */
+data class PageVisualNovel(val immersion: Boolean, val full: Boolean, val top: Int, val tint: String, val typing: Boolean = false)
 
 /**
  * [colors] maps a camelCase name (e.g. `primaryContainer`) to `#rrggbb`; the page turns it into

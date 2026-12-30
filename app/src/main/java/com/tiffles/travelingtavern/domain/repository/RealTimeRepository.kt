@@ -16,9 +16,6 @@ interface RealTimeRepository {
     /** Turns it [on] or off for [characterId]; everything else in the card stays. */
     suspend fun setOn(characterId: String, on: Boolean): RealTimeChange
 
-    /** Whether [characterId] is told how long the user was away. */
-    suspend fun setNoticesAway(characterId: String, on: Boolean): RealTimeChange
-
     /** Where [characterId] lives: [city]'s time, or the user's own when null. */
     suspend fun setHome(characterId: String, city: City?): RealTimeChange
 }

@@ -41,6 +41,7 @@ import com.tiffles.travelingtavern.ui.settings.voice.VoiceList
 import com.tiffles.travelingtavern.ui.settings.voice.VoicePickActions
 import com.tiffles.travelingtavern.ui.settings.voice.VoicePickUiState
 import com.tiffles.travelingtavern.ui.settings.voice.VoicePickViewModel
+import com.tiffles.travelingtavern.ui.settings.voice.components.AnswerSwitch
 import com.tiffles.travelingtavern.ui.settings.voice.components.DefaultVoiceRow
 import com.tiffles.travelingtavern.ui.settings.voice.components.NoPhoneVoices
 import com.tiffles.travelingtavern.ui.settings.voice.components.VoiceLoading
@@ -74,7 +75,8 @@ fun CharacterVoiceSheetHost(
             onToggleSample = viewModel::toggleSample,
             onSave = viewModel::save,
             onRetry = viewModel::loadVoices,
-            onOpenCharacterVoices = onOpenCharacterVoices
+            onOpenCharacterVoices = onOpenCharacterVoices,
+            onAnswers = viewModel::setAnswers
         )
     )
 }
@@ -97,7 +99,10 @@ fun CharacterVoiceSheetContent(use: VoiceSheetUse, state: VoicePickUiState, acti
             modifier = Modifier.padding(horizontal = 16.dp).semantics { heading() }
         )
         // The list scrolls it along.
-        if (state.list !is VoiceList.Loaded) VoicesFromLine(state.service, actions.onOpenCharacterVoices)
+        if (state.list !is VoiceList.Loaded) {
+            AnswerSwitch(state, actions.onAnswers)
+            VoicesFromLine(state.service, actions.onOpenCharacterVoices)
+        }
         when (val list = state.list) {
             VoiceList.Loading -> Box(Modifier.fillMaxWidth().height(PLACEHOLDER_HEIGHT)) { VoiceLoading() }
             VoiceList.None -> Box(Modifier.weight(1f, fill = false).heightIn(max = PLACEHOLDER_HEIGHT)) { NoPhoneVoices() }

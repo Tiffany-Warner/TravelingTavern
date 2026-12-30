@@ -213,6 +213,20 @@ class PageStateTrackerTest {
     }
 
     @Test
+    fun `a blocked local network replaces only an unreachable server`() {
+        tracker.onPageStarted(URL)
+        tracker.onLocalNetworkBlocked()
+        assertEquals(PageState.Loading, tracker.state.value)
+
+        tracker.onMainFrameError(PageError.Unreachable, url = URL)
+        tracker.onLocalNetworkBlocked()
+        assertEquals(PageState.Error(PageError.LocalNetworkBlocked), tracker.state.value)
+
+        tracker.onLoadRequested()
+        assertEquals(PageState.Loading, tracker.state.value)
+    }
+
+    @Test
     fun `didn't start never replaces another state`() {
         tracker.onPageStarted(URL)
         tracker.onNotStarted()

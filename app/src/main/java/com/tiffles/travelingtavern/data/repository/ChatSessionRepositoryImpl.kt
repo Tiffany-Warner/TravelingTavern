@@ -6,6 +6,7 @@ import com.tiffles.travelingtavern.data.bridge.BridgeReply
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.domain.model.chats.ChatActionResult
+import com.tiffles.travelingtavern.domain.model.chats.ChatPlace
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.chats.LatestActionTap
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
@@ -36,6 +37,8 @@ class ChatSessionRepositoryImpl @Inject constructor(
 ) : ChatSessionRepository {
 
     override val generating: Flow<Boolean> = bridge.generating
+
+    override val isEditing: Flow<Boolean> = bridge.isEditing
     override val stuckPage: Flow<StuckPage?> = bridge.stuckPage
 
     override val messageTaps: Flow<TappedMessage> =
@@ -93,6 +96,9 @@ class ChatSessionRepositoryImpl @Inject constructor(
         client.stopGeneration()
     }
 
+    override suspend fun finishEdit(save: Boolean): ChatActionResult =
+        request(ACTION_TIMEOUT) { requestId -> client.finishEdit(requestId, save) }
+
     override suspend fun startNewChat(deleteCurrent: Boolean, characterId: String): ChatActionResult =
         request(NEW_CHAT_TIMEOUT) { requestId -> client.newChat(requestId, deleteCurrent, characterId) }
 
@@ -100,13 +106,11 @@ class ChatSessionRepositoryImpl @Inject constructor(
         client.reloadChat()
     }
 
-    // The page's CSS pixels are dp: the WebView keeps its default zoom.
-    override suspend fun revealMessage(messageId: Int, coveredDp: Int) {
-        client.revealMessage(messageId, coveredDp)
-    }
+    override val places: Flow<ChatPlace> =
+        bridge.messages.filterIsInstance<BridgeMessage.ChatPlace>().map { ChatPlace(ChatRef(it.characterId, it.chatFile), it.place) }
 
-    override suspend fun endReveal() {
-        client.endReveal()
+    override suspend fun followPlace(chat: ChatRef, place: String?) {
+        client.followPlace(chat.characterId, chat.chatFile, place)
     }
 
     /**
@@ -141,7 +145,6 @@ class ChatSessionRepositoryImpl @Inject constructor(
         messageId = messageId,
         sendDate = sendDate,
         senderName = name,
-        isUser = isUser,
         isLatest = isLatest,
         isHidden = isHidden,
         isPicture = isPicture

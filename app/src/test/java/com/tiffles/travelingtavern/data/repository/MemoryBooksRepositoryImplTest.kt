@@ -6,6 +6,7 @@ import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.domain.model.chats.OpenChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksAvailability
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksDisplay
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreview
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreviewAnswer
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
@@ -31,6 +32,7 @@ import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.test.TestScope
@@ -229,7 +231,7 @@ class MemoryBooksRepositoryImplTest {
     private fun summaries(id: Int, kind: String = """"tier":"Arc","level":1""") = bridge.onRawMessage(
         """{"v":1,"type":"summaryPreview","id":$id,$kind,"choices":true,"saved":1,"leftOver":2,""" +
             """"cards":[{"index":0,"heading":"Arc 1","title":"T","content":"C","keywords":["a"],"keep":true,""" +
-            """"sources":[{"title":"[001] - One","excerpt":"Text"}]}],""" +
+            """"sources":[{"title":"[001] - One"}]}],""" +
             """"chat":{"characterId":"Mara.png","chatFile":"Mara - 1","name":"Mara"}}"""
     )
 
@@ -511,5 +513,44 @@ class MemoryBooksRepositoryImplTest {
         assertTrue(repository.available.value)
         bridge.onPageStarted()
         assertFalse(repository.available.value)
+    }
+
+    @Test
+    fun `the chat's three switches are read and saved, each as itself`() = runTest {
+        var line = true
+        var jump = false
+        val reply: (String) -> Boolean = { id ->
+            bridge.onRawMessage("""{"v":1,"type":"chatDisplay","requestId":"$id","ok":true,"line":$line,"jumpButton":$jump,"clipButton":false}""")
+            true
+        }
+        coEvery { client.requestChatDisplay(any()) } answers { reply(firstArg()) }
+        coEvery { client.setChatDisplay(any(), any(), any(), any()) } answers {
+            line = secondArg()
+            jump = thirdArg()
+            reply(firstArg())
+        }
+        val repository = repository()
+
+        assertEquals(MemoryBooksDisplay(line = true, jumpButton = false, clipButton = false), repository.display().getOrThrow())
+        val changed = MemoryBooksDisplay(line = false, jumpButton = true, clipButton = false)
+        assertEquals(changed, repository.setDisplay(changed).getOrThrow())
+        coVerify { client.setChatDisplay(any(), line = false, jumpButton = true, clipButton = false) }
+
+        coEvery { client.requestChatDisplay(any()) } answers {
+            bridge.onRawMessage("""{"v":1,"type":"chatDisplay","requestId":"${firstArg<String>()}","ok":false}""")
+            true
+        }
+        assertEquals(MemoryBooksFailure.Failed, failureOf(repository.display()))
+    }
+
+    @Test
+    fun `a message tapped while choosing is passed on`() = runTest {
+        val picked = mutableListOf<Int>()
+        val repository = repository()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.pickedMessages.collect { picked += it } }
+
+        bridge.onRawMessage("""{"v":1,"type":"messagePicked","id":12}""")
+
+        assertEquals(listOf(12), picked)
     }
 }

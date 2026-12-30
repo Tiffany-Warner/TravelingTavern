@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -23,7 +25,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -41,17 +43,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.pictures.GalleryPicture
 import com.tiffles.travelingtavern.ui.chat.pictures.large.LargePictureActions
 import com.tiffles.travelingtavern.ui.chat.pictures.large.LargePictureEffects
-import com.tiffles.travelingtavern.ui.components.ConnectionBanner
+import com.tiffles.travelingtavern.ui.components.ConnectingBanner
 import com.tiffles.travelingtavern.ui.components.EmptyState
-import com.tiffles.travelingtavern.ui.components.InlineBanner
+import com.tiffles.travelingtavern.ui.components.FormBottomBar
+import com.tiffles.travelingtavern.ui.components.PicturesProblem
+import com.tiffles.travelingtavern.ui.components.PicturesProblemBanner
 import com.tiffles.travelingtavern.ui.gallery.components.GalleryGrid
 import com.tiffles.travelingtavern.ui.gallery.components.GalleryPager
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -61,6 +64,7 @@ data class GalleryActions(
     val onBack: () -> Unit = {},
     val onOpen: (GalleryPicture) -> Unit = {},
     val onMakePicture: () -> Unit = {},
+    val onOpenPictureSettings: () -> Unit = {},
     val onRetry: () -> Unit = {},
     val onOpenServerSettings: () -> Unit = {},
     val onOpenFullSillyTavern: () -> Unit = {}
@@ -71,17 +75,29 @@ data class GalleryActions(
 fun GalleryScreen(
     onBack: () -> Unit,
     onMakePicture: () -> Unit,
+    onOpenPictureSettings: (characterId: String) -> Unit,
     onOpenServerSettings: () -> Unit,
     onOpenFullSillyTavern: () -> Unit,
     viewModel: GalleryViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.load() }
+    LifecycleStartEffect(viewModel) {
+        viewModel.onShown()
+        onStopOrDispose { viewModel.onHidden() }
+    }
     LargePictureEffects(viewModel.events, snackbarHostState)
     GalleryContent(
         state = state,
-        actions = GalleryActions(onBack, viewModel::open, onMakePicture, viewModel::retry, onOpenServerSettings, onOpenFullSillyTavern),
+        actions = GalleryActions(
+            onBack = onBack,
+            onOpen = viewModel::open,
+            onMakePicture = onMakePicture,
+            onOpenPictureSettings = { onOpenPictureSettings(viewModel.characterId) },
+            onRetry = viewModel::retry,
+            onOpenServerSettings = onOpenServerSettings,
+            onOpenFullSillyTavern = onOpenFullSillyTavern
+        ),
         largeActions = LargePictureActions(
             onBack = viewModel::close,
             onSave = viewModel::save,
@@ -129,23 +145,8 @@ private fun GalleryPage(
 ) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        if (state.name.isEmpty()) stringResource(R.string.gallery_title) else stringResource(R.string.gallery_title_of, state.name),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = actions.onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.chat_back))
-                    }
-                }
-            )
-        },
+        topBar = { GalleryTopBar(state, actions) },
+        bottomBar = { if (state.showsMakePicture) MakePictureBar(actions.onMakePicture) },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         Column(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
@@ -153,36 +154,68 @@ private fun GalleryPage(
             val pictures = state.pictures
             when {
                 !pictures.isNullOrEmpty() -> GalleryGrid(pictures, state.reads, actions.onOpen, grid, lastSeen, onSeen)
-                state.problem == GalleryProblem.NotLoaded ->
+                state.problem == PicturesProblem.NotLoaded ->
                     EmptyState(stringResource(R.string.gallery_failed), stringResource(R.string.webview_retry), actions.onRetry)
-                state.problem != null -> Unit
+                state.problem != null || (state.isConnecting && pictures != null) -> Unit
                 pictures == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                else -> NoPictures(state.name, actions.onMakePicture.takeIf { state.canMakePicture })
+                else -> NoPictures(state.name)
             }
         }
     }
 }
 
-/** What went wrong, above the pictures that were read before. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ProblemBanner(state: GalleryUiState, actions: GalleryActions) {
-    val modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 8.dp)
-    when (val problem = state.problem) {
-        is GalleryProblem.NotConnected ->
-            ConnectionBanner(problem.error, actions.onRetry, actions.onOpenServerSettings, actions.onOpenFullSillyTavern, modifier)
-        GalleryProblem.NotLoaded -> if (!state.pictures.isNullOrEmpty()) {
-            InlineBanner(
-                modifier = modifier,
-                actions = { TextButton(onClick = actions.onRetry) { Text(stringResource(R.string.webview_retry)) } }
-            ) { Text(stringResource(R.string.gallery_failed), style = MaterialTheme.typography.bodyMedium) }
+private fun GalleryTopBar(state: GalleryUiState, actions: GalleryActions) = TopAppBar(
+    title = {
+        Text(
+            if (state.name.isEmpty()) stringResource(R.string.gallery_title) else stringResource(R.string.gallery_title_of, state.name),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.semantics { heading() }
+        )
+    },
+    navigationIcon = {
+        IconButton(onClick = actions.onBack) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.chat_back))
         }
-        null -> Unit
+    },
+    actions = {
+        if (state.hasPictureSettings) {
+            IconButton(onClick = actions.onOpenPictureSettings) {
+                Icon(painterResource(R.drawable.ic_tune), contentDescription = stringResource(R.string.character_picture_settings))
+            }
+        }
+    }
+)
+
+@Composable
+private fun MakePictureBar(onMake: () -> Unit) = FormBottomBar {
+    Button(onClick = onMake, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Text(stringResource(R.string.gallery_make))
     }
 }
 
-/** [onMake]: null where no picture can be asked for. */
+/** What went wrong, above the pictures that were read before; without any, an error of SillyTavern's shows in their place. */
 @Composable
-private fun NoPictures(name: String, onMake: (() -> Unit)?) {
+private fun ProblemBanner(state: GalleryUiState, actions: GalleryActions) {
+    val modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 8.dp)
+    // Without pictures, the progress circle shows.
+    if (state.isConnecting && state.pictures != null) return ConnectingBanner(modifier)
+    val problem = state.problem ?: return
+    if (problem == PicturesProblem.NotLoaded && state.pictures.isNullOrEmpty()) return
+    PicturesProblemBanner(
+        problem = problem,
+        failed = stringResource(R.string.gallery_failed),
+        onRetry = actions.onRetry,
+        onOpenServerSettings = actions.onOpenServerSettings,
+        onOpenFullSillyTavern = actions.onOpenFullSillyTavern,
+        modifier = modifier
+    )
+}
+
+@Composable
+private fun NoPictures(name: String) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
@@ -194,7 +227,6 @@ private fun NoPictures(name: String, onMake: (() -> Unit)?) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
-        if (onMake != null) Button(onClick = onMake, shape = MaterialTheme.shapes.small) { Text(stringResource(R.string.gallery_make)) }
     }
 }
 
@@ -204,7 +236,7 @@ private val previewPictures = List(8) { GalleryPicture("$it", "$it", "") }
 @Preview(name = "Pictures · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun GalleryPreview() = TravelingTavernTheme {
-    GalleryContent(GalleryUiState("Ivy", previewPictures), GalleryActions(), LargePictureActions())
+    GalleryContent(GalleryUiState("Ivy", previewPictures, canMakePicture = true, hasPictureSettings = true), GalleryActions(), LargePictureActions())
 }
 
 @Preview(name = "Empty", showBackground = true)
@@ -217,12 +249,12 @@ private fun GalleryEmptyPreview() = TravelingTavernTheme {
 @Composable
 private fun GalleryOfflinePreview() = TravelingTavernTheme {
     GalleryContent(
-        GalleryUiState("Ivy", previewPictures, problem = GalleryProblem.NotConnected(PageError.Unreachable)), GalleryActions(), LargePictureActions()
+        GalleryUiState("Ivy", previewPictures, problem = PicturesProblem.NotConnected(PageError.Unreachable)), GalleryActions(), LargePictureActions()
     )
 }
 
 @Preview(name = "Failed", showBackground = true)
 @Composable
 private fun GalleryFailedPreview() = TravelingTavernTheme {
-    GalleryContent(GalleryUiState("Ivy", problem = GalleryProblem.NotLoaded), GalleryActions(), LargePictureActions())
+    GalleryContent(GalleryUiState("Ivy", problem = PicturesProblem.NotLoaded), GalleryActions(), LargePictureActions())
 }

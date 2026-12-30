@@ -28,6 +28,11 @@ class AppForegroundTracker @Inject constructor() : DefaultLifecycleObserver {
     /** Emits each time the app comes back from the background (not on the first start). */
     val returns: SharedFlow<Unit> = _returns.asSharedFlow()
 
+    /** How often the app went to the background: a change tells that it was left, also when it is back by now. */
+    @Volatile
+    var timesLeft: Int = 0
+        private set
+
     /** Call once, on the main thread, from `Application.onCreate`. */
     fun start() {
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
@@ -42,6 +47,7 @@ class AppForegroundTracker @Inject constructor() : DefaultLifecycleObserver {
     }
 
     override fun onStop(owner: LifecycleOwner) {
+        timesLeft++
         _isForeground.value = false
         hasBeenInBackground = true
     }

@@ -12,6 +12,7 @@ import com.tiffles.travelingtavern.data.media.PictureEncoder
 import com.tiffles.travelingtavern.data.media.PictureShape
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.personas.CreatedPersona
 import com.tiffles.travelingtavern.domain.model.personas.Persona
 import com.tiffles.travelingtavern.domain.model.personas.PersonaChanges
 import com.tiffles.travelingtavern.domain.repository.PersonaException
@@ -63,19 +64,20 @@ class PersonaRepositoryImpl @Inject constructor(
         return if (persona != null) Result.success(persona.toDomain()) else failure(answer)
     }
 
-    override suspend fun create(changes: PersonaChanges): Result<String> {
+    override suspend fun create(changes: PersonaChanges): Result<CreatedPersona> {
         val input = changes.toInput().getOrElse { return Result.failure(it) }
-        val reply = request { client.createPersona(it, input) }
+        val reply = request(WRITE_TIMEOUT) { client.createPersona(it, input) }
         // No answer in time: SillyTavern may still have created it, so a retry could make a second.
         if (reply == BridgeReply.TimedOut) return Result.failure(PersonaException(PersonaFailure.MaybeSaved))
         val answer = (reply as BridgeReply.Answered).message
-        val avatarId = (answer as? BridgeMessage.PersonaResult)?.takeIf { it.ok }?.avatarId
-        return if (avatarId != null) Result.success(avatarId) else failure(answer)
+        val created = (answer as? BridgeMessage.PersonaResult)?.takeIf { it.ok }
+        val avatarId = created?.avatarId ?: return failure(answer)
+        return Result.success(CreatedPersona(avatarId, created.pictureSaved))
     }
 
     override suspend fun save(avatarId: String, changes: PersonaChanges): Result<Unit> {
         val input = changes.toInput().getOrElse { return Result.failure(it) }
-        return ask { client.savePersona(it, avatarId, input) }.toResult()
+        return ask(WRITE_TIMEOUT) { client.savePersona(it, avatarId, input) }.toResult()
     }
 
     override suspend fun delete(avatarId: String): Result<Unit> =
@@ -132,8 +134,10 @@ class PersonaRepositoryImpl @Inject constructor(
         private const val TAG = "PersonaRepository"
         private const val ERROR_NOT_FOUND = "notFound"
 
-        /** Longer than lorebook actions: create and save may upload a picture first. */
         val ACTION_TIMEOUT = 20.seconds
+
+        /** Create and save may upload a picture, and then wait until SillyTavern's settings are saved. */
+        val WRITE_TIMEOUT = 60.seconds
         val REFRESH_TIMEOUT = 15.seconds
     }
 }

@@ -4,7 +4,7 @@
 //
 // While it is on for a character, every reply's request gets one short hidden note with the day and time, and
 // with how long the user was away. The note is worked out anew for each request, only ever in this page's memory,
-// and taken away once the request is complete. The switches are saved in the character's card. Nothing here
+// and taken away once the request is complete. The switch is saved in the character's card. Nothing here
 // starts a reply.
 //
 // Time prompts: the user can change what the model is told to do with the time (app-prompts.js, which comes
@@ -97,12 +97,12 @@
 
     /**
      * The whole note. [facts]: `now` (ms), `userZone`, `characterZone` (null: the user's), `messages` with
-     * `readTime` (see [timeAway]), `noticesAway`, and the two prompts `timePrompt` and `awayPrompt`.
+     * `readTime` (see [timeAway]), and the two prompts `timePrompt` and `awayPrompt`.
      */
     function buildNote(facts) {
         const theirs = characterClock(facts.characterZone, facts.userZone, facts.now);
         const yours = clockIn(facts.userZone, facts.now);
-        const away = facts.noticesAway ? timeAway(facts.messages, facts.now, facts.readTime) : null;
+        const away = timeAway(facts.messages, facts.now, facts.readTime);
         const parts = ['Real time for {{char}}: ' + theirs.date + ' at ' + theirs.time + ', ' + partOfDay(theirs.hour) + '.'];
         if (theirs.date !== yours.date || theirs.time !== yours.time) parts.push('For {{user}} it is ' + yours.weekday + ' ' + yours.time + '.');
         if (away) parts.push(away.charAt(0).toUpperCase() + away.slice(1) + " passed before {{user}}'s newest message.", facts.awayPrompt);
@@ -126,6 +126,8 @@
         let isListening = false;
         /** A reply's request is being put together, so its note is needed until that is complete. */
         let isReplyStarting = false;
+        /** That request writes the user's message, not the character's: it gets no note. */
+        let isForUser = false;
         /** When each background request being put together started. No reply gets a note meanwhile. */
         let quietStarts = [];
         /** The prompts as they were when the latest reply's request started: that reply keeps them. */
@@ -154,7 +156,7 @@
         function settingFrom(saved) {
             const own = isObject(saved) && saved.v === VERSION ? saved : {};
             const text = function (value) { return typeof value === 'string' && value ? value : null; };
-            return { v: VERSION, on: own.on === true, zone: text(own.zone), city: text(own.city), away: own.away !== false };
+            return { v: VERSION, on: own.on === true, zone: text(own.zone), city: text(own.city) };
         }
 
         function isSame(a, b) {
@@ -171,7 +173,7 @@
 
         /** The note for a request that starts now, or '' for none. */
         function noteNow(ctx) {
-            if (ctx[S.context.groupId]) return '';
+            if (isForUser || ctx[S.context.groupId]) return '';
             const card = ctx[S.context.characters][ctx[S.context.characterId]];
             const setting = settingFrom(savedIn(card));
             if (!setting.on) return '';
@@ -182,7 +184,6 @@
                 // A picture that was made isn't somebody who wrote.
                 messages: (ctx[S.context.chat] || []).filter(function (message) { return !kit.isPicture(message); }),
                 readTime: function (message) { return ctx[N.readTime](message[S.message.sendDate]).valueOf(); },
-                noticesAway: setting.away,
                 timePrompt: texts.time,
                 awayPrompt: texts.away,
             });
@@ -232,6 +233,7 @@
                 return;
             }
             isReplyStarting = true;
+            isForUser = type === T.impersonate;
             texts = currentTexts();
             if (isQuietRunning()) clearNote(); else showNote();
         }
@@ -296,7 +298,7 @@
                     if (!card) return;
                     const saved = savedIn(card);
                     const setting = settingFrom(saved);
-                    Object.assign(answer, { ok: true, isNewer: isNewer(saved), on: setting.on, zone: setting.zone, city: setting.city, away: setting.away });
+                    Object.assign(answer, { ok: true, isNewer: isNewer(saved), on: setting.on, zone: setting.zone, city: setting.city });
                     if (fresh) answer.about = aboutIn(card);
                 })
                 .catch(function (e) { kit.postError('Real time not read: ' + (e && e.name)); })
@@ -331,7 +333,7 @@
         }
 
         /**
-         * Saves [change] (any of `on`, `away`, `zone` and `city`) in character [characterId]'s card and leaves
+         * Saves [change] (any of `on`, `zone` and `city`) in character [characterId]'s card and leaves
          * the rest of the setting and of the card as it is. Answers `realTimeResult` tagged [requestId]: ok once
          * the card, read again, has it. Always answers within WRITE_LIMIT_MS, so a request that hangs holds up nothing after it.
          */

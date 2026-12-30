@@ -5,9 +5,11 @@ import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.FakeCharacterRepository
 import com.tiffles.travelingtavern.domain.FakeChatSessionRepository
 import com.tiffles.travelingtavern.domain.FakeLeaseRepository
+import com.tiffles.travelingtavern.domain.FakeLorebookRepository
 import com.tiffles.travelingtavern.domain.FakePersonaRepository
 import com.tiffles.travelingtavern.domain.FakeUnsentTextRepository
 import com.tiffles.travelingtavern.domain.character
+import com.tiffles.travelingtavern.domain.model.chats.ChatPlace
 import com.tiffles.travelingtavern.domain.model.chats.StuckPage
 import com.tiffles.travelingtavern.domain.persona
 import com.tiffles.travelingtavern.domain.model.chats.ChatActionResult
@@ -16,6 +18,7 @@ import com.tiffles.travelingtavern.domain.model.chats.LatestActionTap
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
 import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
 import com.tiffles.travelingtavern.domain.model.chats.OpenChat
+import com.tiffles.travelingtavern.domain.model.lorebooks.DeletableLorebook
 import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.chats.SceneAction
@@ -63,6 +66,7 @@ class ChatViewModelTest {
     }
 
     private val unsentTexts = FakeUnsentTextRepository()
+    private val lorebooks = FakeLorebookRepository()
 
     private fun createViewModel(chatFile: String? = null, saved: Map<String, Any?> = emptyMap()) {
         savedState = SavedStateHandle(
@@ -71,7 +75,7 @@ class ChatViewModelTest {
                 Routes.FullScreen.Chat.ARG_CHAT_FILE to chatFile
             ) + saved
         )
-        viewModel = ChatViewModel(savedState, repository, chat, GetMessageActionsUseCase(), personas, lease, unsentTexts)
+        viewModel = ChatViewModel(savedState, repository, chat, GetMessageActionsUseCase(), personas, lease, unsentTexts, lorebooks)
     }
 
     private fun TestScope.collectState() {
@@ -375,6 +379,31 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `restart deletes the chosen lorebook of this chat once the new chat started, and not after a failure`() = runTest {
+        lorebooks.deletable = DeletableLorebook.Unused("Harbor", memories = 9, otherEntries = 0)
+        openReadyChat(chatFile = "Tide Pods - 1")
+        val events = collectEvents()
+
+        chat.newChatResult = ChatActionResult.Failed
+        viewModel.onRestartChat()
+        viewModel.onDeleteLorebookChange(true)
+        viewModel.onConfirm()
+        assertTrue(lorebooks.deleted.isEmpty())
+
+        chat.newChatResult = ChatActionResult.Done()
+        viewModel.onRestartChat()
+        viewModel.onConfirm()
+        assertTrue(lorebooks.deleted.isEmpty())
+
+        viewModel.onRestartChat()
+        viewModel.onDeleteLorebookChange(true)
+        viewModel.onConfirm()
+        assertEquals(listOf("Harbor"), lorebooks.deleted)
+        assertEquals(ChatRef("Tide Pods.png", "Tide Pods - 1"), lorebooks.deletableReads.last())
+        assertEquals(listOf<ChatEvent>(ChatEvent.ActionFailed), events)
+    }
+
+    @Test
     fun `a send refused because the page shows another character puts the text back and says it didn't work`() = runTest {
         openReadyChat()
         val events = collectEvents()
@@ -526,6 +555,61 @@ class ChatViewModelTest {
         assertEquals("Tide Pods - branch", savedState.get<String>(ChatViewModel.KEY_FOLLOWED_CHAT_FILE))
     }
 
+    // -- The place in the chat
+
+    private val currentChat = ChatRef("Tide Pods.png", "current")
+
+    @Test
+    fun `a chat opened from a list stays where SillyTavern put it`() = runTest {
+        openReadyChat()
+
+        assertEquals(listOf(ChatPlace(currentChat, null)), chat.followed)
+    }
+
+    @Test
+    fun `after a page reload the chat goes back to the message that was read`() = runTest {
+        openReadyChat()
+        viewModel.onScreenVisible(true)
+        chat.pageChat.value = ownChat
+        chat.places.emit(ChatPlace(currentChat, "place 1"))
+        chat.places.emit(ChatPlace(currentChat, "place 2"))
+        chat.followed.clear()
+
+        chat.pageChat.value = null
+
+        assertEquals(listOf(ChatPlace(currentChat, "place 2")), chat.followed)
+    }
+
+    @Test
+    fun `after process death the place is still known, but not in another chat`() = runTest {
+        openReadyChat()
+        chat.places.emit(ChatPlace(currentChat, "place 1"))
+        val saved = savedState.keys().associateWith { savedState.get<Any?>(it) }
+
+        chat = FakeChatSessionRepository()
+        createViewModel(saved = saved)
+        assertEquals(listOf(ChatPlace(currentChat, "place 1")), chat.followed)
+
+        chat = FakeChatSessionRepository()
+        createViewModel(saved = saved + ("followedChatFile" to "other"))
+        assertEquals(listOf(ChatPlace(ChatRef("Tide Pods.png", "other"), null)), chat.followed)
+    }
+
+    @Test
+    fun `the end of the chat and another chat's place are not gone back to`() = runTest {
+        openReadyChat()
+        viewModel.onScreenVisible(true)
+        chat.pageChat.value = ownChat
+        chat.places.emit(ChatPlace(currentChat, "place 1"))
+        chat.places.emit(ChatPlace(currentChat, null))
+        chat.places.emit(ChatPlace(ChatRef("Tide Pods.png", "other"), "place 2"))
+        chat.followed.clear()
+
+        chat.pageChat.value = null
+
+        assertEquals(listOf(ChatPlace(currentChat, null)), chat.followed)
+    }
+
     @Test
     fun `after process death the followed chat opens, not the route's`() {
         createViewModel(
@@ -586,21 +670,6 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `the open sheet reveals the tapped message, and closing it ends the reveal`() = runTest {
-        openReadyChat()
-        chat.messageTaps.emit(tappedMessage(id = 5))
-
-        viewModel.onSheetShown(coveredDp = 320)
-        assertEquals(listOf(5 to 320), chat.reveals)
-
-        viewModel.onMessageAction(MessageAction.Copy)
-        assertEquals(1, chat.endRevealCalls)
-
-        viewModel.onSheetShown(coveredDp = 320)
-        assertEquals(1, chat.reveals.size)
-    }
-
-    @Test
     fun `Delete asks first, then deletes`() = runTest {
         openReadyChat()
         chat.messageTaps.emit(tappedMessage())
@@ -642,12 +711,12 @@ class ChatViewModelTest {
     // -- ⋮ menu
 
     @Test
-    fun `Start new chat and Restart chat ask first, then call SillyTavern`() = runTest {
+    fun `Start new chat calls SillyTavern at once, Restart chat asks first`() = runTest {
         openReadyChat()
 
         viewModel.onStartNewChat()
-        assertEquals(ChatConfirmation.StartNewChat, ready().confirmation)
-        viewModel.onConfirm()
+        assertNull(ready().confirmation)
+        assertEquals(listOf(false), chat.newChats)
 
         viewModel.onRestartChat()
         assertEquals(ChatConfirmation.RestartChat, ready().confirmation)
@@ -694,6 +763,8 @@ class ChatViewModelTest {
 
         assertEquals(emptyList<String>(), chat.sent)
         assertEquals("Good morning!", viewModel.input)
+        // Nothing was sent, so there is nothing to put back later either.
+        assertEquals(ReplyNotStartedNotice.TryAgain, noticeShown())
     }
 
     @Test
@@ -755,7 +826,6 @@ class ChatViewModelTest {
         viewModel.onSend()
         viewModel.onWriteForMe()
         viewModel.onStartNewChat()
-        viewModel.onConfirm()
 
         assertEquals("Good morning!", viewModel.input)
         assertEquals(listOf<ChatEvent>(ChatEvent.SendLoading, ChatEvent.ChatLoading, ChatEvent.ChatLoading), events)
@@ -997,7 +1067,6 @@ class ChatViewModelTest {
         openReadyChat(here.chatFile)
         viewModel.onInputChange("Good morn")
         viewModel.onStartNewChat()
-        viewModel.onConfirm()
         assertEquals(mapOf(here to "Good morn"), unsentTexts.texts)
         viewModel.onRestartChat()
         viewModel.onConfirm()
@@ -1358,6 +1427,30 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `an open editor shows, and Save and Cancel go to the page`() = runTest {
+        openReadyChat()
+        assertFalse(ready().isEditing)
+        chat.isEditing.value = true
+        assertTrue(ready().isEditing)
+
+        viewModel.onFinishEdit(save = true)
+        viewModel.onFinishEdit(save = false)
+
+        assertEquals(listOf(true, false), chat.finishedEdits)
+    }
+
+    @Test
+    fun `an edit that can't be saved yet says so`() = runTest {
+        openReadyChat()
+        val events = collectEvents()
+        chat.actionResult = ChatActionResult.Loading
+
+        viewModel.onFinishEdit(save = true)
+
+        assertEquals(listOf<ChatEvent>(ChatEvent.ChatLoading), events)
+    }
+
+    @Test
     fun `while generating Send is disabled and Stop stops`() = runTest {
         openReadyChat()
         viewModel.onInputChange("Wait")
@@ -1637,16 +1730,6 @@ class ChatViewModelTest {
 
         assertEquals(ReplyNotStartedNotice.TryAgain, noticeShown())
         assertEquals("", viewModel.input)
-    }
-
-    @Test
-    fun `a refused send leaves nothing to put back later`() = runTest {
-        openReadyChat()
-        chat.sendResult = ChatActionResult.Failed
-        viewModel.onInputChange("Good morning!")
-        viewModel.onSend()
-
-        assertEquals(ReplyNotStartedNotice.TryAgain, noticeShown())
     }
 
     @Test

@@ -19,6 +19,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -29,12 +30,14 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.test.testTimeSource
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import kotlin.time.Duration.Companion.seconds
 
-/** The question about a card's own lorebook, right after an import. */
+/** Right after an import: that the character is saved, and the question about its card's own lorebook. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class CardLorebookOfferTest {
 
@@ -71,6 +74,40 @@ class CardLorebookOfferTest {
         assertNull(viewModel(handle(imported = false)).offer)
         repository.card = CharacterCard(name = "Wren")
         assertNull(viewModel(handle()).offer)
+    }
+
+    @Test
+    fun `says it is saved until something changes, also after the lorebook question and a restart`() = runTest {
+        val saved = handle()
+        val viewModel = viewModel(saved)
+        viewModel.skipCardLorebook()
+        assertTrue(viewModel.uiState.value.showsImported)
+        val form = viewModel.uiState.value.form
+        viewModel.update(form.copy(description = "A scout."))
+        assertFalse(viewModel.uiState.value.showsImported)
+        assertTrue(viewModel.uiState.value.canSave)
+        viewModel.update(form.copy(name = ""))
+        assertFalse(viewModel.uiState.value.showsImported)
+        viewModel.update(form)
+        assertTrue(viewModel.uiState.value.showsImported)
+        assertTrue(viewModel(saved).uiState.value.showsImported)
+        assertFalse(viewModel(handle(imported = false)).uiState.value.showsImported)
+    }
+
+    @Test
+    fun `Start chat opens the chat only while nothing was changed`() = runTest {
+        val viewModel = viewModel(handle())
+        val events = mutableListOf<CreateCharacterEvent>()
+        backgroundScope.launch { viewModel.events.collect { events += it } }
+        val form = viewModel.uiState.value.form
+        viewModel.update(form.copy(description = "A scout."))
+        viewModel.startChat()
+        runCurrent()
+        assertEquals(emptyList<CreateCharacterEvent>(), events)
+        viewModel.update(form)
+        viewModel.startChat()
+        runCurrent()
+        assertEquals(listOf<CreateCharacterEvent>(CreateCharacterEvent.OpenChat("Wren.png")), events)
     }
 
     @Test

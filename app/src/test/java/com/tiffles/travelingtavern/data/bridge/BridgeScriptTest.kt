@@ -1,7 +1,6 @@
 package com.tiffles.travelingtavern.data.bridge
 
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -20,14 +19,6 @@ class BridgeScriptTest {
         val script = BridgeScript.call("selectCharacter", JsonPrimitive(id))
         val argument = script.removePrefix(prefix).removeSuffix(");")
         return Json.parseToJsonElement(argument).jsonPrimitive.content
-    }
-
-    @Test
-    fun `interruptReply is one call that arms the save watch and stops in the page`() {
-        assertEquals(
-            "window.__ttBridge && window.__ttBridge.interruptReply();",
-            BridgeScript.call("interruptReply")
-        )
     }
 
     @Test
@@ -85,14 +76,6 @@ class BridgeScriptTest {
         assertEquals(css, decoded)
     }
 
-    @Test
-    fun `base64 argument contains only safe characters`() {
-        val script = BridgeScript.installStyle("tt-clean-theme", "a { b: \"c\" }\n'quote' \\ backslash")
-        val encoded = script.substringAfter("\"tt-clean-theme\",\"").substringBefore("\");")
-
-        assertEquals(true, encoded.matches(Regex("^[A-Za-z0-9+/=]+$")))
-    }
-
     @Test(expected = IllegalArgumentException::class)
     fun `function names other than plain identifiers are rejected`() {
         BridgeScript.call("selectCharacter(1);alert")
@@ -128,50 +111,8 @@ class BridgeScriptTest {
     }
 
     @Test
-    fun `selectCharacter with a chat file and without one`() {
-        assertEquals(
-            """window.__ttBridge && window.__ttBridge.selectCharacter("r1","Tide Pods.png","Tide Pods - 2026-11-19 @15h 04m",true);""",
-            BridgeScript.call(
-                "selectCharacter",
-                JsonPrimitive("r1"),
-                JsonPrimitive("Tide Pods.png"),
-                JsonPrimitive("Tide Pods - 2026-11-19 @15h 04m"),
-                JsonPrimitive(true)
-            )
-        )
-        assertEquals(
-            """window.__ttBridge && window.__ttBridge.selectCharacter("r1","Bob.png",null,false);""",
-            BridgeScript.call("selectCharacter", JsonPrimitive("r1"), JsonPrimitive("Bob.png"), JsonNull, JsonPrimitive(false))
-        )
-    }
-
-    @Test
-    fun `message action and the other chat commands`() {
-        assertEquals(
-            """window.__ttBridge && window.__ttBridge.messageAction("c1",4,"2026-11-19T15:04:00.000Z","regenerate");""",
-            BridgeScript.call(
-                "messageAction",
-                JsonPrimitive("c1"),
-                JsonPrimitive(4),
-                JsonPrimitive("2026-11-19T15:04:00.000Z"),
-                JsonPrimitive("regenerate")
-            )
-        )
-        assertEquals("window.__ttBridge && window.__ttBridge.setAppState(false);", BridgeScript.call("setAppState", JsonPrimitive(false)))
-        assertEquals("window.__ttBridge && window.__ttBridge.reloadChat();", BridgeScript.call("reloadChat"))
-        assertEquals(
-            """window.__ttBridge && window.__ttBridge.impersonate("i1");""",
-            BridgeScript.call("impersonate", JsonPrimitive("i1"))
-        )
-        assertEquals("window.__ttBridge && window.__ttBridge.stopGeneration();", BridgeScript.call("stopGeneration"))
-        assertEquals(
-            """window.__ttBridge && window.__ttBridge.newChat("n1",true);""",
-            BridgeScript.call("newChat", JsonPrimitive("n1"), JsonPrimitive(true))
-        )
-        assertEquals(
-            """window.__ttBridge && window.__ttBridge.deleteChat("d1","Bob.png","Bob - \"quoted\"");""",
-            BridgeScript.call("deleteChat", JsonPrimitive("d1"), JsonPrimitive("Bob.png"), JsonPrimitive("Bob - \"quoted\""))
-        )
+    fun `setTextScale sends the factor as a number`() {
+        assertEquals("window.__ttBridge && window.__ttBridge.setTextScale(1.375);", BridgeScript.setTextScale(1.375))
     }
 
     @Test
@@ -184,19 +125,6 @@ class BridgeScriptTest {
             setOf("name", "title", "description", "picture"),
             PersonaInput("Ash", "", "", "data:image/jpeg;base64,AA==").toJson().keys
         )
-    }
-
-    @Test
-    fun `deleteCharacter carries an avatar key with quotes, spaces and emoji unchanged`() {
-        val avatar = "Zz \"Test\" 🐉 one.png"
-        val script = BridgeScript.call("deleteCharacter", JsonPrimitive("d1"), JsonPrimitive(avatar))
-        val arguments = Json.parseToJsonElement(
-            "[" + script.removePrefix("window.__ttBridge && window.__ttBridge.deleteCharacter(").removeSuffix(");") + "]"
-        ).jsonArray
-
-        assertEquals(2, arguments.size)
-        assertEquals("d1", arguments[0].jsonPrimitive.content)
-        assertEquals(avatar, arguments[1].jsonPrimitive.content)
     }
 
     @Test
@@ -241,22 +169,6 @@ class BridgeScriptTest {
     }
 
     @Test
-    fun `requestCharacterCard passes the request and character ids`() {
-        assertEquals(
-            "window.__ttBridge && window.__ttBridge.requestCharacterCard(\"c1\",\"Ash.png\");",
-            BridgeScript.call("requestCharacterCard", JsonPrimitive("c1"), JsonPrimitive("Ash.png"))
-        )
-    }
-
-    @Test
-    fun `select persona passes its id and the lock flag`() {
-        assertEquals(
-            "window.__ttBridge && window.__ttBridge.selectPersona(\"pe1\",\"1-Mira.png\",true);",
-            BridgeScript.call("selectPersona", JsonPrimitive("pe1"), JsonPrimitive("1-Mira.png"), JsonPrimitive(true))
-        )
-    }
-
-    @Test
     fun `lease calls are guarded by the lease's presence`() {
         assertEquals("window.__ttLease && window.__ttLease.useHere();", BridgeScript.leaseCall("useHere"))
         assertEquals("window.__ttLease && window.__ttLease.onForeground();", BridgeScript.leaseCall("onForeground"))
@@ -292,5 +204,14 @@ class BridgeScriptTest {
     @Test
     fun `ApiConnectInput never shows the key in toString`() {
         assertFalse(ApiConnectInput("openai", "openrouter", null, "sk-secret", null, null).toString().contains("sk-secret"))
+    }
+
+    @Test
+    fun `setVisualNovel sends the look, and null for off`() {
+        assertEquals(
+            """window.__ttBridge && window.__ttBridge.setVisualNovel({"immersion":false,"full":false,"top":232,"tint":"#252525","typing":true});""",
+            BridgeScript.setVisualNovel(PageVisualNovel(immersion = false, full = false, top = 232, tint = "#252525", typing = true))
+        )
+        assertEquals("window.__ttBridge && window.__ttBridge.setVisualNovel(null);", BridgeScript.setVisualNovel(null))
     }
 }

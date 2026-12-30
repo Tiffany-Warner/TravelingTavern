@@ -51,16 +51,16 @@ import kotlin.coroutines.resume
  *
  * Every command goes through the lease pre-check ([LeaseGate]) and returns whether it was
  * sent: `false` means it was refused and never reached the page. Exempt, because they touch
- * nothing but the page's DOM or CSS: [revealMessage], [endReveal], [setCleanMode] and
- * [setPageTheme]. [useHere] and [onForeground] are the lease's own hooks and are never gated,
+ * nothing but the page's DOM or CSS: [followPlace], [setCleanMode],
+ * [setPageTheme], [setTextScale] and [setVisualNovel]. [useHere] and [onForeground] are the lease's own hooks and are never gated,
  * nor are [interruptReply] (the background reply's Stop), [stopDraft], [importPiece], [cancelImport],
  * [leaveNewChat], [stopCardLorebook], [voiceAudioPiece], [voiceAudioDone], [voiceNotePiece],
  * [cancelVoiceNote], [cancelVoiceText], [cancelVoiceRequest] and [stopVoiceNote], nor
- * [setExtensionReported] or `setAppState(false)` (page flags).
+ * [setExtensionReported], [watchEmotion] or `setAppState(false)` (page flags).
  *
  * Commands are [CommandOrigin.User] unless noted: [setAppState], [reloadChat], [requestPersonas],
  * [requestApiConnection], [countTokens], [requestCharacterIds], [requestMindRead], [requestAppPrompts], [requestRealTime], [requestPresets], [requestRenameOutcome], [requestAddOutcome],
- * [requestLorebookImportOutcome], [requestPresetRules], [requestVoiceList], [requestVoiceModels], [requestPictureModels] and [finishImport] are always started by the app, and [requestRecentChats] takes its origin
+ * [requestLorebookImportOutcome], [requestPresetRules], [requestVoiceList], [requestVoiceModels], [requestPictureModels], [prepareEmotions] and [finishImport] are always started by the app, and [requestRecentChats] takes its origin
  * from the caller. An app-started command is checked the same way, but never shows the loading bar or the
  * "still loading" message. [setAppState], [reloadChat] and [requestRecentChats] can be sent as
  * [CommandOrigin.Return] (see there).
@@ -131,7 +131,7 @@ class BridgeClient @Inject constructor(
      */
     suspend fun stopDraft(requestId: String) = runUnchecked(BridgeScript.call("stopDraft", JsonPrimitive(requestId)))
 
-    /** Makes room in the page for a file of [type] (its extension), a character card, a preset or a lorebook, given with [importPiece]. */
+    /** Makes room in the page for a file of [type] (its extension), a character card, a preset, a lorebook or an expression picture, given with [importPiece]. */
     suspend fun startImport(requestId: String, type: String) =
         run(BridgeScript.call("startImport", JsonPrimitive(requestId), JsonPrimitive(type)))
 
@@ -199,10 +199,11 @@ class BridgeClient @Inject constructor(
     /**
      * Re-reads the open chat from the server once no generation is running. While no other page
      * can have written the chat ([LeaseGate.isOnlyWriter]), the page skips it if a message is being
-     * edited, so the typed text stays. App-started ([origin] App or Return).
+     * edited, so the typed text stays. With [onlyIfChanged] the page first compares the chat with its file
+     * on the server, and leaves it alone when they are the same. App-started ([origin] App or Return).
      */
-    suspend fun reloadChat(origin: CommandOrigin = CommandOrigin.App) =
-        run(BridgeScript.call("reloadChat", JsonPrimitive(gate.isOnlyWriter())), origin)
+    suspend fun reloadChat(origin: CommandOrigin = CommandOrigin.App, onlyIfChanged: Boolean = false) =
+        run(BridgeScript.call("reloadChat", JsonPrimitive(gate.isOnlyWriter()), JsonPrimitive(onlyIfChanged)), origin)
 
     /**
      * Runs [action] on a message of character [characterId]'s chat, answered by `chatResult` tagged
@@ -242,6 +243,9 @@ class BridgeClient @Inject constructor(
 
     suspend fun stopGeneration() = run(BridgeScript.call("stopGeneration"))
 
+    /** Closes SillyTavern's open message editor, keeping what was typed ([save]) or not, answered by `chatResult` tagged [requestId]. */
+    suspend fun finishEdit(requestId: String, save: Boolean) = run(BridgeScript.call("finishEdit", JsonPrimitive(requestId), JsonPrimitive(save)))
+
     /**
      * Connect on the "Not connected to a model" banner: the page presses SillyTavern's
      * connect button for the selected API (as the lease does after a takeover) and answers with
@@ -265,14 +269,11 @@ class BridgeClient @Inject constructor(
     suspend fun setExtensionReported() = runUnchecked(BridgeScript.call("setExtensionReported", JsonPrimitive(true)))
 
     /**
-     * Scrolls message [messageId] above the actions sheet, which covers the bottom [coveredPx] of
-     * the page. Exempt from the lease check: a scroll and a body class.
+     * The app has opened [chatFile] of [characterId]: the page reports from now on where that chat stands
+     * (`chatPlace`), and scrolls it to [place] first, an earlier report's, if given. Exempt from the lease check: it only scrolls.
      */
-    suspend fun revealMessage(messageId: Int, coveredPx: Int) =
-        runUnchecked(BridgeScript.call("revealMessage", JsonPrimitive(messageId), JsonPrimitive(coveredPx)))
-
-    /** The actions sheet closed: takes away the room [revealMessage] added. Exempt, like [revealMessage]. */
-    suspend fun endReveal() = runUnchecked(BridgeScript.call("endReveal"))
+    suspend fun followPlace(characterId: String, chatFile: String, place: String?) =
+        runUnchecked(BridgeScript.call("followPlace", JsonPrimitive(characterId), JsonPrimitive(chatFile), JsonPrimitive(place)))
 
     /**
      * Start new chat, or Restart chat when [deleteCurrent], for character [characterId]; answered by
@@ -345,6 +346,10 @@ class BridgeClient @Inject constructor(
     /** Saves the voice service in use's [voice] for [characterId]; null: for everyone. Null [voice]: none of their own. Answered by `voiceSettingsResult`. */
     suspend fun chooseServiceVoice(requestId: String, characterId: String?, voice: String?) =
         run(BridgeScript.call("chooseServiceVoice", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(voice)))
+
+    /** Saves whether [characterId] answers the user's voice notes with one. Answered by `voiceSettingsResult`. */
+    suspend fun setAnswersInVoice(requestId: String, characterId: String, isOn: Boolean) =
+        run(BridgeScript.call("setAnswersInVoice", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(isOn)))
 
     /** Tries [service] with [form] and [key], and saves it when it works. Answered by `voiceConnectResult` tagged [requestId]. */
     suspend fun connectVoiceService(requestId: String, service: VoiceService, form: VoiceServiceForm, key: String) =
@@ -498,6 +503,46 @@ class BridgeClient @Inject constructor(
     suspend fun deleteFromGallery(requestId: String, file: String): Boolean =
         run(BridgeScript.call("deleteFromGallery", JsonPrimitive(requestId), JsonPrimitive(file)))
 
+    /**
+     * Asks for the expression pictures of character [characterId]. Answered by `expressions` tagged [requestId]. As
+     * [CommandOrigin.Return]: a server that can't be reached is said on the page itself.
+     */
+    suspend fun requestExpressions(requestId: String, characterId: String): Boolean =
+        run(BridgeScript.call("requestExpressions", JsonPrimitive(requestId), JsonPrimitive(characterId)), CommandOrigin.Return)
+
+    /**
+     * Adds the file handed over with [startImport] and [importPiece], [size] bytes long, as character [characterId]'s picture for
+     * [emotion], once; one with that name is replaced. Answered by `expressionResult` tagged [requestId]; stopped by [cancelImport].
+     */
+    suspend fun addExpression(requestId: String, characterId: String, emotion: String, size: Int, mayStart: () -> Boolean): Boolean = run(
+        BridgeScript.call("addExpression", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(emotion), JsonPrimitive(size)),
+        mayStart = mayStart
+    )
+
+    /** Deletes the files at [paths], all for [emotion], as `expressions` gave them. Answered by `expressionResult` tagged [requestId]. */
+    suspend fun removeExpression(requestId: String, characterId: String, emotion: String, paths: List<String>): Boolean = run(
+        BridgeScript.call(
+            "removeExpression", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(emotion), JsonArray(paths.map(::JsonPrimitive))
+        )
+    )
+
+    /**
+     * From now on the page posts `emotion` for the open chat of character [characterId]; null: no more. [isReady]: SillyTavern has its
+     * model for that. Not gated: a page flag.
+     */
+    suspend fun watchEmotion(characterId: String?, isReady: Boolean) = runUnchecked(
+        BridgeScript.call("watchEmotion", characterId?.let {
+            buildJsonObject {
+                put("characterId", JsonPrimitive(it))
+                put("isReady", JsonPrimitive(isReady))
+            }
+        } ?: JsonNull)
+    )
+
+    /** Has SillyTavern get its own small model for emotions. Answered by `emotionsPrepared` tagged [requestId]. */
+    suspend fun prepareEmotions(requestId: String): Boolean =
+        run(BridgeScript.call("prepareEmotions", JsonPrimitive(requestId)), CommandOrigin.App)
+
     /** Gives picture card [id] the [lines] that say why the chat's AI didn't describe the moment. */
     suspend fun explainPicture(id: String, lines: List<String>) =
         run(BridgeScript.call("explainPicture", JsonPrimitive(id), JsonArray(lines.map(::JsonPrimitive))), CommandOrigin.App)
@@ -583,7 +628,7 @@ class BridgeClient @Inject constructor(
         run(BridgeScript.call("requestRealTime", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(fresh)), CommandOrigin.App)
 
     /**
-     * Saves [change] (`on`, `away`, `zone` with `city`) in character [characterId]'s Real time setting; the rest of the card stays.
+     * Saves [change] (`on`, `zone` with `city`) in character [characterId]'s Real time setting; the rest of the card stays.
      * Answered by `realTimeResult` tagged [requestId]. Asks the model for nothing.
      */
     suspend fun setRealTime(requestId: String, characterId: String, change: JsonObject) =
@@ -597,6 +642,19 @@ class BridgeClient @Inject constructor(
     suspend fun setPageTheme(theme: PageTheme) = withContext(Dispatchers.Main) {
         pageTheme.theme = theme
         holder.webView.evaluateJavascript(BridgeScript.setTheme(theme), null)
+    }
+
+    /** The size of messages' text in the clean layout, as a factor. Remembered, so it is re-applied after every reload. */
+    suspend fun setTextScale(scale: Double) = withContext(Dispatchers.Main) {
+        pageTheme.textScale = scale
+        holder.webView.evaluateJavascript(BridgeScript.setTextScale(scale), null)
+    }
+
+    /** Visual novel mode's look in the clean layout, null for off. Remembered, so it is re-applied after every reload. */
+    suspend fun setVisualNovel(look: PageVisualNovel?) = withContext(Dispatchers.Main) {
+        if (pageTheme.visualNovel == look) return@withContext
+        pageTheme.visualNovel = look
+        holder.webView.evaluateJavascript(BridgeScript.setVisualNovel(look), null)
     }
 
     /**
@@ -627,6 +685,14 @@ class BridgeClient @Inject constructor(
 
     suspend fun deleteLorebook(requestId: String, name: String) =
         run(BridgeScript.call("deleteLorebook", JsonPrimitive(requestId), JsonPrimitive(name)))
+
+    /** Asks for the lorebook of a chat that may be deleted and whether anything else uses it; answered by `deletableLorebook`. */
+    suspend fun requestDeletableLorebook(requestId: String, characterId: String, chatFile: String) =
+        run(BridgeScript.call("requestDeletableLorebook", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(chatFile)))
+
+    /** Deletes lorebook [name], whose chat was just deleted, unless something else uses it; answered by `lorebookResult`. */
+    suspend fun deleteUnusedLorebook(requestId: String, name: String) =
+        run(BridgeScript.call("deleteUnusedLorebook", JsonPrimitive(requestId), JsonPrimitive(name)))
 
     suspend fun setLorebookGlobal(requestId: String, name: String, enabled: Boolean) =
         run(BridgeScript.call("setLorebookGlobal", JsonPrimitive(requestId), JsonPrimitive(name), JsonPrimitive(enabled)))
@@ -680,6 +746,10 @@ class BridgeClient @Inject constructor(
 
     suspend fun deleteLorebookEntry(requestId: String, name: String, uid: Int) =
         run(BridgeScript.call("deleteLorebookEntry", JsonPrimitive(requestId), JsonPrimitive(name), JsonPrimitive(uid)))
+
+    /** Deletes the entries [uids] of lorebook [name], and nothing else in it, in one save. */
+    suspend fun clearLorebookEntries(requestId: String, name: String, uids: List<Int>) =
+        run(BridgeScript.call("clearLorebookEntries", JsonPrimitive(requestId), JsonPrimitive(name), JsonArray(uids.map(::JsonPrimitive))))
 
     /** Sets lorebook [name]'s stored picture ([picture] as [LorebookPictureMapper.toStored] makes it; JSON null removes it). */
     suspend fun setLorebookPicture(requestId: String, name: String, picture: JsonElement) =
@@ -1150,17 +1220,19 @@ class BridgeClient @Inject constructor(
     /**
      * Runs [script] if the lease pre-check allows it; true when it was sent. A caller that gave up during
      * the check sends nothing. [onHandedOver] is called in the same step as the hand-over: a caller that gives
-     * up right after it gets no result, and still has to know.
+     * up right after it gets no result, and still has to know. [mayStart] is asked last, as the check can take seconds.
      */
     private suspend fun run(
         script: String,
         origin: CommandOrigin = CommandOrigin.User,
-        onHandedOver: () -> Unit = {}
+        onHandedOver: () -> Unit = {},
+        mayStart: () -> Boolean = { true }
     ): Boolean =
         withContext(Dispatchers.Main) {
             when (gate.check(origin)) {
                 LeaseCheck.Allowed -> {
                     ensureActive()
+                    if (!mayStart()) return@withContext false
                     holder.webView.evaluateJavascript(script, null)
                     onHandedOver()
                     true

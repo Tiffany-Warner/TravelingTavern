@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.ui.chat.pictures.components
 
 import android.content.res.Configuration
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -55,10 +56,11 @@ import com.tiffles.travelingtavern.domain.model.pictures.PictureSettings
 import com.tiffles.travelingtavern.domain.model.pictures.PictureWish
 import com.tiffles.travelingtavern.domain.model.pictures.SelfieSetup
 import com.tiffles.travelingtavern.ui.chat.pictures.MakePictureUiState
+import com.tiffles.travelingtavern.ui.components.IconTile
 import com.tiffles.travelingtavern.ui.components.LongTextField
+import com.tiffles.travelingtavern.ui.components.TileGrid
 import com.tiffles.travelingtavern.ui.components.rememberExpandedSheetState
 import com.tiffles.travelingtavern.ui.settings.voice.components.PickField
-import com.tiffles.travelingtavern.ui.settings.voice.components.RadioRow
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /** The Picture sheet's taps, grouped so previews and tests stay readable. */
@@ -71,7 +73,7 @@ data class MakePictureActions(
     val onSetUp: () -> Unit = {}
 )
 
-/** What Picture on the Scene sheet opens. */
+/** What Make a picture in the gallery opens, over the chat. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MakePictureSheet(state: MakePictureUiState, isChatReady: Boolean, actions: MakePictureActions, onDismiss: () -> Unit) {
@@ -96,7 +98,7 @@ fun MakePictureContent(state: MakePictureUiState, isChatReady: Boolean, actions:
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(
-            stringResource(R.string.make_picture_title),
+            stringResource(R.string.gallery_make),
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.semantics { heading() }
         )
@@ -158,20 +160,18 @@ private fun MakePictureUiState.costRes(profile: PictureProfile): Int {
 private fun KindChoice(state: MakePictureUiState, actions: MakePictureActions) {
     val enabled = !state.isStarting
 
-    @Composable
-    fun Kind(kind: PictureKind, name: String, detail: String) =
-        RadioRow(name = name, detail = detail, selected = state.kind == kind, enabled = enabled, onPick = { actions.onKind(kind) })
-
     Column {
-        Column(modifier = Modifier.selectableGroup()) {
-            Kind(
-                PictureKind.Selfie,
-                stringResource(R.string.make_picture_selfie),
-                stringResource(R.string.make_picture_selfie_detail, state.characterName)
-            )
-            Kind(PictureKind.Scene, stringResource(R.string.make_picture_scene), stringResource(R.string.make_picture_scene_detail))
-            Kind(PictureKind.Other, stringResource(R.string.make_picture_other), stringResource(R.string.make_picture_other_detail))
-        }
+        KindTiles(state.kind, enabled, actions.onKind)
+        Text(
+            when (state.kind) {
+                PictureKind.Selfie -> stringResource(R.string.make_picture_selfie_detail, state.characterName)
+                PictureKind.Scene -> stringResource(R.string.make_picture_scene_detail)
+                PictureKind.Other -> stringResource(R.string.make_picture_other_detail)
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }
+        )
         if (state.kind == PictureKind.Other) {
             LongTextField(
                 value = state.description,
@@ -187,6 +187,22 @@ private fun KindChoice(state: MakePictureUiState, actions: MakePictureActions) {
             CharacterRow(state.characterName, state.isCharacterInIt, enabled, actions.onCharacterInIt)
         }
     }
+}
+
+@Composable
+private fun KindTiles(picked: PictureKind, enabled: Boolean, onPick: (PictureKind) -> Unit) {
+    fun tile(kind: PictureKind, @DrawableRes icon: Int, @StringRes name: Int): @Composable (Modifier) -> Unit =
+        { IconTile(icon, stringResource(name), onClick = { onPick(kind) }, modifier = it, enabled = enabled, isSelected = kind == picked) }
+
+    TileGrid(
+        columns = 3,
+        tiles = listOf(
+            tile(PictureKind.Selfie, R.drawable.ic_person_outline, R.string.make_picture_selfie),
+            tile(PictureKind.Scene, R.drawable.ic_movie, R.string.make_picture_scene),
+            tile(PictureKind.Other, R.drawable.ic_edit, R.string.make_picture_other)
+        ),
+        modifier = Modifier.selectableGroup()
+    )
 }
 
 @Composable

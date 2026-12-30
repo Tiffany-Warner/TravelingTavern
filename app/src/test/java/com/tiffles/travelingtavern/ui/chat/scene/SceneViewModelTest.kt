@@ -2,10 +2,8 @@ package com.tiffles.travelingtavern.ui.chat.scene
 
 import androidx.lifecycle.SavedStateHandle
 import com.tiffles.travelingtavern.domain.FakeCharacterRepository
-import com.tiffles.travelingtavern.domain.FakePictureRepository
 import com.tiffles.travelingtavern.domain.FakeSceneRepository
 import com.tiffles.travelingtavern.domain.FakeVoiceRepository
-import com.tiffles.travelingtavern.domain.model.pictures.PictureSettings
 import com.tiffles.travelingtavern.domain.model.voice.VoiceChoices
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.domain.character
@@ -39,7 +37,6 @@ class SceneViewModelTest {
     private val scene = FakeSceneRepository()
     private val characters = FakeCharacterRepository()
     private val voices = FakeVoiceRepository(service = null)
-    private val pictures = FakePictureRepository(null)
     private val theo = character("Theo")
     private val first = ChatRef(theo.id, "Theo - 1")
     private val second = ChatRef(theo.id, "Theo - 2")
@@ -57,7 +54,7 @@ class SceneViewModelTest {
     }
 
     private fun TestScope.viewModel() = SceneViewModel(
-        SavedStateHandle(mapOf(Routes.FullScreen.Chat.ARG_CHARACTER_ID to theo.id)), characters, scene, voices, pictures
+        SavedStateHandle(mapOf(Routes.FullScreen.Chat.ARG_CHARACTER_ID to theo.id)), characters, scene, voices
     ).also { vm -> backgroundScope.launch(dispatcher) { vm.uiState.collect {} } }
 
     private fun page(chat: ChatRef, on: Boolean) {
@@ -65,16 +62,6 @@ class SceneViewModelTest {
     }
 
     private val SceneViewModel.state get() = uiState.value
-
-    @Test
-    fun `pictures can be made unless SillyTavern is too old`() = runTest(dispatcher) {
-        val vm = viewModel()
-        assertTrue(vm.state.canHavePictures)
-        pictures.settings.value = PictureSettings(isSupported = false)
-        assertFalse(vm.state.canHavePictures)
-        pictures.settings.value = PictureSettings()
-        assertTrue(vm.state.canHavePictures)
-    }
 
     @Test
     fun `voice notes need character voices, and stop when Chat is left`() = runTest(dispatcher) {

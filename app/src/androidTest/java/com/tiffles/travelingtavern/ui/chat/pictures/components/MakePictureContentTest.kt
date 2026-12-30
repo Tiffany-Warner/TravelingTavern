@@ -66,14 +66,22 @@ class MakePictureContentTest {
     @Test
     fun aSelfieIsChosen_andTheThreeChoicesReport() {
         show(state)
-        rule.onNodeWithText("A selfie").assertIsSelected()
+        rule.onNodeWithText("Selfie").assertIsSelected()
         rule.onNodeWithText("The way Ivy looks in the chat right now", useUnmergedTree = true).assertExists()
         rule.onNodeWithText("The scene").performClick()
-        rule.onNodeWithText("I'll describe it").performClick()
+        rule.onNodeWithText("Describe it").performClick()
         rule.onAllNodesWithText("Ivy is in it").assertCountEquals(0)
         button().performClick()
         assertEquals(listOf(PictureKind.Scene, PictureKind.Other, "make"), taps)
         rule.onNodeWithText("Your chat AI describes the moment, then the picture service makes one picture. Both may charge for it.").assertExists()
+    }
+
+    @Test
+    fun onlyTheChosenKindIsExplained() {
+        show(state.copy(kind = PictureKind.Scene))
+        rule.onNodeWithText("The scene").assertIsSelected()
+        rule.onNodeWithText("What is happening in the chat right now").assertIsDisplayed()
+        rule.onNodeWithText("The way Ivy looks in the chat right now").assertDoesNotExist()
     }
 
     @Test

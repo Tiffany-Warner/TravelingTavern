@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.domain
 
 import com.tiffles.travelingtavern.domain.model.chats.ChatActionResult
+import com.tiffles.travelingtavern.domain.model.chats.ChatPlace
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.chats.LatestActionTap
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 /** In-memory [ChatSessionRepository] for tests: emit page events, read back the commands. */
 class FakeChatSessionRepository : ChatSessionRepository {
     override val generating = MutableStateFlow(false)
+    override val isEditing = MutableStateFlow(false)
     override val stuckPage = MutableStateFlow<StuckPage?>(null)
     override val messageTaps = MutableSharedFlow<TappedMessage>(extraBufferCapacity = 8)
     override val latestActionTaps = MutableSharedFlow<LatestActionTap>(extraBufferCapacity = 8)
@@ -133,6 +135,14 @@ class FakeChatSessionRepository : ChatSessionRepository {
         stopCalls++
     }
 
+    /** Every [finishEdit]: saved or not. It answers like [runAction]. */
+    val finishedEdits = mutableListOf<Boolean>()
+
+    override suspend fun finishEdit(save: Boolean): ChatActionResult {
+        finishedEdits += save
+        return actionResult
+    }
+
     override suspend fun startNewChat(deleteCurrent: Boolean, characterId: String): ChatActionResult {
         newChats += deleteCurrent
         actedFor += characterId
@@ -143,16 +153,15 @@ class FakeChatSessionRepository : ChatSessionRepository {
         reloadCalls++
     }
 
-    val reveals = mutableListOf<Pair<Int, Int>>()
-    var endRevealCalls = 0
+    override val places = MutableSharedFlow<ChatPlace>(extraBufferCapacity = 8)
 
-    override suspend fun revealMessage(messageId: Int, coveredDp: Int) {
-        reveals += messageId to coveredDp
+    /** Every [followPlace] call. */
+    val followed = mutableListOf<ChatPlace>()
+
+    override suspend fun followPlace(chat: ChatRef, place: String?) {
+        followed += ChatPlace(chat, place)
     }
 
-    override suspend fun endReveal() {
-        endRevealCalls++
-    }
 }
 
 fun tappedMessage(
@@ -164,7 +173,6 @@ fun tappedMessage(
     messageId = id,
     sendDate = "2026-11-19T15:0$id:00.000Z",
     senderName = if (isUser) "User" else "Tide Pods",
-    isUser = isUser,
     isLatest = isLatest,
     isHidden = isHidden
 )

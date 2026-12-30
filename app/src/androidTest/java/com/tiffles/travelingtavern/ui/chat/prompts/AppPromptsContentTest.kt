@@ -44,8 +44,9 @@ class AppPromptsContentTest {
         composeRule.onNodeWithText(text(R.string.scene_stir))
             .assertTextEquals(text(R.string.scene_stir), text(R.string.app_prompts_edited)).performClick()
         composeRule.onNodeWithText(text(R.string.scene_side)).assertTextEquals(text(R.string.scene_side), original).performClick()
+        composeRule.onNodeWithText(text(R.string.chat_write_for_me)).assertTextEquals(text(R.string.chat_write_for_me), original).performClick()
         composeRule.onNodeWithContentDescription(text(R.string.chat_back)).performClick()
-        assertEquals(listOf(AppPromptKind.MindRead, AppPromptKind.StirThingsUp, AppPromptKind.TheirSide, "back"), calls)
+        assertEquals(listOf(AppPromptKind.MindRead, AppPromptKind.StirThingsUp, AppPromptKind.TheirSide, AppPromptKind.WriteForMe, "back"), calls)
     }
 
     @Test
@@ -55,10 +56,10 @@ class AppPromptsContentTest {
         composeRule.onNodeWithText(text(R.string.time_prompts_intro)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.real_time_on))
             .assertTextEquals(text(R.string.real_time_on), text(R.string.app_prompts_original)).performClick()
-        composeRule.onNodeWithText(text(R.string.real_time_away))
-            .assertTextEquals(text(R.string.real_time_away), text(R.string.app_prompts_edited)).performClick()
+        composeRule.onNodeWithText(text(R.string.time_prompt_away))
+            .assertTextEquals(text(R.string.time_prompt_away), text(R.string.app_prompts_edited)).performClick()
         composeRule.onAllNodesWithText(text(R.string.scene_mind_read)).assertCountEquals(0)
-        assertEquals(listOf<Any>(AppPromptKind.KnowsTheTime, AppPromptKind.NoticesAway), calls)
+        assertEquals(listOf<Any>(AppPromptKind.KnowsTheTime, AppPromptKind.TimeAway), calls)
     }
 
     @Test

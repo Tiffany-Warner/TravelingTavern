@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.domain.repository
 
 import com.tiffles.travelingtavern.domain.model.chats.ChatActionResult
+import com.tiffles.travelingtavern.domain.model.chats.ChatPlace
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.chats.LatestActionTap
 import com.tiffles.travelingtavern.domain.model.chats.MessageAction
@@ -19,6 +20,9 @@ interface ChatSessionRepository {
 
     /** True while SillyTavern is generating (a reply or impersonate). */
     val generating: Flow<Boolean>
+
+    /** True while a message is open in SillyTavern's editor. */
+    val isEditing: Flow<Boolean>
 
     /**
      * What SillyTavern has been stuck at for longer than the bridge's bound, null for nothing. Only a
@@ -83,6 +87,9 @@ interface ChatSessionRepository {
 
     suspend fun stop()
 
+    /** Closes the message editor, keeping what was typed ([save]) or not. While the chat is being read a save is refused and the editor stays. */
+    suspend fun finishEdit(save: Boolean): ChatActionResult
+
     /**
      * Start new chat, or Restart chat (the current chat is deleted) when [deleteCurrent], for
      * character [characterId]: [ChatActionResult.Stale], nothing done, when the page shows another.
@@ -92,9 +99,13 @@ interface ChatSessionRepository {
     /** Re-reads the open chat from the server (after a running generation ends). */
     suspend fun reloadChat()
 
-    /** Scrolls message [messageId] into the part of the page the actions sheet leaves visible ([coveredDp] covered). */
-    suspend fun revealMessage(messageId: Int, coveredDp: Int)
+    /** Where the page's open chat stands, each time that changed, once [followPlace] was called for this page. */
+    val places: Flow<ChatPlace>
 
-    /** The actions sheet closed. */
-    suspend fun endReveal()
+    /**
+     * [chat] is open in the page: [places] tells from now on where it stands. A [place] from there, of the same
+     * chat, is where the page scrolls it first; null leaves it where it is.
+     */
+    suspend fun followPlace(chat: ChatRef, place: String?)
+
 }

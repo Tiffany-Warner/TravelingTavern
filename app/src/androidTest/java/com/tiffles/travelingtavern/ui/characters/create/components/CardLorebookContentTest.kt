@@ -32,8 +32,9 @@ class CardLorebookContentTest {
     }
 
     @Test
-    fun oneEntry() {
+    fun oneEntry_andThatTheCharacterIsSaved() {
         show(CardLorebookOffer(entries = 1))
+        composeRule.onNodeWithText("Juniper Hale is saved in your characters.").assertIsDisplayed()
         composeRule.onNodeWithText("It holds 1 entry about their world. Add it to your lorebooks and link it to Juniper Hale?").assertIsDisplayed()
     }
 

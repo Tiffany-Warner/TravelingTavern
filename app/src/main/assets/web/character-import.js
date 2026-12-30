@@ -7,8 +7,8 @@
 // request. After a lost answer the app compares `requestCharacterIds` from before and after, and calls
 // `finishImport` for what turned out to be new.
 //
-// Presets (presets.js) and lorebooks (lorebook-import.js) take a file that was handed over the same way
-// through `handedFile`.
+// Presets (presets.js), lorebooks (lorebook-import.js) and expression pictures (expressions.js) take a file that was
+// handed over the same way through `handedFile`.
 //
 // Nothing about the file is ever logged or posted: not its name, its content or SillyTavern's error text.
 (function () {
@@ -182,8 +182,20 @@
             return { text: (await pieces.text()).replace(/^\uFEFF/, ''), signal: file.controller.signal };
         }
 
+        /** Like [takeText], as it is: `{ content, type, controller }`, the controller of its request. */
+        function takeFile(requestId, size) {
+            if (!isCurrent(requestId) || current.size !== size) {
+                cancelImport(requestId);
+                return null;
+            }
+            const file = current;
+            const content = new Blob(file.pieces);
+            file.pieces = [];
+            return { content: content, type: file.type, controller: file.controller };
+        }
+
         return {
-            handedFile: { takeText: takeText, free: cancelImport },
+            handedFile: { takeText: takeText, takeFile: takeFile, free: cancelImport },
             actions: {
                 startImport: startImport, importPiece: importPiece, sendImport: sendImport, cancelImport: cancelImport,
                 requestCharacterIds: requestCharacterIds, finishImport: finishImport,

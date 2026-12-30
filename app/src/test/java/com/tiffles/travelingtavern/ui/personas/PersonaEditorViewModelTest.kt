@@ -155,6 +155,27 @@ class PersonaEditorViewModelTest {
     }
 
     @Test
+    fun `created without its picture, another Save sends only the picture`() = runTest(dispatcher) {
+        val vm = viewModel(null)
+        val (done, failed) = events(vm)
+        repository.createSavesPicture = false
+
+        vm.update(PersonaForm(name = "Ash", description = "Quiet."))
+        vm.setPicture("content://media/picker/1")
+        vm.save()
+        advanceUntilIdle()
+        assertTrue(done.isEmpty())
+        assertEquals(listOf(PersonaFailure.PictureNotSaved), failed)
+        assertFalse(vm.editing.isNew)
+
+        vm.save()
+        advanceUntilIdle()
+        assertEquals(1, repository.created.size)
+        assertEquals(listOf(FakePersonaRepository.NEW_ID to PersonaChanges(pictureUri = "content://media/picker/1")), repository.saved)
+        assertEquals(1, done.size)
+    }
+
+    @Test
     fun `a save that ends while the screen isn't collecting (a rotation) still closes it`() = runTest(dispatcher) {
         val vm = viewModel(null)
         vm.update(PersonaForm(name = "Ash"))

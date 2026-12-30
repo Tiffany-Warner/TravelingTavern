@@ -139,4 +139,13 @@ class BridgeRepositoryTest {
         assertEquals(listOf("Mara.png", "Elias.png"), book.characterIds)
         assertEquals(listOf("Mara.png"), book.primaryCharacterIds)
     }
+
+    @Test
+    fun `the page says when the chat no longer rests, and a new page begins at rest`() {
+        assertTrue(repository.isChatAtRest.value)
+        repository.onRawMessage("""{"v":1,"type":"visualNovelRest","rest":false}""")
+        assertFalse(repository.isChatAtRest.value)
+        repository.onPageStarted()
+        assertTrue(repository.isChatAtRest.value)
+    }
 }

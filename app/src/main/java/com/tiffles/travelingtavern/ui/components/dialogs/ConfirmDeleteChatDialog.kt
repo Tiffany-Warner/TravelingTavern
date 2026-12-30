@@ -5,12 +5,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.lorebooks.DeletableLorebook
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
  * Confirmation for anything that deletes a whole chat (Delete in Chats, Delete and restart).
- * An alert dialog, not a sheet, so it can't be mistaken for the Start new chat sheet; its bold
- * red line says the chat is deleted on SillyTavern too.
+ * An alert dialog, not a sheet, so it can't be mistaken for the New chat sheet; its bold
+ * red line says the chat is deleted on SillyTavern too. [lorebook] is whether its lorebook goes along.
  */
 @Composable
 fun ConfirmDeleteChatDialog(
@@ -19,6 +20,8 @@ fun ConfirmDeleteChatDialog(
     confirmLabel: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    lorebook: ChatLorebookChoice,
+    onDeleteLorebookChange: (Boolean) -> Unit,
     isWorking: Boolean = false
 ) {
     ConfirmDeleteDialog(
@@ -28,7 +31,8 @@ fun ConfirmDeleteChatDialog(
         confirmLabel = confirmLabel,
         onConfirm = onConfirm,
         onDismiss = onDismiss,
-        isWorking = isWorking
+        isWorking = isWorking,
+        extra = { ChatLorebookOption(lorebook, isEnabled = !isWorking, onCheckedChange = onDeleteLorebookChange) }
     )
 }
 
@@ -42,7 +46,9 @@ private fun ConfirmDeleteChatDialogPreview() {
             message = "Every message in it is gone for good. This can't be undone.",
             confirmLabel = "Delete",
             onConfirm = {},
-            onDismiss = {}
+            onDismiss = {},
+            lorebook = ChatLorebookChoice(DeletableLorebook.Unused("Harbor Story", memories = 9, otherEntries = 0)),
+            onDeleteLorebookChange = {}
         )
     }
 }

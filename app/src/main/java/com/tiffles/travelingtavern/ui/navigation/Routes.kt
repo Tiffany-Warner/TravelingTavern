@@ -104,6 +104,14 @@ object Routes {
                 "characters/gallery/${Uri.encode(characterId)}?$ARG_FROM_CHAT=$fromChat"
         }
 
+        /** The pictures of character [ARG_CHARACTER_ID] (URL-encoded) for each emotion, from Edit character. */
+        object Expressions {
+            const val ARG_CHARACTER_ID = "characterId"
+            const val ROUTE = "characters/expressions/{$ARG_CHARACTER_ID}"
+
+            fun create(characterId: String): String = "characters/expressions/${Uri.encode(characterId)}"
+        }
+
         /** The Overwrite protection page, from its Settings row. */
         const val PROTECTION = "protection"
 
@@ -197,6 +205,14 @@ object Routes {
             const val ROUTE = "chat-continue/{$ARG_CHARACTER_ID}/{$ARG_CHAT_FILE}"
 
             fun create(characterId: String, chatFile: String): String = "chat-continue/${Uri.encode(characterId)}/${Uri.encode(chatFile)}"
+        }
+
+        /** How chats look, from Chat's ⋮. */
+        object ChatDisplay {
+            const val ARG_CHARACTER_ID = "characterId"
+            const val ROUTE = "chat-display/{$ARG_CHARACTER_ID}"
+
+            fun create(characterId: String): String = "chat-display/${Uri.encode(characterId)}"
         }
 
         /** Scene prompts or Time prompts, from Edit prompts in Chat's sheets: [ARG_SET] is an `AppPromptSet`'s name. */

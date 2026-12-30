@@ -31,6 +31,7 @@ import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
 import com.tiffles.travelingtavern.domain.model.characters.CharacterField
 import com.tiffles.travelingtavern.domain.model.characters.ReminderFrom
+import com.tiffles.travelingtavern.ui.characters.create.components.CharacterMenu
 import com.tiffles.travelingtavern.ui.characters.create.components.CharacterMenuActions
 import com.tiffles.travelingtavern.ui.characters.create.components.KeptCharacterDialog
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -49,6 +50,7 @@ class CreateCharacterContentTest {
         InstrumentationRegistry.getInstrumentation().targetContext.getString(id, *args)
 
     private var saved = 0
+    private var startedChats = 0
     private var backs = 0
     private var discarded = 0
     private var keptEditing = 0
@@ -66,6 +68,7 @@ class CreateCharacterContentTest {
         onFormChange = { lastForm = it },
         onChangePicture = { picks++ },
         onSave = { saved++ },
+        onStartChat = { startedChats++ },
         onDiscard = { discarded++ },
         onKeepEditing = { keptEditing++ },
         onRetryLoad = { retries++ },
@@ -190,6 +193,24 @@ class CreateCharacterContentTest {
     // Edit mode
 
     private val card = CharacterCard(name = "Seraphina", description = "Guards the glade.", firstMessage = "Welcome back.")
+
+    @Test
+    fun justImported_saysSavedAndStartsAChatInPlaceOfSave() {
+        show(editing().copy(isImported = true))
+        composeRule.onNodeWithText("Seraphina is saved in your characters.").assertIsDisplayed()
+        saveButton().assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.import_card_start_chat)).performClick()
+        assertEquals(1, startedChats)
+    }
+
+    @Test
+    fun importedAndChanged_hasSaveAgain() {
+        show(editing(form = card.copy(description = "Changed")).copy(isImported = true))
+        composeRule.onNodeWithText(string(R.string.import_card_start_chat)).assertDoesNotExist()
+        composeRule.onNodeWithText("Seraphina is saved in your characters.").assertDoesNotExist()
+        saveButton().performClick()
+        assertEquals(1, saved)
+    }
 
     private fun editing(form: CharacterCard = card, load: CardLoad = CardLoad.Loaded) =
         CreateCharacterUiState(form = form, editingId = "Seraphina.png", load = load, original = card)
@@ -455,18 +476,20 @@ class CreateCharacterContentTest {
         }
     }
 
-    private val menuLabels = listOf(R.string.character_menu_lorebooks, R.string.gallery_title, R.string.character_picture_settings, R.string.real_time_title, R.string.voice_title)
+    private val menuLabels = listOf(R.string.character_menu_lorebooks, R.string.gallery_title, R.string.expressions_title, R.string.character_picture_settings, R.string.real_time_title, R.string.voice_title)
 
     @Test
     fun edit_theMenuOpensEachPlace() {
         val opened = mutableListOf<String>()
-        val actions = CharacterMenuActions({ opened += "lorebooks" }, { opened += "gallery" }, { opened += "pictures" }, { opened += "real time" }, { opened += "voice" })
+        val actions = CharacterMenuActions(
+            { opened += "lorebooks" }, { opened += "gallery" }, { opened += "expressions" }, { opened += "pictures" }, { opened += "real time" }, { opened += "voice" }
+        )
         showMenu(editing(), CharacterMenuItems(hasPictures = true), actions)
         menuLabels.forEach { label ->
             openMenu()
             composeRule.onNodeWithText(string(label)).performClick()
         }
-        assertEquals(listOf("lorebooks", "gallery", "pictures", "real time", "voice"), opened)
+        assertEquals(listOf("lorebooks", "gallery", "expressions", "pictures", "real time", "voice"), opened)
     }
 
     @Test
@@ -474,7 +497,7 @@ class CreateCharacterContentTest {
         showMenu(editing(), CharacterMenuItems(), CharacterMenuActions())
         menuLabels.forEach { composeRule.onNodeWithText(string(it)).assertDoesNotExist() }
         openMenu()
-        listOf(R.string.character_menu_lorebooks, R.string.gallery_title, R.string.voice_title).forEach { composeRule.onNodeWithText(string(it)).assertIsDisplayed() }
+        listOf(R.string.character_menu_lorebooks, R.string.gallery_title, R.string.expressions_title, R.string.voice_title).forEach { composeRule.onNodeWithText(string(it)).assertIsDisplayed() }
         composeRule.onNodeWithText(string(R.string.character_picture_settings)).assertDoesNotExist()
     }
 
@@ -485,6 +508,21 @@ class CreateCharacterContentTest {
         composeRule.onNodeWithText(string(R.string.character_menu_lorebooks)).assertIsNotEnabled()
         composeRule.onNodeWithText(string(R.string.real_time_title)).assertIsNotEnabled()
         composeRule.onNodeWithText(string(R.string.voice_title)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun edit_theMenuDeletes_unlessAReplyIsWritten() {
+        var deletes = 0
+        var items by mutableStateOf(CharacterMenuItems(canDelete = false))
+        composeRule.setContent {
+            TravelingTavernTheme { CharacterMenu("Seraphina", items, enabled = true, CharacterMenuActions(onDelete = { deletes++ })) }
+        }
+        openMenu()
+        composeRule.onNodeWithText(string(R.string.delete_character_menu)).assertIsNotEnabled()
+        items = CharacterMenuItems()
+        composeRule.onNodeWithText(string(R.string.delete_character_menu)).performClick()
+        composeRule.runOnIdle { assertEquals(1, deletes) }
+        composeRule.onNodeWithText(string(R.string.delete_character_menu)).assertDoesNotExist()
     }
 
     @Test
@@ -585,16 +623,20 @@ class CreateCharacterContentTest {
     }
 
     @Test
-    fun greetingsNotSaved_showsItsLine_andSaveWorks() {
+    fun createdButNotAllOfItSaved_eachHasItsLine_andSaveWorks() {
         val form = CharacterCard(name = "Ash", otherGreetings = listOf("Two."))
-        show(
-            CreateCharacterUiState(
-                form = form, original = form.copy(otherGreetings = emptyList()), editingId = "Ash.png", error = CreateCharacterError.GreetingsNotSaved
-            )
-        )
+        var state by mutableStateOf(CreateCharacterUiState(form = form, original = form.copy(otherGreetings = emptyList()), editingId = "Ash.png"))
+        composeRule.setContent { TravelingTavernTheme { Screen(state) } }
 
         composeRule.onNodeWithText(string(R.string.edit_character_title)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.character_greetings_not_saved)).assertIsDisplayed()
+        mapOf(
+            CreateCharacterError.GreetingsNotSaved to R.string.character_greetings_not_saved,
+            CreateCharacterError.PictureNotSaved to R.string.character_picture_not_saved,
+            CreateCharacterError.PictureAndGreetingsNotSaved to R.string.character_picture_and_greetings_not_saved
+        ).forEach { (error, line) ->
+            state = state.copy(error = error)
+            composeRule.onNodeWithText(string(line)).assertIsDisplayed()
+        }
         saveButton().assertIsEnabled().performClick()
         assertEquals(1, saved)
     }

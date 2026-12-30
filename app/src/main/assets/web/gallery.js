@@ -14,8 +14,6 @@
     const DELETE_LIMIT_MS = 20000;
     const NOT_SIGNED_IN = 401;
     const NO_SUCH_FILE = 404;
-    /** What SillyTavern takes out of a folder's name. */
-    const NOT_IN_A_FOLDER = /[/?<>\\:*|"\u0000-\u001f\u0080-\u009f]/g;
 
     /** Why there is no list; [why] is what the app is told. */
     function problem(why, message) {
@@ -49,7 +47,7 @@
 
         /** [name] as the folder is called on the server, which leaves out more than the app does; the same for capital letters. */
         function sameFolder(name) {
-            return folderFor(name).replace(NOT_IN_A_FOLDER, '').replace(/[. ]+$/, '').toLowerCase();
+            return window.__ttPictureRequest.sameFolder(folderFor(name));
         }
 
         /** The names [id] had before, without those that another character has now: the pictures there may be theirs. */

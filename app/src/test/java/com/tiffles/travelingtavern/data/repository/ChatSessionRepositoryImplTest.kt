@@ -244,6 +244,30 @@ class ChatSessionRepositoryImplTest {
     }
 
     @Test
+    fun `an open message editor is followed and forgotten on a reload`() = runTest {
+        bridge.onRawMessage("""{"v":1,"type":"editState","editing":true}""")
+        assertTrue(bridge.isEditing.value)
+
+        bridge.onPageStarted()
+        assertFalse(bridge.isEditing.value)
+    }
+
+    @Test
+    fun `finishing an edit says what is kept and gives the page's answer`() = runTest {
+        coEvery { client.finishEdit(any(), true) } coAnswers {
+            bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"${firstArg<String>()}","ok":false,"error":"loading"}""")
+            true
+        }
+        coEvery { client.finishEdit(any(), false) } coAnswers {
+            bridge.onRawMessage("""{"v":1,"type":"chatResult","requestId":"${firstArg<String>()}","ok":true}""")
+            true
+        }
+
+        assertEquals(ChatActionResult.Loading, repository.finishEdit(save = true))
+        assertEquals(ChatActionResult.Done(), repository.finishEdit(save = false))
+    }
+
+    @Test
     fun `a tap under the latest message becomes Regenerate or Continue`() = runTest {
         val taps = mutableListOf<LatestActionTap>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.latestActionTaps.toList(taps) }

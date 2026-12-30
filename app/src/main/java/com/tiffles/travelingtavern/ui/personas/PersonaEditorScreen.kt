@@ -77,6 +77,7 @@ fun PersonaEditorScreen(onBack: () -> Unit, viewModel: PersonaEditorViewModel = 
             val message = when (failure) {
                 PersonaFailure.PictureUnreadable -> R.string.persona_picture_unreadable
                 PersonaFailure.MaybeSaved -> R.string.create_maybe_saved
+                PersonaFailure.PictureNotSaved -> R.string.persona_picture_not_saved
                 else -> R.string.personas_action_failed
             }
             snackbar.showSnackbar(resources.getString(message))

@@ -42,6 +42,7 @@ object BridgeMessageParser {
             "lorebookResult" -> decode(obj, BridgeMessage.LorebookResult.serializer())
             "lorebookAdding" -> decode(obj, BridgeMessage.LorebookAdding.serializer())
             "chatLorebook" -> decode(obj, BridgeMessage.ChatLorebook.serializer())
+            "deletableLorebook" -> decode(obj, BridgeMessage.DeletableLorebook.serializer())
             "personas" -> decode(obj, BridgeMessage.Personas.serializer())
             "personaResult" -> decode(obj, BridgeMessage.PersonaResult.serializer())
             "characterResult" -> decode(obj, BridgeMessage.CharacterResult.serializer())
@@ -73,6 +74,7 @@ object BridgeMessageParser {
             "characterIds" -> decode(obj, BridgeMessage.CharacterIds.serializer())
             "tokenCount" -> decode(obj, BridgeMessage.TokenCount.serializer())
             "generationState" -> decode(obj, BridgeMessage.GenerationState.serializer())
+            "editState" -> decode(obj, BridgeMessage.EditState.serializer())
             "pageStuck" -> decode(obj, BridgeMessage.PageStuck.serializer())
             "messageTapped" -> decode(obj, BridgeMessage.MessageTapped.serializer())
             "latestActionTapped" -> decode(obj, BridgeMessage.LatestActionTapped.serializer())
@@ -130,6 +132,13 @@ object BridgeMessageParser {
             "pictureDeleted" -> decode(obj, BridgeMessage.PictureDeleted.serializer())
             "gallery" -> decode(obj, BridgeMessage.Gallery.serializer())
             "galleryDeleted" -> decode(obj, BridgeMessage.GalleryDeleted.serializer())
+            "expressions" -> decode(obj, BridgeMessage.Expressions.serializer())
+            "expressionResult" -> decode(obj, BridgeMessage.ExpressionResult.serializer())
+            "emotion" -> decode(obj, BridgeMessage.Emotion.serializer())
+            "chatPlace" -> decode(obj, BridgeMessage.ChatPlace.serializer())
+            "visualNovelRest" -> decode(obj, BridgeMessage.VisualNovelRest.serializer())
+            "emotionsReady" -> BridgeMessage.EmotionsReady
+            "emotionsPrepared" -> decode(obj, BridgeMessage.EmotionsPrepared.serializer())
             else -> BridgeMessage.Unknown(type)
         }
     }

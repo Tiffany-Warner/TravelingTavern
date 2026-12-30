@@ -22,11 +22,11 @@ class BridgeMessageParserTest {
     }
 
     @Test
-    fun `characters with and without a last chat time`() {
+    fun `characters with and without a full picture and a greeting`() {
         val raw = """
             {"v":1,"type":"characters","items":[
-              {"id":"Seraphina.png","name":"Seraphina","avatarUrl":"http://h:8000/thumbnail?type=avatar&file=Seraphina.png","lastChatAt":1794698573120},
-              {"id":"Bob.png","name":"Bob","avatarUrl":"http://h:8000/thumbnail?type=avatar&file=Bob.png","lastChatAt":null},
+              {"id":"Seraphina.png","name":"Seraphina","avatarUrl":"http://h:8000/thumbnail?type=avatar&file=Seraphina.png","fullAvatarUrl":"http://h:8000/characters/Seraphina.png","hasGreeting":true},
+              {"id":"Bob.png","name":"Bob","avatarUrl":"http://h:8000/thumbnail?type=avatar&file=Bob.png","hasGreeting":null},
               {"id":"New.png","name":"New","avatarUrl":"http://h:8000/thumbnail?type=avatar&file=New.png"}
             ]}
         """.trimIndent()
@@ -34,9 +34,8 @@ class BridgeMessageParserTest {
         val message = parse(raw) as BridgeMessage.Characters
 
         assertEquals(listOf("Seraphina.png", "Bob.png", "New.png"), message.items.map { it.id })
-        assertEquals(1794698573120L, message.items[0].lastChatAt)
-        assertNull(message.items[1].lastChatAt)
-        assertNull(message.items[2].lastChatAt)
+        assertEquals(listOf("http://h:8000/characters/Seraphina.png", null, null), message.items.map { it.fullAvatarUrl })
+        assertEquals(listOf(true, null, null), message.items.map { it.hasGreeting })
     }
 
     @Test
@@ -257,7 +256,7 @@ class BridgeMessageParserTest {
         val raw = """
             {"v":1,"type":"lorebookEntries","requestId":"lb1","name":"Eldoria","entries":[
               {"uid":0,"title":"eldoria","keys":["eldoria","wood"],"content":"A forest","enabled":true},
-              {"uid":3,"title":"","keys":[],"content":"","enabled":false}
+              {"uid":3,"title":"","keys":[],"content":"","enabled":false,"memory":true}
             ]}
         """.trimIndent()
 
@@ -266,6 +265,7 @@ class BridgeMessageParserTest {
         assertEquals("lb1", message.requestId)
         assertEquals(LorebookEntryDto(0, "eldoria", listOf("eldoria", "wood"), "A forest", true), message.entries[0])
         assertEquals(false, message.entries[1].enabled)
+        assertEquals(listOf(false, true), message.entries.map { it.memory })
     }
 
     @Test
@@ -461,9 +461,9 @@ class BridgeMessageParserTest {
     fun `Real time and the answer to a change, never logging where they live`() {
         val setting = parse(
             """{"v":1,"type":"realTime","requestId":"t1","characterId":"Haru.png","ok":true,"isNewer":false,"on":true,""" +
-                """"zone":"Asia/Tokyo","city":"Osaka","away":false,"about":"A baker"}"""
+                """"zone":"Asia/Tokyo","city":"Osaka","about":"A baker"}"""
         )
-        assertEquals(BridgeMessage.RealTime("t1", "Haru.png", ok = true, on = true, zone = "Asia/Tokyo", city = "Osaka", away = false, about = "A baker"), setting)
+        assertEquals(BridgeMessage.RealTime("t1", "Haru.png", ok = true, on = true, zone = "Asia/Tokyo", city = "Osaka", about = "A baker"), setting)
         assertFalse("Asia" in setting.toString() || "Osaka" in setting.toString() || "baker" in setting.toString())
         assertEquals(
             BridgeMessage.RealTime("t2", "Haru.png", ok = false),
@@ -626,6 +626,33 @@ class BridgeMessageParserTest {
     }
 
     @Test
+    fun `an emotion is read, and never shows in the log`() {
+        val emotion = parse("""{"v":1,"type":"emotion","characterId":"Ivy.png","chatFile":"one","label":"joy","score":0.8}""")
+        assertEquals(BridgeMessage.Emotion("Ivy.png", "one", "joy", 0.8), emotion)
+        assertEquals("Emotion", emotion.toString())
+        assertEquals(BridgeMessage.Emotion("Ivy.png", "one"), parse("""{"v":1,"type":"emotion","characterId":"Ivy.png","chatFile":"one","label":null,"score":0}"""))
+        assertNull(parse("""{"v":1,"type":"emotion","label":"joy"}"""))
+        assertEquals(BridgeMessage.VisualNovelRest(rest = false), parse("""{"v":1,"type":"visualNovelRest","rest":false}"""))
+        assertNull(parse("""{"v":1,"type":"visualNovelRest"}"""))
+        assertNull(parse("""{"v":1,"type":"visualNovelRest","rest":{}}"""))
+        assertEquals(BridgeMessage.EmotionsReady, parse("""{"v":1,"type":"emotionsReady"}"""))
+        assertEquals(BridgeMessage.EmotionsPrepared("r", ok = false, error = "failed"), parse("""{"v":1,"type":"emotionsPrepared","requestId":"r","ok":false,"error":"failed"}"""))
+    }
+
+    @Test
+    fun `expression pictures are read, and never show in the log`() {
+        val list = parse("""{"v":1,"type":"expressions","requestId":"r","ok":true,"files":[{"label":"joy","path":"/characters/Ivy/joy.png?t=1"}]}""")
+        assertEquals(BridgeMessage.Expressions("r", ok = true, files = listOf(BridgeMessage.Expressions.Item("/characters/Ivy/joy.png?t=1"))), list)
+        assertFalse("Ivy" in list.toString() || "Ivy" in (list as BridgeMessage.Expressions).files.toString())
+        assertEquals(
+            BridgeMessage.ExpressionResult("r", ok = false, error = "login"),
+            parse("""{"v":1,"type":"expressionResult","requestId":"r","ok":false,"error":"login"}""")
+        )
+        assertNull(parse("""{"v":1,"type":"expressions","requestId":"r","ok":true,"files":[{}]}"""))
+        assertNull(parse("""{"v":1,"type":"expressionResult","ok":true}"""))
+    }
+
+    @Test
     fun `malformed persona messages are dropped`() {
         assertNull(parse("""{"v":1,"type":"personas"}"""))
         assertNull(parse("""{"v":1,"type":"personas","items":[{"name":"No id"}]}"""))
@@ -642,16 +669,18 @@ class BridgeMessageParserTest {
     }
 
     @Test
-    fun `mic presses from an old page are an unknown type now`() {
-        assertEquals(BridgeMessage.Unknown("micPressed"), parse("""{"v":1,"type":"micPressed","target":"story"}"""))
-    }
-
-    @Test
     fun `generation state`() {
         assertEquals(BridgeMessage.GenerationState(true), parse("""{"v":1,"type":"generationState","running":true}"""))
         assertEquals(BridgeMessage.GenerationState(false), parse("""{"v":1,"type":"generationState","running":false}"""))
         assertNull(parse("""{"v":1,"type":"generationState"}"""))
         assertNull(parse("""{"v":1,"type":"generationState","running":"yes"}"""))
+    }
+
+    @Test
+    fun `edit state`() {
+        assertEquals(BridgeMessage.EditState(true), parse("""{"v":1,"type":"editState","editing":true}"""))
+        assertEquals(BridgeMessage.EditState(false), parse("""{"v":1,"type":"editState","editing":false}"""))
+        assertNull(parse("""{"v":1,"type":"editState"}"""))
     }
 
     @Test
@@ -665,20 +694,20 @@ class BridgeMessageParserTest {
     fun `message tapped with all fields, with defaults, and malformed`() {
         assertEquals(
             BridgeMessage.MessageTapped(
-                messageId = 4, sendDate = "2026-11-19T15:04:00.000Z", name = "Seraphina", isUser = false,
+                messageId = 4, sendDate = "2026-11-19T15:04:00.000Z", name = "Seraphina",
                 isLatest = true, isHidden = false
             ),
             parse(
                 """{"v":1,"type":"messageTapped","messageId":4,"sendDate":"2026-11-19T15:04:00.000Z","name":"Seraphina",
-                "isUser":false,"isLatest":true,"isHidden":false,"canRegenerate":true,"canContinue":true}"""
+                "isLatest":true,"isHidden":false,"canRegenerate":true,"canContinue":true}"""
             )
         )
         assertEquals(
-            BridgeMessage.MessageTapped(messageId = 0, sendDate = "", isUser = true, isLatest = false),
-            parse("""{"v":1,"type":"messageTapped","messageId":0,"sendDate":"","isUser":true,"isLatest":false}""")
+            BridgeMessage.MessageTapped(messageId = 0, sendDate = "", isLatest = false),
+            parse("""{"v":1,"type":"messageTapped","messageId":0,"sendDate":"","isLatest":false}""")
         )
-        assertNull(parse("""{"v":1,"type":"messageTapped","sendDate":"x","isUser":true,"isLatest":false}"""))
-        assertNull(parse("""{"v":1,"type":"messageTapped","messageId":"four","sendDate":"x","isUser":true,"isLatest":false}"""))
+        assertNull(parse("""{"v":1,"type":"messageTapped","sendDate":"x","isLatest":false}"""))
+        assertNull(parse("""{"v":1,"type":"messageTapped","messageId":"four","sendDate":"x","isLatest":false}"""))
     }
 
     @Test
@@ -1005,5 +1034,18 @@ class BridgeMessageParserTest {
         assertNull(parse("""{"v":1,"type":"reloadWaiting","reason":"reply"}"""))
         assertNull(parse("""{"v":1,"type":"reloadWaiting","requestId":7}"""))
         assertEquals(BridgeMessage.ReloadWaiting("r1", "failed"), parse("""{"v":1,"type":"reloadWaiting","requestId":"r1","reason":"failed"}"""))
+    }
+
+    @Test
+    fun `the place in a chat is read, null at its end, and a broken one is dropped`() {
+        assertEquals(
+            BridgeMessage.ChatPlace("Ada.png", "Ada - 1", "{\"id\":3}"),
+            parse("""{"v":1,"type":"chatPlace","characterId":"Ada.png","chatFile":"Ada - 1","place":"{\"id\":3}"}""")
+        )
+        assertEquals(
+            BridgeMessage.ChatPlace("Ada.png", "Ada - 1", null),
+            parse("""{"v":1,"type":"chatPlace","characterId":"Ada.png","chatFile":"Ada - 1","place":null}""")
+        )
+        assertNull(parse("""{"v":1,"type":"chatPlace","characterId":"Ada.png"}"""))
     }
 }

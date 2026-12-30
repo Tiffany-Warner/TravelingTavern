@@ -55,7 +55,7 @@ internal fun MemoriesToBringCard(card: MemoriesCard, name: String, enabled: Bool
                 }
                 is MemoriesCard.Book -> {
                     BookLines(card, name)
-                    card.first?.let { MemoryFirstPart(it, card.uncovered, enabled = enabled, actions = actions) }
+                    card.first?.let { MemoryFirstPart(it, card.uncovered, isSmall = card.isFewUncovered, enabled = enabled, actions = actions) }
                 }
             }
         }
@@ -85,7 +85,11 @@ private fun BookLines(book: MemoriesCard.Book, name: String) {
         // The part below tells what happens to those messages.
         book.first is MemoryFirst.Making || book.first == MemoryFirst.InReview -> Unit
         book.uncovered > 0 -> {
-            val line = if (book.isEmpty && book.noneCovered) R.plurals.continue_chat_uncovered_all else R.plurals.continue_chat_uncovered
+            val line = when {
+                book.isFewUncovered -> if (book.noneCovered) R.plurals.continue_chat_uncovered_all_few else R.plurals.continue_chat_uncovered_few
+                book.isEmpty && book.noneCovered -> R.plurals.continue_chat_uncovered_all
+                else -> R.plurals.continue_chat_uncovered
+            }
             CardLine(pluralStringResource(line, book.uncovered, book.uncovered, name))
         }
         !book.isEmpty && !book.noneCovered -> CoveredLine()
@@ -122,9 +126,15 @@ private fun CardTitle(text: String) = Text(text, style = MaterialTheme.typograph
 @Composable
 internal fun CardLine(text: String) = Text(text, style = MaterialTheme.typography.bodyLarge)
 
+/** [isSmall]: only as wide as its text, for something the card doesn't push for. */
 @Composable
-internal fun CardButton(text: String, onClick: () -> Unit, enabled: Boolean) {
-    OutlinedButton(onClick = onClick, enabled = enabled, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) { Text(text) }
+internal fun CardButton(text: String, onClick: () -> Unit, enabled: Boolean, isSmall: Boolean = false) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = MaterialTheme.shapes.medium,
+        modifier = if (isSmall) Modifier else Modifier.fillMaxWidth()
+    ) { Text(text) }
 }
 
 @Composable
@@ -142,6 +152,7 @@ private fun MemoriesToBringCardPreview() {
             listOf(
                 MemoriesCard.Loading,
                 MemoriesCard.Book(memories = 25, summaries = 2, trackers = 1, clips = 0, uncovered = 0, noneCovered = false),
+                MemoriesCard.Book(memories = 25, summaries = 2, trackers = 1, clips = 0, uncovered = 1, noneCovered = false, first = MemoryFirst.Offer()),
                 MemoriesCard.Book(memories = 0, summaries = 0, trackers = 0, clips = 0, uncovered = 14, noneCovered = true, first = MemoryFirst.Offer()),
                 MemoriesCard.NoBook(manual = false),
                 MemoriesCard.Off(lorebook = "Harbor Story"),

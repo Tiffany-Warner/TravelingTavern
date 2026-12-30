@@ -47,6 +47,7 @@ class ReplyService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var watch: Job? = null
     private var timedOut = false
+    private var lastStartId = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -58,6 +59,7 @@ class ReplyService : Service() {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE
         )
         timedOut = false
+        lastStartId = startId
         if (watch?.isActive != true) {
             watch = scope.launch {
                 controller.wanted.first { !it }
@@ -89,7 +91,8 @@ class ReplyService : Service() {
 
     private fun stopNow() {
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        // Not when another start is on its way: Android ends an app whose foreground start is never answered.
+        stopSelf(lastStartId)
     }
 
     private fun notification(intent: Intent?): Notification {

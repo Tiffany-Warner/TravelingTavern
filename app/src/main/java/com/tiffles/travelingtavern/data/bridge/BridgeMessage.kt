@@ -55,6 +55,10 @@ sealed interface BridgeMessage {
     @Serializable
     data class GenerationState(val running: Boolean) : BridgeMessage
 
+    /** SillyTavern's message editor opened ([editing]) or closed. */
+    @Serializable
+    data class EditState(val editing: Boolean) : BridgeMessage
+
     /**
      * Sending has been impossible for longer than the bridge's bound. [cause] `reply`: a reply's chat
      * save doesn't end; `chat`: the open chat's messages don't arrive. Null once it ends by itself.
@@ -68,7 +72,6 @@ sealed interface BridgeMessage {
         val messageId: Int,
         val sendDate: String,
         val name: String = "",
-        val isUser: Boolean,
         val isLatest: Boolean,
         val isHidden: Boolean = false,
         val isPicture: Boolean = false
@@ -154,6 +157,20 @@ sealed interface BridgeMessage {
         val memoryBooks: Boolean = false
     ) : BridgeMessage
 
+    /**
+     * What could be deleted along with a chat: its lorebook [name] (null for none). [usedBy] says what keeps it:
+     * `allChats`, `character`, `persona`, `chat` (another one) or `memoryBooks` (a memory is being made).
+     */
+    @Serializable
+    data class DeletableLorebook(
+        val requestId: String,
+        val ok: Boolean,
+        val name: String? = null,
+        val usedBy: String? = null,
+        val memories: Int = 0,
+        val otherEntries: Int = 0
+    ) : BridgeMessage
+
     /** Every persona, with its badges. Descriptions are cut to 300 characters for previews. */
     @Serializable
     data class Personas(val items: List<PersonaDto>) : BridgeMessage
@@ -168,18 +185,21 @@ sealed interface BridgeMessage {
         val ok: Boolean,
         val error: String? = null,
         val avatarId: String? = null,
+        val pictureSaved: Boolean = true,
         val persona: PersonaDto? = null
     ) : BridgeMessage
 
     /**
      * The answer to `createCharacter` and `updateCharacter`. [avatar] is the created or updated
-     * character's ID (its avatar file name, e.g. `Ash.png`); [error] is `failed`.
+     * character's ID (its avatar file name, e.g. `Ash.png`); [error] is `failed`. [pictureSaved] is false
+     * when `createCharacter` made the character but its picture didn't arrive.
      */
     @Serializable
     data class CharacterResult(
         val requestId: String,
         val ok: Boolean,
         val avatar: String? = null,
+        val pictureSaved: Boolean = true,
         val error: String? = null
     ) : BridgeMessage
 
@@ -322,12 +342,13 @@ sealed interface BridgeMessage {
         val characters: Map<String, String> = emptyMap(),
         val toText: String = "phone",
         val textKeys: List<String> = emptyList(),
-        val canDirect: Boolean = false
+        val canDirect: Boolean = false,
+        val answersInVoice: List<String> = emptyList()
     ) : BridgeMessage {
         override fun toString() = "VoiceSettings(service=$service)"
     }
 
-    /** The answer to `setVoiceService`, `chooseServiceVoice` and `setTextService`. [error]: `newer` or `failed`; nothing was changed then. */
+    /** The answer to `setVoiceService`, `chooseServiceVoice`, `setAnswersInVoice` and `setTextService`. [error]: `newer` or `failed`; nothing was changed then. */
     @Serializable
     data class VoiceSettingsResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
 
@@ -559,6 +580,64 @@ sealed interface BridgeMessage {
     data class GalleryDeleted(val requestId: String, val ok: Boolean) : BridgeMessage
 
     /**
+     * The answer to `requestExpressions`: every picture in a character's folder for expressions, as SillyTavern lists them, also those
+     * with other names. [error]: `noAnswer`, `login` or `failed`. [asksAi]: SillyTavern itself asks the chat's AI for emotions.
+     * [toString] never shows the paths.
+     */
+    @Serializable
+    data class Expressions(
+        val requestId: String,
+        val ok: Boolean,
+        val files: List<Item> = emptyList(),
+        val error: String? = null,
+        val asksAi: Boolean = false
+    ) : BridgeMessage {
+        @Serializable
+        data class Item(val path: String) {
+            override fun toString() = "Item"
+        }
+
+        override fun toString() = "Expressions(requestId=$requestId, ok=$ok, size=${files.size}, error=$error)"
+    }
+
+    /** The answer to `addExpression` and `removeExpression`. [error] as in [Expressions]. */
+    @Serializable
+    data class ExpressionResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
+
+    /**
+     * After `watchEmotion`: the emotion of the newest reply in [characterId]'s open chat [chatFile], with SillyTavern's [score] for
+     * it. [label] null: this chat is open now, and its emotion isn't known. [toString] shows nothing of it.
+     */
+    @Serializable
+    data class Emotion(val characterId: String, val chatFile: String, val label: String? = null, val score: Double = 0.0) : BridgeMessage {
+        override fun toString() = "Emotion"
+    }
+
+    /** SillyTavern has answered with an emotion for the first time in this page: its model for that is there. */
+    @Serializable
+    data object EmotionsReady : BridgeMessage
+
+    /**
+     * Visual novel mode's Full screen came to [rest], or no longer rests: at the end of the chat with the keyboard closed, where
+     * the face is free. True as well while Full screen isn't on.
+     */
+    @Serializable
+    data class VisualNovelRest(val rest: Boolean) : BridgeMessage
+
+    /**
+     * Where the open chat stands now. [place]: the message being read, as text only the page reads
+     * (`chat-place.js`), for `followPlace`; null at the end of the chat.
+     */
+    @Serializable
+    data class ChatPlace(val characterId: String, val chatFile: String, val place: String? = null) : BridgeMessage {
+        override fun toString() = "ChatPlace"
+    }
+
+    /** The answer to `prepareEmotions`. [error]: `failed` when SillyTavern answered with an error, else `noAnswer`. */
+    @Serializable
+    data class EmotionsPrepared(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
+
+    /**
      * The answer to `makeVoiceSample`: a few words in a service's voice (base64). [error]: `unreached`, `maybeBlocked`, `noKey`,
      * `refused` or `failed`.
      */
@@ -639,8 +718,8 @@ sealed interface BridgeMessage {
     data class VoiceFixResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
 
     /**
-     * The answer to `requestRealTime`: whether character [characterId] knows the real time ([on]), where they
-     * live ([zone], [city]) and whether they notice that the user was [away]. [isNewer]: saved by a newer
+     * The answer to `requestRealTime`: whether character [characterId] knows the real time ([on]) and where they
+     * live ([zone], [city]). [isNewer]: saved by a newer
      * version of the app. [about]: the card's text, only when it was read fresh. [toString] shows neither where nor the text.
      */
     @Serializable
@@ -652,7 +731,6 @@ sealed interface BridgeMessage {
         val on: Boolean = false,
         val zone: String? = null,
         val city: String? = null,
-        val away: Boolean = true,
         val about: String = ""
     ) : BridgeMessage {
         override fun toString() = "RealTime(requestId=$requestId, ok=$ok, isNewer=$isNewer)"
@@ -1084,9 +1162,9 @@ data class SummaryCardDto(
     val sources: List<SummarySourceDto> = emptyList()
 )
 
-/** A memory a summary was made from: its [title] and the first words of its text. */
+/** A memory a summary was made from. */
 @Serializable
-data class SummarySourceDto(val title: String, val excerpt: String = "")
+data class SummarySourceDto(val title: String)
 
 /** A preview's chat: the character's avatar file, the chat file (no `.jsonl`) and the character's [name]. */
 @Serializable
@@ -1160,8 +1238,8 @@ data class MemorySceneDto(
 
 /**
  * A character as `bridge.js` reports it. [avatarUrl] is the small thumbnail,
- * [fullAvatarUrl] the original image. [lastChatAt] is epoch milliseconds. [hasGreeting]:
- * whether SillyTavern starts its new chats with a greeting; null when unknown (lazy-loaded).
+ * [fullAvatarUrl] the original image. [hasGreeting]: whether SillyTavern starts its new chats
+ * with a greeting; null when unknown (lazy-loaded).
  */
 @Serializable
 data class CharacterDto(
@@ -1169,7 +1247,6 @@ data class CharacterDto(
     val name: String,
     val avatarUrl: String,
     val fullAvatarUrl: String? = null,
-    val lastChatAt: Long? = null,
     val hasGreeting: Boolean? = null
 )
 
@@ -1212,14 +1289,15 @@ data class LorebookDto(
 @Serializable
 data class PresetRulesDto(val name: String, val count: Int, val on: Boolean)
 
-/** One lorebook entry: only the fields the app shows or edits. */
+/** One lorebook entry: only the fields the app shows or edits. [memory]: Memory Books made it. */
 @Serializable
 data class LorebookEntryDto(
     val uid: Int,
     val title: String = "",
     val keys: List<String> = emptyList(),
     val content: String = "",
-    val enabled: Boolean = true
+    val enabled: Boolean = true,
+    val memory: Boolean = false
 )
 
 /**

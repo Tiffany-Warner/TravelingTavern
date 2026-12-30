@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.util.Base64
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -176,7 +177,7 @@ class LargePictureContentTest {
         }
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         try {
-            showPicture(index = 0, count = 1) { copy(picture = picture.copy(pictures = listOf(ShownPicture("p0", file.toURI().toString(), "A red boat")))) }
+            showPicture(index = 0, count = 1) { copy(picture = picture.copy(pictures = listOf(ShownPicture("p0", dataUri(file), "A red boat")))) }
             val picture = composeRule.onNodeWithContentDescription(string(R.string.large_picture_from, "Ivy", "A red boat"))
             composeRule.waitUntil(5_000) { isLeftEdge(green = true) }
             picture.performTouchInput {
@@ -196,4 +197,7 @@ class LargePictureContentTest {
         val pixel = map[3, map.width / 2 + 200]
         return if (green) pixel.green > 0.8f && pixel.red < 0.2f else pixel.red > 0.8f && pixel.green < 0.2f
     }
+
+    /** The picture as text: Coil can't open a file: address on Windows. */
+    private fun dataUri(file: File): String = "data:image/png;base64," + Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
 }

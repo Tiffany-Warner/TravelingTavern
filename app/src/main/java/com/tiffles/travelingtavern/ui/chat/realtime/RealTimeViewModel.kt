@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -89,6 +90,10 @@ class RealTimeViewModel @Inject constructor(
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), RealTimeUiState())
 
+    /** Whether the character knows the real time, as last known to be saved; null while that isn't known. */
+    val isOn: StateFlow<Boolean?> = saved.map { it?.setting?.takeIf { setting -> !setting.isNewer }?.isOn }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), null)
+
     /** The screen under the sheet is on view, perhaps after a page load or another screen: reads what it shows of the setting. */
     fun onScreenShown() {
         viewModelScope.launch {
@@ -150,9 +155,6 @@ class RealTimeViewModel @Inject constructor(
     }
 
     fun setOn(on: Boolean) = change({ copy(setting = setting.copy(isOn = on)) }) { realTime.setOn(characterId, on) }
-
-    fun setNoticesAway(on: Boolean) =
-        change({ copy(setting = setting.copy(noticesAway = on)) }) { realTime.setNoticesAway(characterId, on) }
 
     /** Moves the character to [city], or to the user's own time when null. [homeSaved] follows once it is saved. */
     fun setHome(city: City?) {

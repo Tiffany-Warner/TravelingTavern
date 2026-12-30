@@ -8,6 +8,7 @@ import com.tiffles.travelingtavern.domain.model.characters.CharacterChanges
 import com.tiffles.travelingtavern.domain.model.characters.CharacterField
 import com.tiffles.travelingtavern.domain.model.characters.CharacterName
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
+import com.tiffles.travelingtavern.domain.model.characters.CreatedCharacter
 import com.tiffles.travelingtavern.domain.model.characters.NewCharacter
 import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.domain.repository.CharacterDraftRepository
@@ -81,7 +82,13 @@ enum class CreateCharacterError {
     MaybeSaved,
 
     /** "The character was saved, but its other greetings weren't. Try again." */
-    GreetingsNotSaved
+    GreetingsNotSaved,
+
+    /** "The character was saved, but its picture wasn't. Try again." */
+    PictureNotSaved,
+
+    /** The same for both. */
+    PictureAndGreetingsNotSaved
 }
 
 /** The lorebook inside a card that was just imported, with [entries] entries: add it, or not now. */
@@ -108,8 +115,9 @@ enum class CardLoad { Loading, Failed, Loaded }
  *
  * [openList] is the list shown in place of the form. [kept] is an unsaved character found on the phone:
  * the user chooses first whether to go on with it. [isNewlyCreated]: this screen created the character
- * it now edits, because its other greetings weren't saved with it. [draft] is Draft with AI over the form.
- * [cardLorebook] asks about the lorebook an imported card brought.
+ * it now edits, because its picture or its other greetings weren't saved with it. [draft] is Draft with AI over the form.
+ * [cardLorebook] asks about the lorebook an imported card brought. [isImported]: the screen opened right
+ * after an import, so the character is already saved without a tap on Save.
  */
 data class CreateCharacterUiState(
     val form: CharacterCard = CharacterCard(),
@@ -131,7 +139,8 @@ data class CreateCharacterUiState(
     val kept: NewCharacter? = null,
     val isNewlyCreated: Boolean = false,
     val draft: DraftUiState = DraftUiState(),
-    val cardLorebook: CardLorebookOffer? = null
+    val cardLorebook: CardLorebookOffer? = null,
+    val isImported: Boolean = false
 ) {
     val isEditing: Boolean get() = editingId != null
 
@@ -161,6 +170,10 @@ data class CreateCharacterUiState(
             else -> CharacterName.isUsable(form.name)
         }
 
+    /** Just imported and nothing changed since: the screen says it is saved and offers a chat in place of Save. */
+    val showsImported: Boolean
+        get() = isImported && load == CardLoad.Loaded && !isSaving && !isNameMissing && !hasChanges
+
     /** Tokens in [field]'s text as it is now; null while it is being counted or when no count came. */
     fun tokensIn(field: CharacterField): Int? {
         val text = field.valueIn(form)
@@ -186,22 +199,26 @@ data class CreateCharacterUiState(
     val newCharacter: NewCharacter get() = NewCharacter(card = form, pictureUri = pictureUri, pictureCrop = pictureCrop, idea = draft.idea)
 
     /**
-     * The character [id] is on SillyTavern with everything but its other greetings: the screen edits
+     * The character [id] is on SillyTavern without its picture, its other greetings or both: the screen edits
      * it from here on, so another Save never creates it again and sends only what is still missing.
      */
-    fun withGreetingsNotSaved(id: String): CreateCharacterUiState {
+    fun withNotSaved(id: String, picture: Boolean, greetings: Boolean): CreateCharacterUiState {
         val saved = if (isEditing) form else form.copy(name = CharacterName.clean(form.name))
         return copy(
             editingId = id,
             isNewlyCreated = isNewlyCreated || !isEditing,
             isSaving = false,
-            error = CreateCharacterError.GreetingsNotSaved,
+            error = when {
+                picture && greetings -> CreateCharacterError.PictureAndGreetingsNotSaved
+                picture -> CreateCharacterError.PictureNotSaved
+                else -> CreateCharacterError.GreetingsNotSaved
+            },
             form = saved,
-            original = saved.copy(otherGreetings = (original ?: CharacterCard()).otherGreetings),
+            original = if (greetings) saved.copy(otherGreetings = (original ?: CharacterCard()).otherGreetings) else saved,
             unsureFields = emptySet(),
-            unsureGreetings = true,
-            pictureUri = null,
-            pictureCrop = PhotoCrop.Full
+            unsureGreetings = greetings,
+            pictureUri = pictureUri.takeIf { picture },
+            pictureCrop = if (picture) pictureCrop else PhotoCrop.Full
         )
     }
 }
@@ -210,7 +227,7 @@ sealed interface CreateCharacterEvent {
     /** Leave the screen (also after an edit was saved). */
     data object Close : CreateCharacterEvent
 
-    /** Created: open [characterId]'s chat in place of this screen. */
+    /** Created, or just imported and Start chat was tapped: open [characterId]'s chat in place of this screen. */
     data class OpenChat(val characterId: String) : CreateCharacterEvent
 }
 
@@ -233,7 +250,11 @@ class CreateCharacterViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(
         savedStateHandle.get<String>(Routes.FullScreen.EditCharacter.ARG_CHARACTER_ID).let { id ->
-            CreateCharacterUiState(editingId = id, load = if (id != null) CardLoad.Loading else CardLoad.Loaded)
+            CreateCharacterUiState(
+                editingId = id,
+                load = if (id != null) CardLoad.Loading else CardLoad.Loaded,
+                isImported = savedStateHandle[Routes.FullScreen.EditCharacter.ARG_IMPORTED] ?: false
+            )
         }
     )
     val uiState: StateFlow<CreateCharacterUiState> = _uiState.asStateFlow()
@@ -246,7 +267,8 @@ class CreateCharacterViewModel @Inject constructor(
     private var loadJob: Job? = null
 
     /** The character was just imported and the lorebook in its card, if any, isn't answered for yet. */
-    private val isImported: Boolean get() = savedStateHandle[Routes.FullScreen.EditCharacter.ARG_IMPORTED] ?: false
+    private val asksForLorebook: Boolean
+        get() = _uiState.value.isImported && !(savedStateHandle[LOREBOOK_ANSWERED] ?: false)
 
     /** Draft with AI: the screen calls it directly, except for Back, which comes through [back]. */
     val drafter = CharacterDrafter(draftRepository, clock, viewModelScope, FormAsDraftHost())
@@ -363,17 +385,33 @@ class CreateCharacterViewModel @Inject constructor(
         _uiState.value = state.copy(isSaving = true, error = null)
         viewModelScope.launch {
             withContext(NonCancellable) {
-                val id = if (state.editingId == null) create(state) else update(state.editingId, state)
-                if (id != null && saveGreetings(id, state)) {
-                    val opensChat = !state.isEditing || state.isNewlyCreated
-                    _events.send(if (opensChat) CreateCharacterEvent.OpenChat(id) else CreateCharacterEvent.Close)
-                }
+                val saved = if (state.editingId == null) create(state) else update(state.editingId, state)
+                if (saved != null) saveGreetingsAndClose(saved, state)
             }
         }
     }
 
-    /** The new character's ID, or null when it failed. */
-    private suspend fun create(state: CreateCharacterUiState): String? {
+    /** The rest of a save whose fields are [saved]: the screen stays open with whatever is still missing. */
+    private suspend fun saveGreetingsAndClose(saved: CreatedCharacter, state: CreateCharacterUiState) {
+        val greetings = state.greetingsToSave
+        val areGreetingsSaved = greetings == null || repository.saveOtherGreetings(saved.id, greetings).isSuccess
+        if (!saved.isPictureSaved || !areGreetingsSaved) {
+            _uiState.update { it.withNotSaved(saved.id, picture = !saved.isPictureSaved, greetings = !areGreetingsSaved) }
+            return
+        }
+        val opensChat = !state.isEditing || state.isNewlyCreated
+        _events.send(if (opensChat) CreateCharacterEvent.OpenChat(saved.id) else CreateCharacterEvent.Close)
+    }
+
+    /** Start chat, in place of Save while nothing was changed since the import. */
+    fun startChat() {
+        val state = _uiState.value
+        val id = state.editingId ?: return
+        if (state.showsImported) _events.trySend(CreateCharacterEvent.OpenChat(id))
+    }
+
+    /** The new character, or null when it failed. */
+    private suspend fun create(state: CreateCharacterUiState): CreatedCharacter? {
         ownsKept = true
         return unsavedCharacter.whileSaving(state.newCharacter) { repository.createCharacter(state.newCharacter) }
             .onSuccess { keepsUnsaved = false }
@@ -382,8 +420,8 @@ class CreateCharacterViewModel @Inject constructor(
     }
 
     /** [id] once its fields and picture are saved or needed no saving, or null when that failed. */
-    private suspend fun update(id: String, state: CreateCharacterUiState): String? {
-        if (state.changes.isEmpty) return id
+    private suspend fun update(id: String, state: CreateCharacterUiState): CreatedCharacter? {
+        if (state.changes.isEmpty) return CreatedCharacter(id)
         return repository.updateCharacter(id, state.changes)
             .onFailure {
                 _uiState.update {
@@ -394,15 +432,8 @@ class CreateCharacterViewModel @Inject constructor(
                     )
                 }
             }
-            .map { id }
+            .map { CreatedCharacter(id) }
             .getOrNull()
-    }
-
-    private suspend fun saveGreetings(id: String, state: CreateCharacterUiState): Boolean {
-        val greetings = state.greetingsToSave ?: return true
-        return repository.saveOtherGreetings(id, greetings)
-            .onFailure { _uiState.update { it.withGreetingsNotSaved(id) } }
-            .isSuccess
     }
 
     /**
@@ -436,10 +467,10 @@ class CreateCharacterViewModel @Inject constructor(
         loadJob?.cancel()
         _uiState.update { it.copy(load = CardLoad.Loading) }
         loadJob = viewModelScope.launch {
-            if (isImported) awaitImported(id, isRetry)
+            if (_uiState.value.isImported) awaitImported(id, isRetry)
             repository.loadCharacterCard(id)
                 .onSuccess { card ->
-                    val offer = CardLorebookOffer(card.lorebookEntries).takeIf { isImported && it.entries > 0 }
+                    val offer = CardLorebookOffer(card.lorebookEntries).takeIf { asksForLorebook && it.entries > 0 }
                     _uiState.update { it.copy(load = CardLoad.Loaded, form = card, original = card, cardLorebook = offer) }
                 }
                 .onFailure { _uiState.update { it.copy(load = CardLoad.Failed) } }
@@ -480,7 +511,7 @@ class CreateCharacterViewModel @Inject constructor(
     }
 
     private fun closeCardLorebook() {
-        savedStateHandle[Routes.FullScreen.EditCharacter.ARG_IMPORTED] = false
+        savedStateHandle[LOREBOOK_ANSWERED] = true
         _uiState.update { it.copy(cardLorebook = null) }
     }
 
@@ -562,6 +593,7 @@ class CreateCharacterViewModel @Inject constructor(
         const val TOKEN_RETRIES = 3
         val LIBRARY_LIMIT = 60.seconds
         const val LOREBOOK_TRIED = "cardLorebookTried"
+        const val LOREBOOK_ANSWERED = "cardLorebookAnswered"
         val TOKEN_RETRY_DELAY = 5.seconds
         val KEEP_DELAY = 1.seconds
     }

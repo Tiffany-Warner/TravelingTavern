@@ -238,9 +238,9 @@ class AppPromptEditorContentTest {
 
     @Test
     fun theAwayPrompt_hasItsOwnExample_andItsResetNamesIt() {
-        show(AppPromptKind.NoticesAway, editing(AppPromptKind.NoticesAway).copy(confirmReset = true))
+        show(AppPromptKind.TimeAway, editing(AppPromptKind.TimeAway).copy(confirmReset = true))
         node(R.string.time_prompt_example_away).assertExists()
-        composeRule.onNodeWithText(text(R.string.mb_prompts_reset_title, text(R.string.real_time_away))).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.mb_prompts_reset_title, text(R.string.time_prompt_away))).assertIsDisplayed()
         node(R.string.mb_prompts_reset_confirm).performClick()
         assertEquals(listOf<Any>("reset"), calls)
     }
@@ -256,7 +256,7 @@ class AppPromptEditorContentTest {
 
     @Test
     fun theAwayPromptsInfo() {
-        show(AppPromptKind.NoticesAway)
+        show(AppPromptKind.TimeAway)
         openInfo()
         node(R.string.time_info_away_1).assertIsDisplayed()
         listOf(R.string.time_info_away_2, R.string.time_info_away_3, R.string.time_info_note).forEach { node(it).assertExists() }

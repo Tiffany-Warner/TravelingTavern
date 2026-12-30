@@ -4,6 +4,11 @@ import android.content.Context
 import android.os.SystemClock
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import com.tiffles.travelingtavern.data.media.CoilSmallPictures
+import com.tiffles.travelingtavern.data.media.SmallPictures
+import com.tiffles.travelingtavern.data.repository.ChatDisplayRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.PortraitRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.VisualNovelRepositoryImpl
 import com.tiffles.travelingtavern.data.session.LeaseFileReader
 import com.tiffles.travelingtavern.data.session.ReleaseUploader
 import com.tiffles.travelingtavern.data.service.ReplyServiceController
@@ -11,6 +16,7 @@ import com.tiffles.travelingtavern.data.media.CoilLoadedPictures
 import com.tiffles.travelingtavern.data.media.ContentPictureEncoder
 import com.tiffles.travelingtavern.data.media.LoadedPictures
 import com.tiffles.travelingtavern.data.media.PictureEncoder
+import com.tiffles.travelingtavern.data.remote.AndroidLocalNetworkAccess
 import com.tiffles.travelingtavern.data.remote.BasicAuthInterceptor
 import com.tiffles.travelingtavern.data.remote.OkHttpConnectionTester
 import com.tiffles.travelingtavern.data.remote.OkHttpLeaseFileReader
@@ -30,6 +36,7 @@ import com.tiffles.travelingtavern.data.repository.LeaseRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.LorebookImportRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.LorebookRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.PageRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.MemoryBooksDisplayRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.MemoryBooksRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.MemoryBooksSettingsRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.RealTimeRepositoryImpl
@@ -42,6 +49,12 @@ import com.tiffles.travelingtavern.data.pictures.PhotoStore
 import com.tiffles.travelingtavern.data.remote.OkHttpPictureDownloader
 import com.tiffles.travelingtavern.data.remote.PictureDownloader
 import com.tiffles.travelingtavern.data.repository.ChatPictureRepositoryImpl
+import com.tiffles.travelingtavern.data.expressions.ImageDecoderMovingPictures
+import com.tiffles.travelingtavern.data.expressions.MovingPictures
+import com.tiffles.travelingtavern.data.expressions.PickedExpressionRepositoryImpl
+import com.tiffles.travelingtavern.data.media.CoilPictureAhead
+import com.tiffles.travelingtavern.data.repository.EmotionRepositoryImpl
+import com.tiffles.travelingtavern.data.repository.ExpressionRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.GalleryRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.OwnPictureRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.PhonePictureRepositoryImpl
@@ -74,6 +87,9 @@ import com.tiffles.travelingtavern.domain.repository.AppearanceRepository
 import com.tiffles.travelingtavern.domain.repository.CharacterDraftRepository
 import com.tiffles.travelingtavern.domain.repository.CharacterImportRepository
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
+import com.tiffles.travelingtavern.domain.repository.ChatDisplayRepository
+import com.tiffles.travelingtavern.domain.repository.PortraitRepository
+import com.tiffles.travelingtavern.domain.repository.VisualNovelRepository
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import com.tiffles.travelingtavern.domain.repository.ConnectionTester
 import com.tiffles.travelingtavern.domain.repository.ContinueChatRepository
@@ -83,9 +99,11 @@ import com.tiffles.travelingtavern.domain.repository.ChatNamesRepository
 import com.tiffles.travelingtavern.domain.repository.HiddenChatsRepository
 import com.tiffles.travelingtavern.domain.repository.CityRepository
 import com.tiffles.travelingtavern.domain.repository.LeaseRepository
+import com.tiffles.travelingtavern.domain.repository.LocalNetworkAccess
 import com.tiffles.travelingtavern.domain.repository.LorebookImportRepository
 import com.tiffles.travelingtavern.domain.repository.LorebookRepository
 import com.tiffles.travelingtavern.domain.repository.PageRepository
+import com.tiffles.travelingtavern.domain.repository.MemoryBooksDisplayRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsRepository
 import com.tiffles.travelingtavern.domain.repository.OwnVoiceNoteRepository
@@ -95,6 +113,10 @@ import com.tiffles.travelingtavern.domain.repository.SummariesRepository
 import com.tiffles.travelingtavern.domain.repository.PersonaRepository
 import com.tiffles.travelingtavern.domain.repository.PresetImportRepository
 import com.tiffles.travelingtavern.domain.repository.ChatPictureRepository
+import com.tiffles.travelingtavern.domain.repository.EmotionRepository
+import com.tiffles.travelingtavern.domain.repository.ExpressionRepository
+import com.tiffles.travelingtavern.domain.repository.PictureAheadRepository
+import com.tiffles.travelingtavern.domain.repository.PickedExpressionRepository
 import com.tiffles.travelingtavern.domain.repository.GalleryRepository
 import com.tiffles.travelingtavern.domain.repository.OwnPictureRepository
 import com.tiffles.travelingtavern.domain.repository.PhonePictureRepository
@@ -164,6 +186,9 @@ abstract class DataModule {
     abstract fun bindMemoryBooksRepository(impl: MemoryBooksRepositoryImpl): MemoryBooksRepository
 
     @Binds
+    abstract fun bindMemoryBooksDisplayRepository(impl: MemoryBooksDisplayRepositoryImpl): MemoryBooksDisplayRepository
+
+    @Binds
     abstract fun bindSummariesRepository(impl: SummariesRepositoryImpl): SummariesRepository
 
     @Binds
@@ -186,6 +211,9 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindCardFileReader(impl: ContentCardFileReader): CardFileReader
+
+    @Binds
+    abstract fun bindLocalNetworkAccess(impl: AndroidLocalNetworkAccess): LocalNetworkAccess
 
     @Binds
     abstract fun bindTokenCounter(impl: TokenCounterImpl): TokenCounter
@@ -234,6 +262,21 @@ abstract class DataModule {
     abstract fun bindGalleryRepository(impl: GalleryRepositoryImpl): GalleryRepository
 
     @Binds
+    abstract fun bindExpressionRepository(impl: ExpressionRepositoryImpl): ExpressionRepository
+
+    @Binds
+    abstract fun bindEmotionRepository(impl: EmotionRepositoryImpl): EmotionRepository
+
+    @Binds
+    abstract fun bindPictureAheadRepository(impl: CoilPictureAhead): PictureAheadRepository
+
+    @Binds
+    abstract fun bindPickedExpressionRepository(impl: PickedExpressionRepositoryImpl): PickedExpressionRepository
+
+    @Binds
+    abstract fun bindMovingPictures(impl: ImageDecoderMovingPictures): MovingPictures
+
+    @Binds
     abstract fun bindLoadedPictures(impl: CoilLoadedPictures): LoadedPictures
 
     @Binds
@@ -280,6 +323,18 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindAppearanceRepository(impl: AppearanceRepositoryImpl): AppearanceRepository
+
+    @Binds
+    abstract fun bindChatDisplayRepository(impl: ChatDisplayRepositoryImpl): ChatDisplayRepository
+
+    @Binds
+    abstract fun bindVisualNovelRepository(impl: VisualNovelRepositoryImpl): VisualNovelRepository
+
+    @Binds
+    abstract fun bindPortraitRepository(impl: PortraitRepositoryImpl): PortraitRepository
+
+    @Binds
+    abstract fun bindSmallPictures(impl: CoilSmallPictures): SmallPictures
 
     @Binds
     abstract fun bindAppNightMode(impl: AndroidAppNightMode): AppNightMode

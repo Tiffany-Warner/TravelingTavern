@@ -21,6 +21,7 @@ import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
 import com.tiffles.travelingtavern.domain.model.characters.CharacterChanges
 import com.tiffles.travelingtavern.domain.model.characters.CharacterField
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
+import com.tiffles.travelingtavern.domain.model.characters.CreatedCharacter
 import com.tiffles.travelingtavern.domain.model.characters.NewCharacter
 import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
@@ -89,7 +90,7 @@ class CharacterRepositoryImplTest {
         coEvery { client.requestRecentChats(any()) } returns true
         coEvery { client.selectCharacter(any(), any(), any(), any()) } returns true
         coEvery { client.deleteChat(any(), any(), any()) } returns true
-        coEvery { client.reloadChat(any()) } returns true
+        coEvery { client.reloadChat(any(), any()) } returns true
         coEvery { client.setAppState(any(), any()) } returns true
         coEvery { client.createCharacter(any(), any()) } returns true
         coEvery { client.requestCharacterCard(any(), any()) } returns true
@@ -329,9 +330,9 @@ class CharacterRepositoryImplTest {
 
         goToBackgroundAndBack()
 
-        coVerify(exactly = 1) { client.reloadChat(CommandOrigin.Return) }
+        coVerify(exactly = 1) { client.reloadChat(CommandOrigin.Return, onlyIfChanged = true) }
         coVerify(exactly = 1) { client.requestRecentChats(CommandOrigin.Return) }
-        coVerify(exactly = 0) { client.reloadChat(CommandOrigin.App) }
+        coVerify(exactly = 0) { client.reloadChat(CommandOrigin.App, onlyIfChanged = true) }
         coVerify(exactly = 0) { client.requestRecentChats(CommandOrigin.App) }
     }
 
@@ -345,13 +346,13 @@ class CharacterRepositoryImplTest {
         advanceTimeBy(5_000)
 
         coVerify(exactly = 0) { client.requestRecentChats(any()) }
-        coVerify(exactly = 0) { client.reloadChat(any()) }
+        coVerify(exactly = 0) { client.reloadChat(any(), any()) }
 
         returnCheck.open(check, reports = 0)
         runCurrent()
 
         coVerify(exactly = 1) { client.requestRecentChats(CommandOrigin.Return) }
-        coVerify(exactly = 1) { client.reloadChat(CommandOrigin.Return) }
+        coVerify(exactly = 1) { client.reloadChat(CommandOrigin.Return, onlyIfChanged = true) }
     }
 
     @Test
@@ -373,11 +374,11 @@ class CharacterRepositoryImplTest {
         val repository = repository()
         repository.setChatVisible(true)
         coEvery { client.requestRecentChats(CommandOrigin.Return) } returns false
-        coEvery { client.reloadChat(CommandOrigin.Return) } returns false
+        coEvery { client.reloadChat(CommandOrigin.Return, onlyIfChanged = true) } returns false
 
         goToBackgroundAndBack()
         coVerify(exactly = 0) { client.requestRecentChats(CommandOrigin.App) }
-        coVerify(exactly = 0) { client.reloadChat(CommandOrigin.App) }
+        coVerify(exactly = 0) { client.reloadChat(CommandOrigin.App, onlyIfChanged = true) }
 
         leaseReport("parked")
         coVerify(exactly = 0) { client.requestRecentChats(CommandOrigin.App) }
@@ -386,7 +387,7 @@ class CharacterRepositoryImplTest {
         leaseReport("holder")
 
         coVerify(exactly = 1) { client.requestRecentChats(CommandOrigin.App) }
-        coVerify(exactly = 1) { client.reloadChat(CommandOrigin.App) }
+        coVerify(exactly = 1) { client.reloadChat(CommandOrigin.App, onlyIfChanged = true) }
     }
 
     @Test
@@ -412,7 +413,7 @@ class CharacterRepositoryImplTest {
         leaseReport("holder")
 
         coVerify(exactly = 1) { client.requestRecentChats(CommandOrigin.App) }
-        coVerify(exactly = 0) { client.reloadChat(CommandOrigin.App) }
+        coVerify(exactly = 0) { client.reloadChat(CommandOrigin.App, onlyIfChanged = true) }
     }
 
     @Test
@@ -443,7 +444,7 @@ class CharacterRepositoryImplTest {
         repository.openChat("Bob.png")
         repository.openChat("Bob.png")
 
-        coVerify(exactly = 0) { client.reloadChat(any()) }
+        coVerify(exactly = 0) { client.reloadChat(any(), any()) }
         coVerify(exactly = 1) { client.requestRecentChats(any()) }
         coVerify(exactly = 1) { client.selectCharacter(any(), "Bob.png", null, true) }
         coVerify(exactly = 1) { client.selectCharacter(any(), "Bob.png", null, false) }
@@ -458,7 +459,7 @@ class CharacterRepositoryImplTest {
 
         goToBackgroundAndBack()
 
-        coVerify(exactly = 1) { client.reloadChat(any()) }
+        coVerify(exactly = 1) { client.reloadChat(any(), any()) }
     }
 
     @Test
@@ -482,7 +483,7 @@ class CharacterRepositoryImplTest {
 
         goToBackgroundAndBack()
 
-        coVerify(exactly = 1) { client.reloadChat(any()) }
+        coVerify(exactly = 1) { client.reloadChat(any(), any()) }
     }
 
     @Test
@@ -492,7 +493,7 @@ class CharacterRepositoryImplTest {
 
         foreground.onStart(owner)
 
-        coVerify(exactly = 0) { client.reloadChat(any()) }
+        coVerify(exactly = 0) { client.reloadChat(any(), any()) }
         coVerify(exactly = 0) { client.requestRecentChats(any()) }
     }
 
@@ -586,13 +587,13 @@ class CharacterRepositoryImplTest {
     private val ash = NewCharacter(CharacterCard(name = "Ash", description = "A ranger.", firstMessage = "Hello there."))
 
     /** Delivers a characterResult; true, as a sent command returns. */
-    private fun characterResult(requestId: String, ok: Boolean, avatar: String? = null): Boolean {
+    private fun characterResult(requestId: String, ok: Boolean, avatar: String? = null, pictureSaved: Boolean = true): Boolean {
         val avatarField = avatar?.let { ""","avatar":"$it"""" }.orEmpty()
-        bridge.onRawMessage("""{"v":1,"type":"characterResult","requestId":"$requestId","ok":$ok$avatarField}""")
+        bridge.onRawMessage("""{"v":1,"type":"characterResult","requestId":"$requestId","ok":$ok$avatarField,"pictureSaved":$pictureSaved}""")
         return true
     }
 
-    private fun Result<String>.failure() = (exceptionOrNull() as CreateCharacterException).failure
+    private fun Result<CreatedCharacter>.failure() = (exceptionOrNull() as CreateCharacterException).failure
 
     @Test
     fun `createCharacter answers with the new avatar key and refreshes the list from the page`() = runTest(UnconfinedTestDispatcher()) {
@@ -603,7 +604,7 @@ class CharacterRepositoryImplTest {
             characterResult(firstArg(), ok = true, avatar = "Ash.png")
         }
 
-        assertEquals(Result.success("Ash.png"), repository.createCharacter(ash))
+        assertEquals(Result.success(CreatedCharacter("Ash.png")), repository.createCharacter(ash))
         coVerify(exactly = 1) {
             client.createCharacter(any(), CharacterInput(fields = ash.card.allValues().toBridgeFields(), picture = null))
         }
@@ -621,6 +622,19 @@ class CharacterRepositoryImplTest {
         assertTrue(repository.createCharacter(ash.copy(pictureUri = "content://picked/1", pictureCrop = framing)).isSuccess)
         coVerify { client.createCharacter(any(), match { it.picture == "data:image/jpeg;base64,AAAA" }) }
         assertEquals(listOf(PictureShape.Card(framing)), askedShapes)
+    }
+
+    @Test
+    fun `createCharacter tells when only the picture didn't arrive`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        pageReady()
+        encodedPictures["content://picked/1"] = "data:image/jpeg;base64,AAAA"
+        coEvery { client.createCharacter(any(), any()) } coAnswers {
+            characterResult(firstArg(), ok = true, avatar = "Ash.png", pictureSaved = false)
+        }
+
+        val created = repository.createCharacter(ash.copy(pictureUri = "content://picked/1"))
+        assertEquals(Result.success(CreatedCharacter("Ash.png", isPictureSaved = false)), created)
     }
 
     @Test
@@ -687,7 +701,13 @@ class CharacterRepositoryImplTest {
             characters("Bob.png" to "Bob", "Who.png" to "Who")
         }
 
-        assertEquals(Result.success("Who.png"), repository.createCharacter(ash.copy(card = ash.card.copy(name = "Who?"))))
+        val who = ash.copy(card = ash.card.copy(name = "Who?"))
+        assertEquals(Result.success(CreatedCharacter("Who.png")), repository.createCharacter(who))
+
+        // The picture is sent after the card, so without an answer nobody knows whether it arrived.
+        characters("Bob.png" to "Bob")
+        encodedPictures["content://picked/1"] = "data:image/jpeg;base64,AAAA"
+        assertEquals(Result.success(CreatedCharacter("Who.png", isPictureSaved = false)), repository.createCharacter(who.copy(pictureUri = "content://picked/1")))
     }
 
     @Test

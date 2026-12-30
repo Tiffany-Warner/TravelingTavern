@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.data.repository
 
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPrompt
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
 import io.mockk.coVerify
@@ -355,5 +356,42 @@ class MemoryBooksSettingsRepositoryImplTest {
         }
         assertTrue(repository.setSummaryMinimum(SummaryKind.Chapter, 3).isSuccess)
         coVerify(exactly = 1) { client.setSummaryMinimum(any(), 2, 3) }
+    }
+
+    @Test
+    fun `saving, making default and deleting a profile name the right one`() = runTest {
+        pageAnswers { settingsAnswer(it) }
+        coEvery { client.saveMemoryBooksProfile(any(), any(), any(), any(), any()) } answers { bridge.onRawMessage(settingsAnswer(firstArg())); true }
+        coEvery { client.setDefaultMemoryBooksProfile(any(), any(), any()) } answers { bridge.onRawMessage(settingsAnswer(firstArg())); true }
+        val profile = ProfileRef(2, "k2")
+
+        assertTrue(repository.saveProfile(profile, ProfileFields(name = "Mine"), makeDefault = true).isSuccess)
+        assertTrue(repository.makeDefault(profile).isSuccess)
+        assertTrue(repository.deleteProfile(profile).isSuccess)
+
+        coVerify(exactly = 1) { client.saveMemoryBooksProfile(any(), 2, "k2", JsonObject(mapOf("name" to JsonPrimitive("Mine"))), true) }
+        coVerify(exactly = 1) { client.setDefaultMemoryBooksProfile(any(), 2, "k2") }
+        coVerify(exactly = 1) { client.deleteMemoryBooksProfile(any(), 2, "k2") }
+    }
+
+    @Test
+    fun `deleting a prompt that was written reloads the page`() = runTest {
+        coEvery { client.deleteMemoryPrompt(any(), "mine") } answers {
+            bridge.onRawMessage("""{"v":1,"type":"memoryPrompts","requestId":"${firstArg<String>()}","ok":true,"written":true,"prompts":[]}""")
+            true
+        }
+
+        assertEquals(emptyList<MemoryPrompt>(), repository.deletePrompt("mine").getOrThrow().prompts)
+        verify(exactly = 1) { reloader.request() }
+    }
+
+    @Test
+    fun `dismissing a reset is for its own prompt file`() = runTest {
+        repository.dismissPromptReset()
+        coVerify(exactly = 1) { backup.dismiss(PromptFileKind.Summary) }
+        coVerify(exactly = 0) { backup.dismiss(PromptFileKind.Side) }
+
+        repository.dismissSidePromptReset()
+        coVerify(exactly = 1) { backup.dismiss(PromptFileKind.Side) }
     }
 }

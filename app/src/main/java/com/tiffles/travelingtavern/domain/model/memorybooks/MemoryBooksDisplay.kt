@@ -6,3 +6,13 @@ package com.tiffles.travelingtavern.domain.model.memorybooks
  * shown on text selection.
  */
 data class MemoryBooksDisplay(val line: Boolean, val jumpButton: Boolean, val clipButton: Boolean)
+
+/** One of the switches in [MemoryBooksDisplay]. */
+enum class DisplaySwitch { Line, JumpButton, ClipButton }
+
+/** These settings with [switch] turned [on] or off. */
+fun MemoryBooksDisplay.with(switch: DisplaySwitch, on: Boolean): MemoryBooksDisplay = when (switch) {
+    DisplaySwitch.Line -> copy(line = on)
+    DisplaySwitch.JumpButton -> copy(jumpButton = on)
+    DisplaySwitch.ClipButton -> copy(clipButton = on)
+}

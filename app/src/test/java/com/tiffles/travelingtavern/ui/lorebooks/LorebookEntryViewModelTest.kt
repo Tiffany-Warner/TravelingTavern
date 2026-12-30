@@ -487,4 +487,27 @@ class LorebookEntryViewModelTest {
         assertEquals(listOf("Hello"), tokens.countedTexts)
         assertEquals(7, vm.editing.tokenCount)
     }
+
+    @Test
+    fun `a second tap while it saves or deletes does nothing`() = runTest(dispatcher) {
+        val saving = viewModel(4)
+        advanceUntilIdle()
+        repository.actionGate = CompletableDeferred()
+        saving.save()
+        saving.save()
+        saving.delete()
+        repository.actionGate!!.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(1, repository.savedEntries.size)
+        assertEquals(0, repository.deletedEntries.size)
+
+        val deleting = viewModel(4)
+        advanceUntilIdle()
+        repository.actionGate = CompletableDeferred()
+        deleting.delete()
+        deleting.delete()
+        repository.actionGate!!.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(1, repository.deletedEntries.size)
+    }
 }

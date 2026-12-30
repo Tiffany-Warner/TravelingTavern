@@ -60,6 +60,14 @@ sealed interface CharactersEvent {
     data object ChatLoading : CharactersEvent
 }
 
+/** What to say after deleting [name] failed; null when the session lease's scrim already shows why. */
+internal fun Throwable.toDeleteEvent(name: String): CharactersEvent? = when ((this as? DeleteCharacterException)?.failure) {
+    DeleteCharacterFailure.Refused -> null
+    DeleteCharacterFailure.ChatLoading -> CharactersEvent.ChatLoading
+    DeleteCharacterFailure.Busy -> CharactersEvent.DeleteFailed(name, busy = true)
+    else -> CharactersEvent.DeleteFailed(name, busy = false)
+}
+
 @HiltViewModel
 class CharactersViewModel @Inject constructor(
     getLibrary: GetCharacterLibraryUseCase,
@@ -146,13 +154,7 @@ class CharactersViewModel @Inject constructor(
         dialogs.update { it.copy(isDeleting = true) }
         viewModelScope.launch {
             repository.deleteCharacter(character.id).onFailure { error ->
-                when ((error as? DeleteCharacterException)?.failure) {
-                    // The session lease's scrim already shows why.
-                    DeleteCharacterFailure.Refused -> Unit
-                    DeleteCharacterFailure.ChatLoading -> _events.send(CharactersEvent.ChatLoading)
-                    DeleteCharacterFailure.Busy -> _events.send(CharactersEvent.DeleteFailed(character.name, busy = true))
-                    else -> _events.send(CharactersEvent.DeleteFailed(character.name, busy = false))
-                }
+                error.toDeleteEvent(character.name)?.let { _events.send(it) }
             }
             dialogs.update { it.copy(confirmDeleteFor = null, isDeleting = false) }
         }

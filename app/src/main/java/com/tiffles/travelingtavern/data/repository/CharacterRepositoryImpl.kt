@@ -25,6 +25,7 @@ import com.tiffles.travelingtavern.domain.model.characters.CharacterName
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import com.tiffles.travelingtavern.domain.model.chats.ChatActivity
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
+import com.tiffles.travelingtavern.domain.model.characters.CreatedCharacter
 import com.tiffles.travelingtavern.domain.model.characters.NewCharacter
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
@@ -128,7 +129,7 @@ class CharacterRepositoryImpl @Inject constructor(
      * Capped at [CREATE_CHARACTER_TIMEOUT] including the wait for the page. `/char-create`
      * already re-read SillyTavern's list, so the refresh after a success doesn't go to the server.
      */
-    override suspend fun createCharacter(character: NewCharacter): Result<String> {
+    override suspend fun createCharacter(character: NewCharacter): Result<CreatedCharacter> {
         val picture = character.pictureUri?.let { uri ->
             pictures.encode(uri, PictureShape.Card(character.pictureCrop))
                 ?: return createFailure(CreateCharacterFailure.PictureUnreadable, "picture unreadable")
@@ -147,7 +148,7 @@ class CharacterRepositoryImpl @Inject constructor(
             BridgeReply.Answered(bridge.messages.sendAndAwait(send) { it.isCharacterResult(requestId) })
         } ?: BridgeReply.TimedOut
         return when (reply) {
-            BridgeReply.TimedOut -> onCreateTimedOut(sent, knownIds, CharacterName.clean(character.card.name))
+            BridgeReply.TimedOut -> onCreateTimedOut(sent, knownIds, CharacterName.clean(character.card.name), hasPicture = picture != null)
             is BridgeReply.Answered -> onCreateAnswered(reply.message as? BridgeMessage.CharacterResult)
         }
     }
@@ -155,10 +156,15 @@ class CharacterRepositoryImpl @Inject constructor(
     /**
      * Sent but unanswered: SillyTavern may still have created it. The list is re-read from the
      * server (waiting up to [CREATE_RECHECK_TIMEOUT]); a card that wasn't in [knownIds] and
-     * carries [savedName] is the new one, so that counts as a success. Otherwise
-     * [CreateCharacterFailure.MaybeSaved].
+     * carries [savedName] is the new one, so that counts as a success. Its picture is sent after the
+     * card, so with [hasPicture] that one counts as missing. Otherwise [CreateCharacterFailure.MaybeSaved].
      */
-    private suspend fun onCreateTimedOut(sent: Boolean, knownIds: Set<String>?, savedName: String): Result<String> {
+    private suspend fun onCreateTimedOut(
+        sent: Boolean,
+        knownIds: Set<String>?,
+        savedName: String,
+        hasPicture: Boolean
+    ): Result<CreatedCharacter> {
         if (!sent) return createFailure(CreateCharacterFailure.Failed, "page never got ready")
         withTimeoutOrNull(CREATE_RECHECK_TIMEOUT) {
             bridge.messages.sendAndAwait({ client.requestCharacters(fromServer = true) }) { it is BridgeMessage.Characters }
@@ -168,21 +174,22 @@ class CharacterRepositoryImpl @Inject constructor(
         }
         if (found != null) {
             Log.w(TAG, "Create character: no answer in time, but the re-read list has the new card")
-            return Result.success(found.id)
+            return Result.success(CreatedCharacter(found.id, isPictureSaved = !hasPicture))
         }
         return createFailure(CreateCharacterFailure.MaybeSaved, "no answer in time")
     }
 
     /** [answer] null: the session lease refused the command, so nothing was sent. */
-    private suspend fun onCreateAnswered(answer: BridgeMessage.CharacterResult?): Result<String> {
+    private suspend fun onCreateAnswered(answer: BridgeMessage.CharacterResult?): Result<CreatedCharacter> {
         if (answer == null) return createFailure(CreateCharacterFailure.Failed, "refused by the session lease")
         val avatar = answer.avatar?.takeIf { answer.ok && it.isNotEmpty() }
             ?: return createFailure(CreateCharacterFailure.Failed, "SillyTavern said ${answer.error ?: "no avatar"}")
         client.requestCharacters(fromServer = false)
-        return Result.success(avatar)
+        if (!answer.pictureSaved) Log.w(TAG, "Create character: created without its picture")
+        return Result.success(CreatedCharacter(avatar, answer.pictureSaved))
     }
 
-    private fun createFailure(failure: CreateCharacterFailure, reason: String): Result<String> {
+    private fun createFailure(failure: CreateCharacterFailure, reason: String): Result<CreatedCharacter> {
         Log.w(TAG, "Create character failed: $reason")
         return Result.failure(CreateCharacterException(failure))
     }
@@ -386,9 +393,12 @@ class CharacterRepositoryImpl @Inject constructor(
         if (!reloaded) refreshChatOnReturn(CommandOrigin.App)
     }
 
-    /** Reloads the open chat if a Chat screen shows, else marks it for a reload when one opens. False if refused. */
+    /**
+     * Has the open chat read again if a Chat screen shows and another page changed it meanwhile, else marks
+     * it for a reload when one opens. False if refused.
+     */
     private suspend fun refreshChatOnReturn(origin: CommandOrigin): Boolean {
-        if (visibleChats.get() > 0) return client.reloadChat(origin)
+        if (visibleChats.get() > 0) return client.reloadChat(origin, onlyIfChanged = true)
         chatStale = true
         return true
     }

@@ -16,6 +16,12 @@ val OnAmberDark = Color(0xFF3D2A00)
 val AmberContainerDark = Color(0xFF5C4200)
 val OnAmberContainerDark = Color(0xFFFFDDB0)
 
+// Messages in Chat, made for reading (`--tt-own-card`, `--tt-on-own-card` and the narration colors in clean-theme.css).
+val OwnMessageCardDark = Color(0xFF4A3600)
+val OnOwnMessageCardDark = Color(0xFFFFF8EC)
+val NarrationLight = Color(0xFF4A4A4A)
+val NarrationDark = Color(0xFFC6C6C6)
+
 // Neutrals — light. BackgroundLight and BackgroundDark are also in res/values(-night)/colors.xml, for
 // the window behind the app: XML can't read these.
 val BackgroundLight = Color(0xFFF7F7F7)
@@ -45,6 +51,10 @@ val OutlineVariantDark = Color(0xFF333333)
 // Text on the dark scrim over a character portrait — the image is the same in both themes,
 // so this is too.
 val OnImageScrim = Color(0xFFFFFFFF)
+
+// See-through bars on a character's picture, in both themes: secondary text, and the message field and chips.
+val OnPictureVariant = Color(0xFFDDDDDD)
+val OnPictureContainer = Color(0x24FFFFFF)
 
 // Status "ok" (a Settings row's green check): green for status only, never decoration.
 // Contrast against the surface: light 5.1:1 on #FFFFFF, dark 9.5:1 on #0F0F0F (3:1 needed).

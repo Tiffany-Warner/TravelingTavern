@@ -4,7 +4,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.model.PageError
-import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.pictures.GalleryPicture
 import com.tiffles.travelingtavern.domain.model.pictures.GalleryResult
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
@@ -16,9 +15,10 @@ import com.tiffles.travelingtavern.ui.chat.pictures.large.LargePictureEvent
 import com.tiffles.travelingtavern.ui.chat.pictures.large.LargePictureStatus
 import com.tiffles.travelingtavern.ui.chat.pictures.large.copied
 import com.tiffles.travelingtavern.ui.chat.pictures.large.saved
+import com.tiffles.travelingtavern.ui.components.PicturesProblem
+import com.tiffles.travelingtavern.ui.components.PicturesReader
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,7 +26,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -34,28 +33,26 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 
-/** Why the pictures couldn't be read. */
-sealed interface GalleryProblem {
-    data class NotConnected(val error: PageError) : GalleryProblem
-
-    /** SillyTavern answered with an error. */
-    data object NotLoaded : GalleryProblem
-}
-
 /**
  * [name]: the character's, empty while it isn't known. [pictures]: null until they were read once. [reads]: how often that
- * worked. [open]: the picture that shows large, and [large] what its bar and dialog show. [canMakePicture]: this page came from
- * a chat that can have pictures.
+ * worked. [isConnecting]: they are read again after a problem.
+ * [open]: the picture that shows large, and [large] what its bar and dialog show. [canMakePicture]: this page came from
+ * a chat that can have pictures. [hasPictureSettings]: pictures are set up, so the character has settings for them.
  */
 data class GalleryUiState(
     val name: String = "",
     val pictures: List<GalleryPicture>? = null,
     val reads: Int = 0,
-    val problem: GalleryProblem? = null,
+    val problem: PicturesProblem? = null,
+    val isConnecting: Boolean = false,
     val open: GalleryPicture? = null,
     val large: LargePictureStatus = LargePictureStatus(),
-    val canMakePicture: Boolean = false
-)
+    val canMakePicture: Boolean = false,
+    val hasPictureSettings: Boolean = false
+) {
+    /** Not next to the Retry of a list that failed: a page has one filled button. */
+    val showsMakePicture: Boolean get() = canMakePicture && (problem != PicturesProblem.NotLoaded || !pictures.isNullOrEmpty())
+}
 
 /** All pictures SillyTavern has of one character, and the one that shows large. */
 @HiltViewModel
@@ -63,63 +60,48 @@ class GalleryViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     characters: CharacterRepository,
     settings: PictureRepository,
-    private val page: PageRepository,
+    page: PageRepository,
     private val gallery: GalleryRepository,
     private val phone: PhonePictureRepository
 ) : ViewModel() {
 
-    private val characterId: String = checkNotNull(savedStateHandle[Routes.FullScreen.Gallery.ARG_CHARACTER_ID])
+    val characterId: String = checkNotNull(savedStateHandle[Routes.FullScreen.Gallery.ARG_CHARACTER_ID])
     private val isFromChat: Boolean = savedStateHandle[Routes.FullScreen.Gallery.ARG_FROM_CHAT] ?: false
 
     private val state = MutableStateFlow(GalleryUiState())
 
+    /** A list never changes what shows while a picture is deleted. */
+    private val reader = PicturesReader(viewModelScope, page, isChanging = { state.value.large.isDeleting }, read = ::read)
+
     val uiState: StateFlow<GalleryUiState> =
-        combine(state, characters.characters, settings.settings, page.pageState) { now, library, pictureSettings, pageState ->
+        combine(state, characters.characters, settings.settings, reader.status) { now, library, pictureSettings, status ->
             now.copy(
                 name = library?.find { it.id == characterId }?.name.orEmpty(),
-                problem = (pageState as? PageState.Error)?.let { GalleryProblem.NotConnected(it.error) } ?: now.problem,
-                canMakePicture = isFromChat && pictureSettings?.isSupported != false
+                problem = status.problem,
+                isConnecting = status.isConnecting,
+                canMakePicture = isFromChat && pictureSettings?.isSupported != false,
+                hasPictureSettings = pictureSettings?.isSetUp == true
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), GalleryUiState())
 
     private val _events = Channel<LargePictureEvent>(Channel.BUFFERED)
     val events: Flow<LargePictureEvent> = _events.receiveAsFlow()
 
-    private var loading: Job? = null
+    fun onShown() = reader.onShown()
 
-    /** A load was asked for while a picture is deleted; it waits for that, so that a list never changes what shows meanwhile. */
-    private var loadsAfterDelete = false
+    fun onHidden() = reader.onHidden()
 
-    init {
-        // A page that starts again has forgotten what it was asked.
-        viewModelScope.launch { page.pageReady.collect { load() } }
-    }
+    fun retry() = reader.retry()
 
-    /** Reads the pictures again. What was read before stays meanwhile, and also when it fails. */
-    fun load() {
-        loading?.cancel()
-        if (state.value.large.isDeleting) {
-            loadsAfterDelete = true
-            return
+    /** What was read before stays meanwhile, and also when it fails. */
+    private suspend fun read(): PicturesProblem? = when (val result = gallery.load(characterId)) {
+        is GalleryResult.Loaded -> {
+            state.update { it.withPictures(result.pictures).copy(reads = it.reads + 1) }
+            null
         }
-        loading = viewModelScope.launch {
-            val result = gallery.load(characterId)
-            state.update { now ->
-                when (result) {
-                    is GalleryResult.Loaded -> now.withPictures(result.pictures).copy(reads = now.reads + 1, problem = null)
-                    GalleryResult.NoAnswer -> now.copy(problem = GalleryProblem.NotConnected(PageError.Unreachable))
-                    GalleryResult.LoginRefused -> now.copy(problem = GalleryProblem.NotConnected(PageError.AuthFailed))
-                    GalleryResult.Failed -> now.copy(problem = GalleryProblem.NotLoaded)
-                }
-            }
-        }
-    }
-
-    fun retry() {
-        // Without pictures the progress circle shows again.
-        state.update { if (it.pictures == null) it.copy(problem = null) else it }
-        viewModelScope.launch { if (page.pageState.first() is PageState.Error) page.retry() }
-        load()
+        GalleryResult.NoAnswer -> PicturesProblem.NotConnected(PageError.Unreachable)
+        GalleryResult.LoginRefused -> PicturesProblem.NotConnected(PageError.AuthFailed)
+        GalleryResult.Failed -> PicturesProblem.NotLoaded
     }
 
     /** [picture] shows large now, by a tap, a swipe or an arrow. */
@@ -153,8 +135,7 @@ class GalleryViewModel @Inject constructor(
         val picture = now.open ?: return
         if (!now.large.asksToDelete || now.large.isDeleting) return
         // A list asked for before the picture is gone may still have it.
-        loadsAfterDelete = loading?.isActive == true
-        loading?.cancel()
+        reader.onChangeStarts()
         state.value = now.copy(large = now.large.copy(isDeleting = true))
         viewModelScope.launch {
             val isGone = gallery.delete(picture)
@@ -163,10 +144,7 @@ class GalleryViewModel @Inject constructor(
                 left.copy(large = left.large.copy(asksToDelete = false, isDeleting = false))
             }
             if (!isGone) _events.trySend(LargePictureEvent.FileNotDeleted)
-            if (loadsAfterDelete) {
-                loadsAfterDelete = false
-                load()
-            }
+            reader.onChangeEnds()
         }
     }
 

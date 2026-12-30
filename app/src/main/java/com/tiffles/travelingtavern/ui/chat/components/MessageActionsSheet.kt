@@ -16,20 +16,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -46,28 +38,17 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
  * SillyTavern's actions for a tapped message, in a bottom sheet: when and by whom, then a grid.
- * Once the sheet has settled, [onShown] gets the screen Y of its top edge (px), so the page can
- * scroll the message above it.
+ * The chat behind it stays where it is.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MessageActionsSheet(
     sheet: MessageSheet,
     onAction: (MessageAction) -> Unit,
-    onDismiss: () -> Unit,
-    onShown: (sheetTopOnScreen: Float) -> Unit = {}
+    onDismiss: () -> Unit
 ) {
-    val sheetState = rememberExpandedSheetState()
-    var sheetTop by remember { mutableFloatStateOf(Float.NaN) }
-    LaunchedEffect(sheetState.currentValue, sheetTop) {
-        if (sheetState.currentValue == SheetValue.Expanded && !sheetTop.isNaN()) onShown(sheetTop)
-    }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        MessageActionsContent(
-            sheet = sheet,
-            onAction = onAction,
-            modifier = Modifier.onGloballyPositioned { sheetTop = it.positionOnScreen().y }
-        )
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberExpandedSheetState()) {
+        MessageActionsContent(sheet = sheet, onAction = onAction)
     }
 }
 
@@ -160,7 +141,7 @@ private const val DISABLED_ALPHA = 0.38f
 @Preview(name = "Actions · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun MessageActionsPreview() {
-    val message = TappedMessage(4, "2026-11-19T15:04:00.000Z", "Seraphina", false, true, false)
+    val message = TappedMessage(4, "2026-11-19T15:04:00.000Z", "Seraphina", isLatest = true, isHidden = false)
     val actions = listOf(MessageAction.Copy, MessageAction.Edit, MessageAction.Branch, MessageAction.Hide, MessageAction.Delete)
     TravelingTavernTheme {
         MessageActionsContent(sheet = MessageSheet(message, actions, actions.toSet()), onAction = {})
@@ -170,7 +151,7 @@ private fun MessageActionsPreview() {
 @Preview(name = "Actions · generating", showBackground = true)
 @Composable
 private fun MessageActionsGeneratingPreview() {
-    val message = TappedMessage(2, "2026-11-19T15:00:00.000Z", "You", true, false, false)
+    val message = TappedMessage(2, "2026-11-19T15:00:00.000Z", "You", isLatest = false, isHidden = false)
     val actions = listOf(MessageAction.Copy, MessageAction.Edit, MessageAction.Branch, MessageAction.Hide, MessageAction.Delete)
     TravelingTavernTheme {
         MessageActionsContent(sheet = MessageSheet(message, actions, setOf(MessageAction.Copy)), onAction = {})

@@ -25,6 +25,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.personas.Persona
+import com.tiffles.travelingtavern.domain.model.voice.VoiceRecording
 import com.tiffles.travelingtavern.ui.chat.voice.VoiceNoteUiState
 import com.tiffles.travelingtavern.ui.chat.voice.components.VoiceNoteActions
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -54,13 +55,14 @@ class ChatInputBarTest {
         enabled: Boolean = true,
         fontScale: Float = 1f,
         voiceNote: VoiceNoteUiState = VoiceNoteUiState.Idle,
+        isEditingMessage: Boolean = false,
         isTyping: () -> Boolean = { false }
     ) = composeRule.setContent {
         TravelingTavernTheme {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                 ChatInputBar(
                     text = text, generating = generating, canSend = false,
-                    onTextChange = { text = it }, onSend = {}, onWriteForMe = { calls += "writeForMe" }, onStop = {},
+                    onTextChange = { text = it }, onSend = {}, onWriteForMe = { calls += "writeForMe" }, onStop = { calls += "stop" },
                     modifier = Modifier.width(WIDTH),
                     persona = personaName?.let { Persona("1.png", it, "", "", null, isActive = true, isDefault = false) },
                     onPersonaClick = { calls += "persona" },
@@ -69,7 +71,9 @@ class ChatInputBarTest {
                     isTyping = isTyping(),
                     onFieldFocusChange = { isFieldFocused = it },
                     voiceNote = voiceNote,
-                    voiceNoteActions = VoiceNoteActions(onStart = { calls += "voice" })
+                    voiceNoteActions = VoiceNoteActions(onStart = { calls += "voice" }),
+                    isEditingMessage = isEditingMessage,
+                    onFinishEdit = { calls += if (it) "save" else "cancel" }
                 )
             }
         }
@@ -125,6 +129,31 @@ class ChatInputBarTest {
         // The top of the 48 dp row, above the chip itself, belongs to the chip.
         scene().performTouchInput { down(center.copy(y = -4.dp.toPx())); up() }
         assertEquals(listOf("scene"), calls)
+    }
+
+    @Test
+    fun whileAMessageIsEdited_itsBarStandsInForTheField() {
+        show(isEditingMessage = true, fontScale = 2f)
+        composeRule.onNode(hasSetTextAction()).assertDoesNotExist()
+        scene().assertDoesNotExist()
+        composeRule.onNodeWithText(context.getString(R.string.chat_edit_save)).assertIsDisplayed().performClick()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.chat_edit_cancel)).assertIsDisplayed().performClick()
+        assertEquals(listOf("save", "cancel"), calls)
+    }
+
+    @Test
+    fun aReplyWrittenDuringAnEdit_canStillBeStopped() {
+        show(isEditingMessage = true, generating = true)
+        composeRule.onNodeWithText(context.getString(R.string.chat_edit_save)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.chat_stop)).performClick()
+        assertEquals(listOf("stop"), calls)
+    }
+
+    @Test
+    fun aRecordingStaysInSight_whileAMessageIsEdited() {
+        show(isEditingMessage = true, voiceNote = VoiceNoteUiState.Sending(VoiceRecording("1", 6.seconds, listOf(10, 90))))
+        composeRule.onNodeWithText(context.getString(R.string.chat_edit_save)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.own_voice_sending)).assertIsDisplayed()
     }
 
     private fun mic() = composeRule.onNodeWithContentDescription(context.getString(R.string.own_voice_record))

@@ -16,6 +16,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -447,7 +449,8 @@ class VoiceContentTest {
                 onPick = { calls += it },
                 onToggleSample = { calls += "sample $it" },
                 onSave = { calls += "save" },
-                onRetry = { calls += "retry" }
+                onRetry = { calls += "retry" },
+                onAnswers = { calls += "answers $it" }
             )
         )
     }
@@ -460,6 +463,24 @@ class VoiceContentTest {
         text(R.string.voice_name, 1).assertIsNotSelected().performClick()
         text(R.string.voice_save).performClick()
         assertEquals(listOf(null, "a", "save"), calls)
+    }
+
+    @Test
+    fun list_answerSwitch_saysWhatItDoesAndCosts_andIsThereWithoutTheVoicesToo() {
+        var state by mutableStateOf(
+            VoicePickUiState("Theo", list = VoiceList.Loaded(voices, selected = null, everyone = voices[1]), answers = AnswerSwitchState(mayCharge = true))
+        )
+        show { List(state) }
+        val cost = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.voice_answers_cost)
+        composeRule.onNodeWithText(cost, substring = true).assertIsDisplayed()
+        text(R.string.voice_answers).assertIsOff().performClick()
+        assertEquals(listOf<Any?>("answers true"), calls)
+        state = state.copy(answers = AnswerSwitchState(isOn = true, isSaving = true))
+        text(R.string.voice_answers).assertIsOn().assertIsNotEnabled()
+        composeRule.onNodeWithText(cost, substring = true).assertDoesNotExist()
+        state = state.copy(service = VoiceService.Kokoro, list = VoiceList.Failed, answers = AnswerSwitchState(problem = VoicePickProblem.NotSaved))
+        text(R.string.voice_answers).assertIsOff().assertIsEnabled()
+        text(R.string.voice_save_failed).assertIsDisplayed()
     }
 
     @Test

@@ -92,7 +92,8 @@ Enough about me. Let's talk about what TravelingTavern does and what's still pla
 | ✅ | **Continue in a new chat** | Start a fresh chat with a first message you write, or one of their greetings. The character keeps the memories from the old one, which stays as it is. The memories need the [Memory Books extension](#recommended) |
 | ✅ | **Real time** | Characters who know the real day and time, in the city where they live, and how long you've been away: **Chat → ⋮ → Real time**, one switch per character. You can edit what they do with it |
 | ✅ | **Scene** | Tap **Scene** under a chat. **Mind read** shows what the character is secretly thinking, **Stir things up** makes something unexpected happen, and **Their side** retells the last scene the way the character saw it. You can edit all three prompts |
-| ✅ | **Voice notes** | Tap the microphone next to the message box to send one, and listen to it before you send it. With character voices set up in **Settings → Voice**, they answer with one too, or you can ask for one with **Scene → Voice note**. Works free with your phone's own voices and speech recognition (which may use the internet), or with a voice service like ElevenLabs. The chat AI only gets the text, never your recording. If you pick a voice service to turn your recordings into text, that service gets them |
+| ✅ | **Voice notes** | Tap the microphone next to the message box to send one, and listen to it before you send it. Set up character voices in **Settings → Voice** and get one back with **Scene → Voice note**. Works free with your phone's own voices and speech recognition (which may use the internet), free with Kokoro on your computer, or with a service like ElevenLabs. The chat AI only gets the text, never your recording. If you pick a voice service to turn your recordings into text, that service gets them |
+| ✅ | **Voices that act** | Voice notes are tuned for ElevenLabs' Eleven v4 model. Your chat AI adds directions that fit the scene, like [softly], [teasing] or [laughs], and the voice acts them out. You hear them, but they stay out of the chat. Choose ElevenLabs with **Most natural** to get this. Some OpenRouter voices can do it too; phone voices, Kokoro and the rest just read the words |
 | ✅ | **Pictures** | **Scene → Picture** makes a selfie, a picture of the scene, or one you describe. Tap a picture to see it large, save it, or change it and make another. Set it up in **Settings → Image generation** with OpenRouter, Google AI Studio, or whatever SillyTavern's Image Generation uses. The service may charge for each picture. Needs SillyTavern 1.19.1 or newer |
 | ✅ | **Portraits** | Make a character's own picture: describe it, or have your chat AI write that for you, then crop it like a photo |
 | ✅ | **Gallery** | All pictures of a character in one place: **Gallery** in a chat's ⋮ menu or in Edit character's. Tap one to see it large, swipe to the next, save, copy or delete it |
@@ -134,7 +135,7 @@ You don't HAVE to use Tailscale. It's just how I choose to connect, and it's wha
 - [ ] **An Android phone** running Android 12 or newer
 - [ ] **A way for your phone to reach SillyTavern.** Any of these works:
   - **[Tailscale](https://tailscale.com/) (recommended):** a free private network between your devices. Works at home and away, and nothing is exposed to the internet. See the **[Tailscale setup guide](docs/tailscale-setup.md)**
-  - **Same Wi-Fi only:** your computer's local address (e.g. `http://192.168.1.50:8000`). Only works at home
+  - **Same Wi-Fi only:** your computer's local address (e.g. `http://192.168.1.50:8000`). Only works at home. On Android 17 and later the app asks to access nearby devices; allow it, or it can't connect
   - **Your own setup** (reverse proxy, tunnel, etc.): fine if you know how, but keep SillyTavern behind a login, since it holds your API keys
 - [ ] **SillyTavern set to accept connections from your phone.** Out of the box it only answers on the computer itself. In `config.yaml` in your SillyTavern folder (the [setup guide](docs/tailscale-setup.md#2-let-sillytavern-accept-connections) walks through it):
   - Set `listen: true`, and choose whether **only your Tailscale devices** can connect (more locked down) or devices on the same Wi-Fi can too (simpler)
@@ -214,6 +215,7 @@ Found a bug, or have a cool feature you'd like to see? [Open an issue](https://g
 ./gradlew test                       # run unit tests and, without an emulator, the Compose UI tests
 ./gradlew connectedDebugAndroidTest  # run the Compose UI tests on a connected emulator/device
 ./gradlew lint                       # run lint checks
+node --test "app/src/test/js/*.test.cjs"  # test the page scripts (Node 22 or newer)
 ```
 
 ### Stack

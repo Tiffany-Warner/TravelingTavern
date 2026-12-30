@@ -72,6 +72,7 @@ import com.tiffles.travelingtavern.ui.components.LorebookCover
 import com.tiffles.travelingtavern.ui.components.PhotoCropDialog
 import com.tiffles.travelingtavern.ui.components.dialogs.UntieLorebookDialog
 import com.tiffles.travelingtavern.ui.components.rememberImagePickers
+import com.tiffles.travelingtavern.ui.lorebooks.components.ClearEntriesDialog
 import com.tiffles.travelingtavern.ui.lorebooks.components.LorebookPictureSheet
 import com.tiffles.travelingtavern.ui.lorebooks.components.PictureSheetPage
 import com.tiffles.travelingtavern.ui.lorebooks.components.RemovePictureDialog
@@ -92,6 +93,7 @@ fun LorebookDetailScreen(
     val failedMessage = stringResource(R.string.lorebook_action_failed)
     val pictureFailedMessage = stringResource(R.string.lorebook_picture_failed)
     var deleteSheetOpen by rememberSaveable { mutableStateOf(false) }
+    var clearDialogOpen by rememberSaveable { mutableStateOf(false) }
     var pictureSheet by rememberSaveable { mutableStateOf<PictureSheetPage?>(null) }
     var removePictureOpen by rememberSaveable { mutableStateOf(false) }
     var tieSheetOpen by rememberSaveable { mutableStateOf(false) }
@@ -106,9 +108,11 @@ fun LorebookDetailScreen(
     val pickers = rememberImagePickers(onPicked = { cropUri = it })
 
     LaunchedEffect(viewModel) { viewModel.closed.collect { onBack() } }
+    LaunchedEffect(viewModel) { viewModel.entriesCleared.collect { clearDialogOpen = false } }
     LaunchedEffect(viewModel) {
         viewModel.actionFailed.collect {
             deleteSheetOpen = false
+            clearDialogOpen = false
             snackbar.showSnackbar(failedMessage)
         }
     }
@@ -141,6 +145,7 @@ fun LorebookDetailScreen(
         onAddEntry = { onOpenEntry(viewModel.name, null) },
         onPictureClick = { pictureSheet = PictureSheetPage.Options },
         onEditTies = { tieSheetOpen = true },
+        onClearClick = { clearDialogOpen = true },
         onDeleteClick = { deleteSheetOpen = true },
         onRetry = viewModel::retry,
         onOpenServerSettings = onOpenServerSettings,
@@ -181,6 +186,15 @@ fun LorebookDetailScreen(
             isWorking = success.isWorking,
             onConfirm = viewModel::delete,
             onDismiss = { deleteSheetOpen = false }
+        )
+    }
+    if (clearDialogOpen && success != null && success.entries.isNotEmpty()) {
+        ClearEntriesDialog(
+            lorebookName = success.name,
+            entries = success.entries,
+            isWorking = success.isWorking,
+            onConfirm = viewModel::clearEntries,
+            onDismiss = { clearDialogOpen = false }
         )
     }
     val sheetPage = pictureSheet
@@ -284,6 +298,7 @@ fun LorebookDetailContent(
     onOpenFullSillyTavern: () -> Unit,
     modifier: Modifier = Modifier,
     onEditTies: () -> Unit = {},
+    onClearClick: () -> Unit = {},
     snackbar: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     Scaffold(
@@ -296,7 +311,11 @@ fun LorebookDetailContent(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.chat_back))
                     }
                 },
-                actions = { if (uiState is LorebookDetailUiState.Success) OverflowMenu(onDeleteClick) }
+                actions = {
+                    if (uiState is LorebookDetailUiState.Success) {
+                        OverflowMenu(canClear = uiState.entries.isNotEmpty(), onClearClick = onClearClick, onDeleteClick = onDeleteClick)
+                    }
+                }
             )
         },
         floatingActionButton = {
@@ -321,13 +340,22 @@ fun LorebookDetailContent(
 }
 
 @Composable
-private fun OverflowMenu(onDeleteClick: () -> Unit) {
+private fun OverflowMenu(canClear: Boolean, onClearClick: () -> Unit, onDeleteClick: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.lorebook_more_options))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (canClear) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.lorebook_clear)) },
+                    onClick = {
+                        open = false
+                        onClearClick()
+                    }
+                )
+            }
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.lorebook_delete)) },
                 onClick = {

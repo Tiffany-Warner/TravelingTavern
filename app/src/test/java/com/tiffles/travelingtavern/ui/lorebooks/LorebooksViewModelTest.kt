@@ -351,4 +351,18 @@ class LorebooksViewModelTest {
         assertTrue(opened.isEmpty())
         assertNull(importer.step.value)
     }
+
+    @Test
+    fun `a second tap on Create while it runs makes one lorebook`() = runTest {
+        collectState()
+        library()
+        lorebooks.actionGate = CompletableDeferred()
+        viewModel.setCreateName("Kingdoms")
+
+        viewModel.create()
+        viewModel.create()
+        lorebooks.actionGate!!.complete(Unit)
+
+        assertEquals(listOf("Kingdoms"), lorebooks.created)
+    }
 }

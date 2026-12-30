@@ -1,6 +1,8 @@
 package com.tiffles.travelingtavern.domain
 
+import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.lorebooks.ChatLorebook
+import com.tiffles.travelingtavern.domain.model.lorebooks.DeletableLorebook
 import com.tiffles.travelingtavern.domain.model.lorebooks.Lorebook
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookEntry
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookPicture
@@ -87,6 +89,19 @@ class FakeLorebookRepository : LorebookRepository {
 
     override suspend fun delete(name: String): Result<Unit> = act { deleted += name }
 
+    /** What [deletableLorebook] answers; suspends until [deletableGate], when set, completes. */
+    var deletable: DeletableLorebook = DeletableLorebook.None
+    var deletableGate: CompletableDeferred<Unit>? = null
+    val deletableReads = mutableListOf<ChatRef>()
+
+    override suspend fun deletableLorebook(chat: ChatRef): DeletableLorebook {
+        deletableReads += chat
+        deletableGate?.await()
+        return deletable
+    }
+
+    override suspend fun deleteUnused(name: String): Result<Unit> = act { deleted += name }
+
     override suspend fun setGlobal(name: String, enabled: Boolean): Result<Unit> =
         act { globalChanges += name to enabled }
 
@@ -111,6 +126,14 @@ class FakeLorebookRepository : LorebookRepository {
         act { savedEntries += lorebook to entry; entry.uid ?: NEW_UID }
 
     override suspend fun deleteEntry(lorebook: String, uid: Int): Result<Unit> = act { deletedEntries += lorebook to uid }
+
+    /** (lorebook, uids) per clear; the entries are gone from [entriesByName], as on the server. */
+    val clearedEntries = mutableListOf<Pair<String, List<Int>>>()
+
+    override suspend fun clearEntries(lorebook: String, uids: List<Int>): Result<Unit> = act {
+        clearedEntries += lorebook to uids
+        entriesByName[lorebook] = entriesByName[lorebook].orEmpty().filterNot { it.uid in uids }
+    }
 
     override suspend fun setPicture(lorebook: String, picture: LorebookPicture?): Result<Unit> =
         act { pictureChanges += lorebook to picture }

@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.domain.repository
 
+import com.tiffles.travelingtavern.domain.model.characters.CreatedCharacter
 import com.tiffles.travelingtavern.domain.model.characters.NewCharacter
 
 /**
@@ -27,7 +28,8 @@ interface UnsavedCharacterRepository {
     /**
      * Runs [save], which creates [character] in SillyTavern. The character stays kept meanwhile, but
      * [read] doesn't offer it. Afterwards it is deleted when it was created, or offered again when that
-     * failed. A newer character kept in the meantime takes its place and is left alone.
+     * failed. When only its picture wasn't saved, that file stays until the next [read] or [keep], to be sent
+     * again. A newer character kept in the meantime takes its place and is left alone.
      */
-    suspend fun <T> whileSaving(character: NewCharacter, save: suspend () -> Result<T>): Result<T>
+    suspend fun whileSaving(character: NewCharacter, save: suspend () -> Result<CreatedCharacter>): Result<CreatedCharacter>
 }

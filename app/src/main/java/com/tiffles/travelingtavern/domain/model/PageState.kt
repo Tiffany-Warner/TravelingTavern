@@ -12,6 +12,9 @@ sealed interface PageError {
     /** The server didn't answer — usually Tailscale is off or SillyTavern isn't running. */
     data object Unreachable : PageError
 
+    /** Like [Unreachable], with Android's permission for the phone's own network, where the server is, missing. */
+    data object LocalNetworkBlocked : PageError
+
     /** The server asked for a login and the saved one was missing or rejected. */
     data object AuthFailed : PageError
 

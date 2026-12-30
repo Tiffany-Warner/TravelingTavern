@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,12 +27,13 @@ enum class BannerTone { Error, Neutral }
 /**
  * The inline banner at the top of a screen's content: [text] takes the room left of [actions]
  * (usually `TextButton`s, 8 dp apart), in the colors of [tone]. Only the look; each banner decides
- * its own text and buttons. Not announced by TalkBack unless [modifier] makes it a live region.
+ * its own text and buttons. [actionsBelow] puts the buttons under the text, for a longer text with two of them. Not announced by TalkBack unless [modifier] makes it a live region.
  */
 @Composable
 fun InlineBanner(
     modifier: Modifier = Modifier,
     tone: BannerTone = BannerTone.Error,
+    actionsBelow: Boolean = false,
     actions: @Composable RowScope.() -> Unit,
     text: @Composable () -> Unit
 ) {
@@ -42,15 +44,32 @@ fun InlineBanner(
         shape = MaterialTheme.shapes.medium,
         modifier = modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // The text fills the room left of the buttons, as its own weight(1f) would.
-            Box(modifier = Modifier.weight(1f).padding(vertical = 12.dp), propagateMinConstraints = true) { text() }
-            actions()
-        }
+        if (actionsBelow) TextOverActions(actions, text) else TextBesideActions(actions, text)
+    }
+}
+
+@Composable
+private fun TextBesideActions(actions: @Composable RowScope.() -> Unit, text: @Composable () -> Unit) {
+    Row(
+        modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // The text fills the room left of the buttons, as its own weight(1f) would.
+        Box(modifier = Modifier.weight(1f).padding(vertical = 12.dp), propagateMinConstraints = true) { text() }
+        actions()
+    }
+}
+
+/** The buttons wrap onto a second line when large text leaves no room for both. */
+@Composable
+private fun TextOverActions(actions: @Composable RowScope.() -> Unit, text: @Composable () -> Unit) {
+    Column(modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 4.dp)) {
+        Box(modifier = Modifier.padding(end = 8.dp)) { text() }
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+        ) { actions() }
     }
 }
 

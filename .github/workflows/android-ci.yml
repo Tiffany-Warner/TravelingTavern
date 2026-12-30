@@ -65,6 +65,15 @@ jobs:
       - name: Lint
         run: ./gradlew lint
 
+      # What runs in SillyTavern's page, with the test runner that comes with Node.
+      - name: Set up Node 22
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Page script tests
+        run: node --test "app/src/test/js/*.test.cjs"
+
       # Installable debug APK, downloadable from the run's summary page.
       - name: Upload debug APK
         if: success()

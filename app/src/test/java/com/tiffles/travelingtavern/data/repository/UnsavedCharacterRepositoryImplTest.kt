@@ -3,6 +3,7 @@ package com.tiffles.travelingtavern.data.repository
 import android.util.Log
 import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
+import com.tiffles.travelingtavern.domain.model.characters.CreatedCharacter
 import com.tiffles.travelingtavern.domain.model.characters.NewCharacter
 import com.tiffles.travelingtavern.domain.model.characters.ReminderFrom
 import io.mockk.every
@@ -126,14 +127,30 @@ class UnsavedCharacterRepositoryImplTest {
             assertNull(repository.read())
             repository.keep(NewCharacter(CharacterCard()))
             repository.delete()
-            Result.failure<String>(IOException("no"))
+            Result.failure(IOException("no"))
         }
         assertTrue(failed.isFailure)
         val kept = repository.read()!!
         assertEquals(full, kept.card)
         assertEquals(listOf<Byte>(1, 2, 3), kept.pictureBytes())
 
-        assertEquals("Ash.png", repository.whileSaving(kept) { Result.success("Ash.png") }.getOrNull())
+        val created = CreatedCharacter("Ash.png")
+        assertEquals(created, repository.whileSaving(kept) { Result.success(created) }.getOrNull())
+        assertNull(repository.read())
+        assertFalse(folder.exists())
+    }
+
+    @Test
+    fun `a continued character created without its picture isn't offered again, and its picture stays to be sent`() = runBlocking {
+        repository().run { keep(NewCharacter(full, "content://1", crop)); read() }
+        val repository = repository()
+        val continued = repository.read()!!
+        repository.whileSaving(continued) { Result.success(CreatedCharacter("Ash.png", isPictureSaved = false)) }
+        // In order: the picture is looked at only once the save's own clean-up is over.
+        repository.whileSaving(continued) {
+            assertEquals(listOf<Byte>(1, 2, 3), continued.pictureBytes())
+            Result.success(CreatedCharacter("Ash.png", isPictureSaved = false))
+        }
         assertNull(repository.read())
         assertFalse(folder.exists())
     }
@@ -141,7 +158,7 @@ class UnsavedCharacterRepositoryImplTest {
     @Test
     fun `a newer character kept during the save stays, whatever becomes of the first`() = runBlocking {
         val newer = NewCharacter(CharacterCard(name = "Bea"))
-        listOf(Result.success("Ash.png"), Result.failure(IOException("no"))).forEach { answer ->
+        listOf(Result.success(CreatedCharacter("Ash.png")), Result.failure(IOException("no"))).forEach { answer ->
             val repository = repository()
             repository.whileSaving(NewCharacter(full, "content://1", crop)) {
                 repository.keep(newer)
@@ -157,7 +174,7 @@ class UnsavedCharacterRepositoryImplTest {
         closed.whileSaving(NewCharacter(full)) {
             assertNull(closed.read())
             assertEquals(full, repository().read()?.card)
-            Result.success(Unit)
+            Result.success(CreatedCharacter("Ash.png"))
         }
         assertNull(closed.read())
     }

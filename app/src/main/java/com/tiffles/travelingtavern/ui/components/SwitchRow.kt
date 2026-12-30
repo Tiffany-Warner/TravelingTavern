@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -32,7 +33,8 @@ fun SwitchRow(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     supporting: String? = null,
-    info: (@Composable () -> Unit)? = null
+    info: (@Composable () -> Unit)? = null,
+    labelStyle: TextStyle = MaterialTheme.typography.bodyLarge
 ) {
     Row(
         modifier = modifier
@@ -44,10 +46,10 @@ fun SwitchRow(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             if (info == null) {
-                Text(label, style = MaterialTheme.typography.bodyLarge)
+                Text(label, style = labelStyle)
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f, fill = false))
+                    Text(label, style = labelStyle, modifier = Modifier.weight(1f, fill = false))
                     info()
                 }
             }

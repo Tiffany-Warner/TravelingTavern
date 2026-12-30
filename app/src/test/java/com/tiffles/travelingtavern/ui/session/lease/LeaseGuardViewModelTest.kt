@@ -122,22 +122,14 @@ class LeaseGuardViewModelTest {
     }
 
     @Test
-    fun `a chat that didn't load shows its scrim with Refresh first and no Use here`() = runTest(dispatcher) {
+    fun `a chat or a file that didn't load shows its scrim with Refresh first and no Use here`() = runTest(dispatcher) {
         val viewModel = collecting()
         val actions = listOf(LeaseAction.Refresh, LeaseAction.TurnOffProtection)
 
         repository.status.value = LeaseStatus.Parked(ParkReason.ChatNotLoaded, actions)
-
         assertEquals(LeaseGuardUiState(scrim = ScrimState.ChatNotLoaded, actions = actions), viewModel.uiState.value)
-    }
-
-    @Test
-    fun `a file that didn't load shows its scrim with Refresh first and no Use here`() = runTest(dispatcher) {
-        val viewModel = collecting()
-        val actions = listOf(LeaseAction.Refresh, LeaseAction.TurnOffProtection)
 
         repository.status.value = LeaseStatus.Parked(ParkReason.FileNotLoaded, actions)
-
         assertEquals(LeaseGuardUiState(scrim = ScrimState.FileNotLoaded, actions = actions), viewModel.uiState.value)
     }
 
@@ -167,26 +159,17 @@ class LeaseGuardViewModelTest {
     }
 
     @Test
-    fun `Turn protection back on runs at once, without a warning`() = runTest(dispatcher) {
-        val viewModel = collecting()
-        repository.status.value = LeaseStatus.Off
-
-        viewModel.onAction(LeaseAction.TurnProtectionOn)
-
-        assertNull(viewModel.uiState.value.warning)
-        assertEquals(listOf("turnProtectionOn"), repository.leaseCalls)
-    }
-
-    @Test
     fun `actions without a warning reach the repository at once`() = runTest(dispatcher) {
         val viewModel = collecting()
 
         viewModel.onAction(LeaseAction.UseHere)
         viewModel.onAction(LeaseAction.Refresh)
+        viewModel.onAction(LeaseAction.TurnProtectionOn)
+        assertNull(viewModel.uiState.value.warning)
         viewModel.continueWithoutProtection()
 
         assertEquals(1, repository.useHereCalls)
-        assertEquals(listOf("refresh"), repository.leaseCalls)
+        assertEquals(listOf("refresh", "turnProtectionOn"), repository.leaseCalls)
         assertEquals(1, repository.continueCalls)
     }
 

@@ -42,4 +42,24 @@ class ConnectionBannerTest {
         composeRule.onNodeWithText(string(R.string.webview_open_full)).performClick()
         assertEquals(true, opened)
     }
+
+    @Test
+    fun blockedLocalNetworkOffersToAllowItAndServerSettings() {
+        var opened = false
+        composeRule.setContent {
+            TravelingTavernTheme {
+                ConnectionBanner(
+                    error = PageError.LocalNetworkBlocked,
+                    onRetry = {},
+                    onOpenServerSettings = { opened = true },
+                    onOpenFullSillyTavern = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(string(R.string.banner_local_network_blocked)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.local_network_allow)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.webview_server_settings)).performClick()
+        assertEquals(true, opened)
+    }
 }

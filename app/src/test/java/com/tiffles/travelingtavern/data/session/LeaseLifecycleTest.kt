@@ -18,6 +18,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -165,11 +166,19 @@ class LeaseLifecycleTest {
         val calls = mutableListOf<Pair<String, String>>()
         var results = ArrayDeque<Boolean>()
         var gate: CompletableDeferred<Boolean>? = null
+        var isCancelled = false
 
         override suspend fun upload(origin: String, body: String): Boolean {
             calls += origin to body
             events += "upload"
-            gate?.let { return it.await() }
+            gate?.let {
+                try {
+                    return it.await()
+                } catch (e: CancellationException) {
+                    isCancelled = true
+                    throw e
+                }
+            }
             return results.removeFirstOrNull() ?: true
         }
     }
@@ -245,15 +254,6 @@ class LeaseLifecycleTest {
 
         assertTrue(uploader.calls.isEmpty())
         coVerify(exactly = 1) { client.setAppState(false, any()) }
-    }
-
-    @Test
-    fun `release is deferred while a reply generates under the reply service`() = runTest {
-        replyInForeground()
-        toBackground()
-
-        assertTrue(uploader.calls.isEmpty())
-        coVerify(exactly = 0) { client.interruptReply() }
     }
 
     // -- The marker
@@ -755,6 +755,7 @@ class LeaseLifecycleTest {
         advanceTimeBy(1)
         runCurrent()
         coVerify(exactly = 1) { client.onForeground() }
+        assertTrue("a late release must not free the lease under the page", uploader.isCancelled)
     }
 
     @Test

@@ -72,7 +72,7 @@ class ContinueChatContentTest {
             book(memories = 25, summaries = 2, trackers = 1),
             "Start a fresh chat. Mara keeps the memories from this one.", "25 memories come along", "With 2 summaries and 1 tracker", "Every message is in a memory."
         )
-        shows(book(memories = 1, clips = 3, uncovered = 1), "1 memory comes along", "With 3 clips", "The last message isn't in a memory, so Mara won't remember it.")
+        shows(book(memories = 1, clips = 3, uncovered = 1), "1 memory comes along", "With 3 clips", "Only the last message isn't in a memory. You can start without one.")
         shows(book(memories = 2, summaries = 1, trackers = 2, clips = 1, uncovered = 14), "With 1 summary, 2 trackers and 1 clip", "The last 14 messages aren't in a memory, so Mara won't remember them.")
         shows(book(summaries = 2, trackers = 1), "2 summaries and 1 tracker come along")
         shows(book(summaries = 1), "1 summary comes along")
@@ -90,6 +90,21 @@ class ContinueChatContentTest {
         shows(MemoriesCard.NoBook(manual = true), "Memory Books picks it in full SillyTavern.")
         shows(MemoriesCard.Off(lorebook = null), "Mara starts fresh. Memories come from Memory Books, a SillyTavern extension.")
         shows(MemoriesCard.Off(lorebook = "Harbor Story"), "The lorebook Harbor Story comes along.")
+    }
+
+    @Test
+    fun withFewerThanFiveMessagesTheCardSaysAMemoryIsNotNeeded_andStillOffersIt() {
+        show()
+        shows(book(memories = 24, uncovered = 4, first = MemoryFirst.Offer()), "Only the last 4 messages aren't in a memory. You can start without one.")
+        composeRule.onNodeWithText("Make a memory first").performScrollTo().performClick()
+        assertEquals(listOf("make"), calls)
+        shows(book(memories = 24, uncovered = 4, first = MemoryFirst.Offer(MakeMemoryBlock.ReplyRunning)), "Wait for the reply to finish.")
+        composeRule.onNodeWithText("Make a memory first").assertIsNotEnabled()
+
+        shows(book(memories = 24, uncovered = 5, first = MemoryFirst.Offer()), "The last 5 messages aren't in a memory, so Mara won't remember them.")
+
+        shows(book(uncovered = 1, noneCovered = true), "This chat has only 1 message, and Mara won't remember it. You can start without a memory of it.")
+        shows(book(uncovered = 3, noneCovered = true), "This chat has only 3 messages, and Mara won't remember them. You can start without a memory of them.")
     }
 
     @Test

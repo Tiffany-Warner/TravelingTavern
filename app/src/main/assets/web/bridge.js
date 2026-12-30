@@ -122,7 +122,7 @@
     let asking = 0;
 
     /**
-     * Runs [work], which asks a service for something the user tapped for, and answers what it answers. The app keeps its
+     * Runs [work], which asks a service for something the user tapped for, or SillyTavern for an emotion, and answers what it answers. The app keeps its
      * process going meanwhile (`serviceRequest`): Android 15 cuts the connections of an app that is left, and the WebView
      * then sends the same request again on return, which a service may charge for twice.
      */
@@ -182,14 +182,12 @@
     function toSummary(ctx, character) {
         const id = character[S.character.id];
         const thumbnail = ctx[S.context.getThumbnailUrl](S.thumbnailType, id);
-        const lastChat = Number(character[S.character.lastChatAt]);
         const changedAt = Number(character[S.character.changedAt]);
         return {
             id: id,
             name: character[S.character.name] || '',
             avatarUrl: versionedUrl(thumbnail, changedAt),
             fullAvatarUrl: versionedUrl(S.fullAvatarPath + encodeURIComponent(id), changedAt),
-            lastChatAt: lastChat > 0 ? Math.floor(lastChat) : null,
             hasGreeting: hasGreeting(character),
         };
     }
@@ -421,6 +419,16 @@
             /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(path.slice(prefix.length));
     }
 
+    /**
+     * Lorebook [name]'s file as it is on the server, past SillyTavern's own loader: from 1.20 on that one converts old
+     * entries and saves them a second later, which brings back a lorebook deleted meanwhile. Throws if it can't be read.
+     */
+    async function savedLorebook(ctx, name) {
+        const response = await postJson(ctx, S.api.lorebook, { name: name });
+        if (!response.ok) throw new Error('Lorebook HTTP ' + response.status);
+        return response.json();
+    }
+
     /** The app's own photo path stored in a loaded lorebook, or null (none, a character, or not the app's). */
     function photoPathOf(data) {
         const picture = storedPicture(pictureOf(data));
@@ -606,6 +614,7 @@
             keys: keys.map(String),
             content: typeof entry[F.content] === 'string' ? entry[F.content] : '',
             enabled: entry[F.disabled] !== true,
+            memory: entry[S.memoryBooks.entry.memory] === true,
         };
     }
 
@@ -656,6 +665,22 @@
             changed = true;
         }
         if (changed) ctx[S.context.saveSettingsDebounced]();
+    }
+
+    /**
+     * Deletes lorebook [name] as SillyTavern does, and answers whether it's gone. Its photo follows in the
+     * background, if the app uploaded one and no other lorebook shows it.
+     */
+    async function removeLorebook(name) {
+        const ctx = context();
+        const wi = await worldInfo();
+        const photo = photoPathOf(await savedLorebook(ctx, name).then(null, function () { return null; }));
+        const deleted = await wi[W.module.remove](name) === true;
+        // Unlink only once it's gone: a failed delete keeps the lorebook and its character links.
+        if (deleted) removeFromCharLore(ctx, wi, name);
+        sendLorebooks(false);
+        if (deleted && photo) deletePhotoIfUnused(wi, photo, name);
+        return deleted;
     }
 
     /** The Additional Lorebooks of the character whose charLore key is [key], as the page has them now. */
@@ -757,6 +782,24 @@
         const primaryOf = (lorebookLinks(ctx, wi)[name] || {}).primaryCharacterIds || [];
         const isOthers = primaryOf.some(function (id) { return id !== card[S.character.id]; });
         return !isOthers && await isSavedAs(wi, name, converted);
+    }
+
+    /**
+     * Saves [data] as lorebook [name] and throws unless the server took it: SillyTavern's save doesn't say when it
+     * failed. The page then forgets its copy, or the next change would be made to what was never saved.
+     */
+    async function saveLorebook(wi, name, data) {
+        const watch = watchUpload(S.api.lorebookSave);
+        if (!watch) throw new Error('No PerformanceObserver');
+        let isSaved = false;
+        try {
+            await wi[W.module.save](name, data, true);
+            isSaved = await watch.uploaded();
+        } finally {
+            watch.stop();
+            if (!isSaved) evict(wi, [name]);
+        }
+        if (!isSaved) throw new Error('Lorebook not saved');
     }
 
     /** Whether lorebook [name] on the server is exactly [data]. Throws when it can't be read: that isn't a no. */
@@ -940,16 +983,8 @@
         /** Deletes the lorebook, then its photo (if the app uploaded one and no other lorebook shows it). */
         deleteLorebook: function (requestId, name) {
             answer(requestId, async function () {
-                const ctx = context();
-                const wi = await worldInfo();
-                evict(wi, [name]);
-                const photo = photoPathOf(await loadForEdit(wi, name).then(null, function () { return null; }));
-                const deleted = await wi[W.module.remove](name);
-                // Unlink only once it's gone: a failed delete keeps the lorebook and its character links.
-                if (deleted === true) removeFromCharLore(ctx, wi, name);
-                postResult(requestId, deleted === true, deleted === true ? {} : { error: 'failed' });
-                sendLorebooks(false);
-                if (deleted === true && photo) await deletePhotoIfUnused(wi, photo, name);
+                const deleted = await removeLorebook(name);
+                postResult(requestId, deleted, deleted ? {} : { error: 'failed' });
             });
         },
 
@@ -1146,7 +1181,7 @@
 
         /**
          * Saves title, keys, content and enabled into an entry ([entry].uid null = a new one),
-         * leaving every other field as SillyTavern has it. Answers with the entry's uid.
+         * leaving every other field as SillyTavern has it. Answers with the entry's uid once the server has it.
          */
         saveLorebookEntry: function (requestId, name, entry) {
             answer(requestId, async function () {
@@ -1163,7 +1198,7 @@
                 target[F.keys] = entry.keys.map(String);
                 target[F.content] = String(entry.content);
                 target[F.disabled] = entry.enabled !== true;
-                await wi[W.module.save](name, data, true);
+                await saveLorebook(wi, name, data);
                 postResult(requestId, true, { uid: Number(target[F.uid]) });
             });
         },
@@ -1173,8 +1208,34 @@
                 const wi = await worldInfo();
                 const data = await loadForEdit(wi, name);
                 const deleted = data ? await wi[W.module.removeEntry](data, uid, { silent: true }) : false;
-                if (deleted === true) await wi[W.module.save](name, data, true);
+                if (deleted === true) await saveLorebook(wi, name, data);
                 postResult(requestId, deleted === true, deleted === true ? {} : { error: 'notFound' });
+            });
+        },
+
+        /**
+         * Deletes the entries [uids] of lorebook [name] in one save, on the lorebook freshly loaded from
+         * the server: everything else in the file stays, and so does an entry that isn't in [uids].
+         * `ok` only once a fresh re-read shows them gone (SillyTavern's save doesn't report failures).
+         */
+        clearLorebookEntries: function (requestId, name, uids) {
+            answer(requestId, async function () {
+                const wi = await worldInfo();
+                // A lorebook deleted elsewhere must not come back: SillyTavern reads a missing file as empty.
+                await wi[W.module.updateList]();
+                evict(wi, [name]);
+                const data = await loadForEdit(wi, name);
+                if (!data) {
+                    postResult(requestId, false, { error: 'notFound' });
+                    return;
+                }
+                for (const uid of uids) await wi[W.module.removeEntry](data, uid, { silent: true });
+                await wi[W.module.save](name, data, true);
+                evict(wi, [name]);
+                const saved = await wi[W.module.load](name);
+                const left = saved && saved[W.entries];
+                const ok = !!left && !uids.some(function (uid) { return hasOwn(left, uid); });
+                postResult(requestId, ok, ok ? {} : { error: 'failed' });
             });
         },
 
@@ -1284,6 +1345,8 @@
 
     /** When this page last changed persona settings itself (its save to the server may still be pending). */
     let lastPersonaWriteAt = 0;
+    /** How many personas are being saved right now ([writePersona]). */
+    let personaWrites = 0;
     const PERSONA_SYNC_SETTLE_MS = S.api.settingsSaveDelayMs * 5;
     /**
      * Set by the app (`setExtensionReported`) once this load's `leaseInfo` reports the desktop
@@ -1300,14 +1363,14 @@
      * Copies the server's saved personas, descriptions and default into this page. The page
      * reads settings once, at load, and SillyTavern saves the whole settings file from the
      * page's copy, so a stale page would erase personas made elsewhere (the desktop) the next
-     * time it saves. Skipped right after this page's own persona change, until its debounced
-     * save has reached the server. Best effort: on failure the page keeps its copy.
+     * time it saves. Skipped while this page saves a persona, and right after its own change, until
+     * the debounced save has reached the server. Best effort: on failure the page keeps its copy.
      * Off once the app says the lease's `leaseInfo` reported the desktop extension
      * ([extensionReported]): every page that writes then loaded holding the lease.
      */
     async function syncPersonaSettings(ctx) {
         if (extensionReported) return;
-        if (Date.now() - lastPersonaWriteAt < PERSONA_SYNC_SETTLE_MS) return;
+        if (personaWrites > 0 || Date.now() - lastPersonaWriteAt < PERSONA_SYNC_SETTLE_MS) return;
         try {
             const response = await postJson(ctx, S.api.settings, {});
             if (!response.ok) throw new Error('HTTP ' + response.status);
@@ -1398,6 +1461,90 @@
         return Promise.resolve(command.callback(args, ''));
     }
 
+    /** How long SillyTavern's settings, which hold the personas, may take to be saved. With a picture's upload still below the app's own wait. */
+    const PERSONA_SAVE_LIMIT_MS = 30000;
+
+    /**
+     * Runs the /persona-* command [name], which says it worked before anything is saved. Answers with the `id`
+     * it returned, `isPictureSaved` (true without a picture) and `isSaved`: the server has the persona's texts.
+     */
+    async function writePersona(ctx, name, args) {
+        const watch = args.avatar ? watchUpload(P.pictureUploadPath) : null;
+        if (args.avatar && !watch) throw new Error('Cannot watch the picture upload');
+        personaWrites++;
+        try {
+            const id = await personaCommand(ctx, name, args);
+            const isPictureSaved = !watch || await watch.uploaded();
+            const isSaved = !!id && await window.__ttSaveSettings(partKit, Date.now() + PERSONA_SAVE_LIMIT_MS);
+            return { id: id, isPictureSaved: isPictureSaved, isSaved: isSaved };
+        } finally {
+            personaWrites--;
+            if (watch) watch.stop();
+        }
+    }
+
+    /**
+     * The last new persona whose texts weren't saved although its picture file is on the server: `id`, `name`,
+     * `descriptor` and `hasPicture` (its own, not SillyTavern's). SillyTavern lists such a file as an unnamed persona, so
+     * the next try uses it again.
+     */
+    let unsavedPersona = null;
+
+    /** Nobody has made a persona of the file [id] meanwhile: it isn't listed, or as SillyTavern lists a file without one. */
+    function isPersonaFileFree(ctx, id) {
+        const descriptor = personaDescriptor(ctx, id);
+        return !hasOwn(personaNames(ctx), id) || (personaNames(ctx)[id] === P.unnamed &&
+            !textField(descriptor, P.descriptor.title) && !textField(descriptor, P.descriptor.description));
+    }
+
+    /** [unsavedPersona], if the persona of [args] can use its file: never one with a picture for a persona without. */
+    function reusablePersona(ctx, args) {
+        const left = unsavedPersona;
+        return left && (args.avatar || !left.hasPicture) && isPersonaFileFree(ctx, left.id) ? left : null;
+    }
+
+    /** Takes persona [id] out of the page's settings; its picture file stays. Answers with what was there. */
+    function takePersonaOut(ctx, id) {
+        const descriptions = powerUser(ctx)[P.descriptions] || {};
+        const taken = { id: id, name: personaNames(ctx)[id], descriptor: descriptions[id] };
+        delete personaNames(ctx)[id];
+        delete descriptions[id];
+        return taken;
+    }
+
+    /**
+     * A new persona, as [writePersona] answers. One whose texts weren't saved is taken out of the page again, or a
+     * second try would make two; that try goes on with the first one's picture file ([unsavedPersona]).
+     */
+    async function addPersona(ctx, args) {
+        const left = reusablePersona(ctx, args);
+        if (left) takePersonaOut(ctx, left.id);
+        const before = Object.keys(personaNames(ctx));
+        let made = null;
+        try {
+            if (left) {
+                personaNames(ctx)[left.id] = left.name;
+                powerUser(ctx)[P.descriptions][left.id] = left.descriptor;
+                made = await writePersona(ctx, P.commands.update, Object.assign({}, args, { persona: left.id }));
+            } else {
+                made = await writePersona(ctx, P.commands.create, args);
+            }
+            if (left && made.isSaved) unsavedPersona = null;
+            return made;
+        } finally {
+            if (!made || !made.isSaved) {
+                Object.keys(personaNames(ctx)).filter(function (id) { return before.indexOf(id) < 0; }).forEach(function (id) {
+                    const taken = takePersonaOut(ctx, id);
+                    if (!made || made.id !== id) return;
+                    const hasPicture = (!!args.avatar && made.isPictureSaved) || (!!left && left.hasPicture);
+                    unsavedPersona = Object.assign(taken, { hasPicture: hasPicture });
+                });
+                // The server may have it although its answer was lost: this makes it match the page again.
+                ctx[S.context.saveSettingsDebounced]();
+            }
+        }
+    }
+
     /** Command arguments for the fields present in [fields]: name, title, description, picture (data URL). */
     function personaArgs(fields) {
         const args = {};
@@ -1475,7 +1622,10 @@
             });
         },
 
-        /** Creates a persona from [fields] without selecting it; answers with its avatar id. */
+        /**
+         * Creates a persona from [fields] without selecting it; answers with its avatar id once the server has it, and
+         * `pictureSaved` false when only its picture didn't arrive.
+         */
         createPersona: function (requestId, fields) {
             Promise.resolve()
                 .then(async function () {
@@ -1484,12 +1634,12 @@
                     const ctx = context();
                     await syncPersonaSettings(ctx);
                     lastPersonaWriteAt = Date.now();
-                    return personaCommand(ctx, P.commands.create, args);
+                    return addPersona(ctx, args);
                 })
-                .then(function (id) {
-                    if (typeof id === 'string' && id) {
+                .then(function (made) {
+                    if (made.isSaved) {
                         personaPictureVersion = Date.now();
-                        postPersonaResult(requestId, true, { avatarId: id });
+                        postPersonaResult(requestId, true, { avatarId: made.id, pictureSaved: made.isPictureSaved });
                     } else {
                         postPersonaResult(requestId, false, { error: 'failed' });
                     }
@@ -1501,13 +1651,13 @@
                 });
         },
 
-        /** Saves only the fields present in [fields]; every other persona field stays as it is. */
+        /** Saves only the fields present in [fields]; every other persona field stays as it is. `ok` once the server has all of them. */
         savePersona: function (requestId, id, fields) {
             answerPersona(requestId, id, async function (ctx) {
                 const args = Object.assign(personaArgs(fields || {}), { persona: id });
-                const saved = await personaCommand(ctx, P.commands.update, args);
+                const saved = await writePersona(ctx, P.commands.update, args);
                 if (args.avatar) personaPictureVersion = Date.now();
-                return saved === id;
+                return saved.id === id && saved.isPictureSaved && saved.isSaved;
             }, true);
         },
 
@@ -1516,6 +1666,7 @@
             answerPersona(requestId, id, async function (ctx) {
                 return asChatWrite(false, async function () {
                     const deleted = await personaCommand(ctx, P.commands.remove, { persona: id, silent: 'true' });
+                    if (unsavedPersona && unsavedPersona.id === id) unsavedPersona = null;
                     return String(deleted) === 'true';
                 });
             }, true);
@@ -1549,11 +1700,13 @@
     /**
      * Creates a character with SillyTavern's own /char-create callback (not through the parser,
      * so `{{char}}`, quotes and pipes are saved as typed), without selecting it and without the
-     * crop popup. Answers `characterResult` tagged [requestId] with the new avatar key.
+     * crop popup. Answers `characterResult` tagged [requestId] with the new avatar key, and `pictureSaved`
+     * false when the character is there but its picture's upload failed: /char-create doesn't say so.
      * /char-create already re-reads SillyTavern's character list.
      */
     function createCharacter(requestId, fields) {
         const K = S.characterCreate;
+        let watch = null;
         Promise.resolve()
             .then(function () {
                 const f = fields || {};
@@ -1563,19 +1716,20 @@
                 const args = characterArgs(Object.assign({ description: '', firstMessage: '' }, f));
                 args[K.args.select] = 'false';
                 if (typeof f.picture === 'string' && f.picture) {
+                    watch = watchUpload(S.characterUpdate.avatarUploadPath);
+                    if (!watch) throw new Error('Cannot watch the picture upload');
                     args[K.args.avatar] = f.picture;
                     args[K.args.avatarPromptResize] = 'false';
                 }
                 return command.callback(args, '');
             })
-            .then(function (avatar) {
-                if (typeof avatar === 'string' && avatar) {
-                    post('characterResult', { requestId: requestId, ok: true, avatar: avatar });
-                } else {
-                    post('characterResult', { requestId: requestId, ok: false, error: 'failed' });
-                }
+            .then(async function (avatar) {
+                if (typeof avatar !== 'string' || !avatar) throw new Error('Not created');
+                const isPictureSaved = !watch || await watch.uploaded();
+                post('characterResult', { requestId: requestId, ok: true, avatar: avatar, pictureSaved: isPictureSaved });
             })
             .catch(function (e) {
+                if (watch) watch.stop();
                 post('characterResult', { requestId: requestId, ok: false, error: 'failed' });
                 postError('Create character failed: ' + e);
             });
@@ -1812,6 +1966,16 @@
         }
     }
 
+    /** After a rename: SillyTavern leaves the expression pictures under [oldName], too. Never throws; the rename doesn't wait for it. */
+    function keepExpressions(id, oldName) {
+        try {
+            const pictures = parts.map(function (part) { return part.expressionPictures; }).find(Boolean);
+            if (pictures) pictures.keepAfterRename(id, oldName);
+        } catch (e) {
+            postError('Expression pictures not kept: ' + (e && e.name));
+        }
+    }
+
     /**
      * Updates character [id] with SillyTavern's own /char-update callback (not through the parser,
      * so `{{char}}`, quotes and pipes are saved as typed), sending only the text fields in [fields]
@@ -1851,7 +2015,7 @@
                 // Before the picture's outcome: the new name is on the card either way.
                 if (!renames) return null;
                 keepOldName(id, oldName, f.name);
-                return useNewName(id);
+                return useNewName(id).then(function () { keepExpressions(id, oldName); });
             })
             .then(function () {
                 return watch ? watch.uploaded() : true;
@@ -2104,6 +2268,8 @@
     const C = S.chatScreen;
     const SWIPE_END_CLASS = 'tt-swipe-end';
     const HAS_BACKGROUND_CLASS = 'tt-has-bg';
+    /** Set by visual-novel.js: the character's picture is there instead of SillyTavern's background. */
+    const VISUAL_NOVEL_CLASS = 'tt-vn';
     const BACKGROUND_SIZE_VAR = '--tt-bg-size';
     const BACKGROUND_Y_VAR = '--tt-bg-y';
     const DARK_CLASS = 'tt-dark';
@@ -2112,11 +2278,14 @@
     const LATEST_ACTIONS_ID = 'tt-latest-actions';
     const LATEST_ACTION_CLASS = 'tt-latest-action';
     const LATEST_NAME_CLASS = 'tt-latest-name';
-    /** Body class while the app's actions sheet covers the bottom of the chat. */
-    const REVEAL_CLASS = 'tt-revealing';
-    const REVEAL_GAP_PX = 8;
     const SCROLL_BUTTON_VISIBLE_CLASS = 'tt-visible';
     const SCROLL_AWAY_PX = 240;
+    /** This close to the end of the chat counts as at the end. */
+    const AT_END_PX = 80;
+    const TEXT_SCALE_VAR = '--tt-text-scale';
+    const TEXT_SCALED_CLASS = 'tt-text-scaled';
+    const TEXT_SCALE_MIN = 0.5;
+    const TEXT_SCALE_MAX = 3;
     const THEME_COLOR = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;
     const THEME_KEY = /^[a-z][a-zA-Z]*$/;
     /** Generation types the "…" card waits for (a reply that hasn't appeared yet). */
@@ -2586,7 +2755,8 @@
     }
 
     function updateBackgroundFlag() {
-        document.body.classList.toggle(HAS_BACKGROUND_CLASS, chatBackgroundImage() !== 'none');
+        const isHidden = document.body.classList.contains(VISUAL_NOVEL_CLASS);
+        document.body.classList.toggle(HAS_BACKGROUND_CLASS, !isHidden && chatBackgroundImage() !== 'none');
         updateBackgroundGeometry();
     }
 
@@ -2663,6 +2833,39 @@
         button.classList.toggle(SCROLL_BUTTON_VISIBLE_CLASS, away);
     }
 
+    /**
+     * Runs [change], which makes the chat's messages taller or shorter, or moves its top edge. At either end of the chat it
+     * stays there; elsewhere the message at the top edge stays at that edge, at about the same line. [inset]: how far under the
+     * edge messages can be read, in pixels, asked before and after the change; nothing without it.
+     */
+    function keepReadingPlace(change, inset) {
+        const chatElement = document.querySelector(S.dom.chat);
+        if (!chatElement) {
+            change();
+            return;
+        }
+        const isAtEnd = chatElement.scrollHeight - chatElement.scrollTop - chatElement.clientHeight < AT_END_PX;
+        const isAtStart = chatElement.scrollTop <= 0;
+        const edge = function () { return chatElement.getBoundingClientRect().top + (inset ? inset() : 0); };
+        const top = edge();
+        const message = isAtEnd ? null : Array.prototype.find.call(chatElement.querySelectorAll(C.message), function (element) {
+            return element.getBoundingClientRect().bottom > top;
+        });
+        const before = message ? message.getBoundingClientRect() : null;
+        change();
+        if (isAtEnd) {
+            chatElement.scrollTop = chatElement.scrollHeight;
+        } else if (isAtStart) {
+            chatElement.scrollTop = 0;
+        } else if (before && before.height > 0) {
+            const after = message.getBoundingClientRect();
+            const read = Math.max(0, top - before.top) / before.height;
+            const gap = Math.max(0, before.top - top);
+            chatElement.scrollTop += after.top + read * after.height - gap - edge();
+        }
+        parts.forEach(function (part) { if (part.onPlaceKept) part.onPlaceKept(); });
+    }
+
     function scheduleScrollButton() {
         if (scrollScheduled) return;
         scrollScheduled = true;
@@ -2729,7 +2932,7 @@
     }
 
     function onLatestActionClick(event) {
-        if (!document.body.classList.contains(S.cleanClass) || generating) return;
+        if (!document.body.classList.contains(S.cleanClass) || document.body.classList.contains(EDIT_GUARD_CLASS) || generating) return;
         const button = event.target instanceof Element ? event.target.closest('.' + LATEST_ACTION_CLASS) : null;
         const element = button ? button.closest(C.message) : null;
         const ctx = context();
@@ -2864,13 +3067,11 @@
 
     function describeTappedMessage(ctx, id, message) {
         const isLatest = id === chatOf(ctx).length - 1;
-        const isUser = !!message[S.message.isUser];
         const isHidden = !!message[S.message.isSystem];
         return {
             messageId: id,
             sendDate: sendDateOf(message),
             name: String(message[S.message.name] || ''),
-            isUser: isUser,
             isLatest: isLatest,
             isHidden: isHidden,
             isPicture: isPicture(message),
@@ -3271,6 +3472,68 @@
         return document.querySelector(C.editTextarea) !== null;
     }
 
+    // -- The message editor: the app has Cancel and Save for it above the keyboard, in place of SillyTavern's own two.
+
+    /** How long a second tap on Save or Cancel counts as the first one: the editor closes only after SillyTavern's listeners. */
+    const FINISH_EDIT_MS = 1000;
+    /** Body class while a message is edited and for [EDIT_CLOSED_MS] after: hides Regenerate and Continue, so a tap meant for the editor can't ask for a reply. */
+    const EDIT_GUARD_CLASS = 'tt-edit-guard';
+    const EDIT_CLOSED_MS = 1000;
+    let editGuardTimer = null;
+    let editorShown = false;
+    /** The editor belongs to a change the app makes by itself (Fix the text), so it isn't told of. */
+    let editorIsOurs = false;
+    let finishedEditor = null;
+    let finishedAt = -Infinity;
+
+    function guardLatestActions(isEditing) {
+        const classes = document.body.classList;
+        if (isEditing) {
+            clearTimeout(editGuardTimer);
+            editGuardTimer = null;
+            classes.add(EDIT_GUARD_CLASS);
+        } else if (classes.contains(EDIT_GUARD_CLASS) && editGuardTimer === null) {
+            editGuardTimer = setTimeout(function () {
+                editGuardTimer = null;
+                classes.remove(EDIT_GUARD_CLASS);
+            }, EDIT_CLOSED_MS);
+        }
+    }
+
+    function onEditorMayHaveChanged() {
+        guardLatestActions(isEditingMessage());
+        const isShown = isEditingMessage() && !editorIsOurs;
+        if (isShown === editorShown) return;
+        editorShown = isShown;
+        post('editState', { editing: isShown });
+    }
+
+    /** Runs [change], which opens and closes the editor by itself, without the app's bar. */
+    async function withOwnEditor(change) {
+        editorIsOurs = true;
+        try {
+            return await change();
+        } finally {
+            editorIsOurs = false;
+        }
+    }
+
+    /** Taps SillyTavern's check mark ([save]) or cross in the open editor. Null, or why it didn't. */
+    function finishEdit(save) {
+        const editor = document.querySelector(C.editTextarea);
+        if (!editor) return save ? 'stale' : null;
+        if (editor === finishedEditor && performance.now() - finishedAt < FINISH_EDIT_MS) return null;
+        if (save && refusesChatWrite(context())) return incompleteError();
+        const message = editor.closest(C.message);
+        const button = message && message.querySelector(save ? C.buttons.editDone : C.buttons.editCancel);
+        if (!button) return 'failed';
+        finishedEditor = editor;
+        finishedAt = performance.now();
+        if (save) noteChatWrite();
+        jq()(button).trigger('click');
+        return null;
+    }
+
     /**
      * Whether SillyTavern is still loading the open character's chat: a character is selected
      * and `chat_metadata` has no `integrity` yet (st-selectors.js `chatMetadataIntegrity`).
@@ -3345,10 +3608,11 @@
      * aren't there, being read for the first time or again. A save then replaces the whole file.
      * False for a loaded chat that simply has no messages. SillyTavern sets the chat's data anew
      * together with its messages, so the old data still there means that a re-read of ours is about
-     * to empty the chat, or has. One that isn't ours is over once the listeners hear of it.
+     * to empty the chat, or has. One that isn't ours is over once the listeners hear of it. True as well
+     * while the chat is being compared with its file: a save then could replace what another page wrote.
      */
     function chatIncomplete(ctx) {
-        if (chatLoadFailed()) return true;
+        if (chatLoadFailed() || comparing !== null) return true;
         if (reloading !== null) {
             if (ctx[S.context.chatMetadata] === reloadingFrom) return true;
         } else if (chatRereading() && !announcing) {
@@ -3574,12 +3838,18 @@
      * re-read and an open run beside each other, and the one that answers last fills the chat, so it waits
      * for a running [openSavedChat], which in turn waits for this. A chat that is still loading is new
      * from the server when it arrives; one that doesn't arrive in time is read again. Nothing is read while
-     * [isChatNewerThanFile].
+     * [isChatNewerThanFile]. With [onlyIfChanged] a chat that is the same as its file on the server is left
+     * alone. A chat that is read again goes back to the message that was being read. One asked for while a
+     * comparison runs waits for it and then goes on: the file may have changed since that one read it.
      */
-    async function reloadOpenChat(wanted) {
+    async function reloadOpenChat(wanted, onlyIfChanged) {
         await whenRereadLosesNothing(wanted);
         while (openingSaved) {
             await openingSaved.catch(function () {});
+            await whenRereadLosesNothing(wanted);
+        }
+        while (comparing) {
+            await comparing;
             await whenRereadLosesNothing(wanted);
         }
         const ctx = context();
@@ -3589,7 +3859,31 @@
             if (!chatIncomplete(context())) return;
         }
         if (!wanted() || isChatNewerThanFile()) return;
+        const key = openChatKey();
+        // A re-read that runs already brings the file as it is.
+        if (onlyIfChanged && !chatRereading()) {
+            if (await isOpenChatAsSaved() || openChatKey() !== key) return;
+            // Time has passed: something may be written now.
+            return reloadOpenChat(wanted, false);
+        }
+        const places = parts.map(function (part) { return part.chatPlace; }).find(Boolean);
+        const place = places ? places.current() : null;
         await reread(context());
+        if (place && openChatKey() === key && !chatIncomplete(context())) await places.goTo(place);
+    }
+
+    /** The running comparison of the open chat with its file on the server, or null. */
+    let comparing = null;
+
+    /** The open chat's file holds exactly what the page has. False too when that can't be told. Not while one runs. */
+    async function isOpenChatAsSaved() {
+        const places = parts.map(function (part) { return part.chatPlace; }).find(Boolean);
+        if (!places) return false;
+        comparing = places.isAsSaved().finally(function () {
+            comparing = null;
+            checkStuck();
+        });
+        return comparing;
     }
 
     /** SillyTavern's re-read of the open chat. A second one joins the running one: SillyTavern ignores it and answers at once. */
@@ -3821,6 +4115,8 @@
         const chatElement = document.querySelector(S.dom.chat);
         if (chatElement) {
             new MutationObserver(refreshChatDecorations).observe(chatElement, { childList: true });
+            new MutationObserver(onEditorMayHaveChanged).observe(chatElement, { childList: true, subtree: true });
+            onEditorMayHaveChanged();
             chatElement.addEventListener('scroll', scheduleScrollButton, { passive: true });
             chatElement.addEventListener('pointerdown', onChatPointerDown, true);
             chatElement.addEventListener('pointermove', onChatPointerMove, { passive: true });
@@ -3906,10 +4202,11 @@
         /**
          * Re-reads the open chat from the server, after a running generation or save ends. With
          * [keepEdit] (the app knows no other page can have written the chat), skipped while a
-         * message is being edited, so the edit and its typed text stay.
+         * message is being edited, so the edit and its typed text stay. With [onlyIfChanged] (the
+         * app came back) only when the chat on the server isn't the one in the page.
          */
-        reloadChat: function (keepEdit) {
-            reloadOpenChat(function () { return keepEdit !== true || !isEditingMessage(); }).catch(function (e) {
+        reloadChat: function (keepEdit, onlyIfChanged) {
+            reloadOpenChat(function () { return keepEdit !== true || !isEditingMessage(); }, onlyIfChanged === true).catch(function (e) {
                 postError('reloadChat failed: ' + e);
             });
         },
@@ -4042,33 +4339,25 @@
             postChatResult(requestId, true);
         },
 
-        /**
-         * Scrolls message [id] into the part of the chat the app's actions sheet leaves visible:
-         * the bottom [coveredPx] CSS pixels are under the sheet. Adds that much room below the
-         * messages first, so even the latest one can move up. [endReveal] takes the room away.
-         */
-        revealMessage: function (id, coveredPx) {
-            const chat = document.querySelector(S.dom.chat);
-            const element = messageElement(Number(id));
-            if (!chat || !element) return;
-            const covered = Math.max(0, Number(coveredPx) || 0);
-            chat.style.setProperty('--tt-reveal-room', covered + 'px');
-            document.body.classList.add(REVEAL_CLASS);
-            const chatBox = chat.getBoundingClientRect();
-            const box = element.getBoundingClientRect();
-            const visibleBottom = chat.clientHeight - covered - REVEAL_GAP_PX;
-            const bottom = box.bottom - chatBox.top;
-            const top = box.top - chatBox.top;
-            if (bottom > visibleBottom) chat.scrollTop += Math.min(bottom - visibleBottom, top - REVEAL_GAP_PX);
-        },
-
-        endReveal: function () {
-            document.body.classList.remove(REVEAL_CLASS);
-        },
-
         stopGeneration: function () {
             const ctx = context();
             if (ctx) ctx[S.context.stopGeneration]();
+        },
+
+        /**
+         * Closes the open message editor: [save] keeps what was typed, else it is dropped. Answers `chatResult` tagged
+         * [requestId]: ok, `stale` when there is no editor to save any more, `loading` or `notLoaded` with the editor still
+         * open while the chat isn't there ([chatIncomplete]), else `failed`.
+         */
+        finishEdit: function (requestId, save) {
+            let error;
+            try {
+                error = finishEdit(save === true);
+            } catch (e) {
+                postError('Finishing an edit failed: ' + e);
+                error = 'failed';
+            }
+            postChatResult(requestId, !error, error);
         },
 
         /**
@@ -4203,6 +4492,16 @@
                 style.setProperty('--tt-' + key.replace(/[A-Z]/g, function (c) { return '-' + c.toLowerCase(); }), value);
             });
             document.body.classList.toggle(DARK_CLASS, theme.dark === true);
+        },
+
+        /** The size of messages' text in the clean layout, as a factor. What is being read stays in view; the same size again does nothing. */
+        setTextScale: function (scale) {
+            if (typeof scale !== 'number' || !(scale >= TEXT_SCALE_MIN && scale <= TEXT_SCALE_MAX)) return;
+            if (document.documentElement.style.getPropertyValue(TEXT_SCALE_VAR) === String(scale)) return;
+            keepReadingPlace(function () {
+                document.documentElement.style.setProperty(TEXT_SCALE_VAR, String(scale));
+                document.body.classList.toggle(TEXT_SCALED_CLASS, scale !== 1);
+            });
         },
     };
 
@@ -4753,9 +5052,9 @@
         return isSillyTavernBusy(ctx) || replySettling || chatSavePending() || !!(scriptExports && scriptExports[S.isSendPress]);
     }
 
-    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, app-prompts.js, scene.js, voice.js with voice-words.js, voice-own.js, voice-fix.js, voice-services.js and voice-to-text.js, picture-services.js, pictures.js with picture-request.js, picture-routes.js, picture-maker.js, picture-own.js, picture-view.js, picture-offer.js and picture-ask.js, gallery.js, real-time.js, presets.js), injected before
+    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, delete-chat-lorebook.js, app-prompts.js, scene.js, voice.js with voice-words.js, voice-own.js, voice-fix.js, voice-services.js and voice-to-text.js, picture-services.js, pictures.js with picture-request.js, picture-routes.js, picture-maker.js, picture-own.js, picture-view.js, picture-offer.js and picture-ask.js, gallery.js, expressions.js, emotions.js, real-time.js, presets.js, visual-novel.js), injected before
     // this one, each push a factory to window.__ttBridgeParts. Each is called once with the kit and returns
-    // `{ actions, onReady, busy?, onChange?, onFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate?, writesChat?, onAppHidden?, voiceNotes?, replies?, beforeDelete?, busyWith?, isAskingQuietly?, isPicture?, onTapped?, drafts?, pictureProfiles?, chatPictures? }`: its actions join window.__ttBridge
+    // `{ actions, onReady, busy?, onChange?, onFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate?, writesChat?, onAppHidden?, voiceNotes?, replies?, beforeDelete?, busyWith?, isAskingQuietly?, isPicture?, onTapped?, drafts?, pictureProfiles?, chatPictures?, expressionPictures?, onPlaceKept? }`: its actions join window.__ttBridge
     // (a name this file already uses keeps this file's action), onReady(ctx) runs each time SillyTavern
     // reports ready, busy() / onChange(fn) hold a page reload while the part is in the middle of
     // something, onFullSillyTavern() runs when the user opens full SillyTavern, memoryBook is what
@@ -4766,7 +5065,9 @@
     // replies is what scene.js lets voice-own.js and voice-fix.js use, and beforeDelete(id) runs before the app deletes a message and returns
     // what to run after it. busyWith names what busy() is about when that isn't a memory, isAskingQuietly() tells that the
     // part asks the model for something that is no reply; isPicture, chatPictures, drafts and pictureProfiles are what pictures.js, character-draft.js and
-    // picture-services.js let the others use, and onTapped(message) returns true for a message whose tap the part has dealt with.
+    // picture-services.js let the others use, expressionPictures is what expressions.js does after a rename, and onTapped(message) returns true for a message whose tap the part has dealt with.
+    // chatPlace is what chat-place.js lets bridge.js use: whether the chat is as saved, and the message being read.
+    // onPlaceKept() runs after keepReadingPlace.
 
     /** Lorebook [name]'s data, read fresh from the server; null when there is no such lorebook. Throws when it can't be read. */
     async function readLorebookFresh(name) {
@@ -4874,14 +5175,17 @@
         saveApiKey: function (source, key) { return writeKey({ rule: A.chatSources[source] }, key); },
         /** SillyTavern has an active key for Chat Completion source [source], as far as the page knows. */
         hasApiKey: async function (source) { return activeKeyLabel(await secretsApi(), A.chatSources[source].secret) !== null; },
-        utilsModule: utilsModule, secretsModule: secretsApi, isEditingMessage: isEditingMessage, watchUpload: watchUpload,
+        utilsModule: utilsModule, secretsModule: secretsApi, isEditingMessage: isEditingMessage, withOwnEditor: withOwnEditor, watchUpload: watchUpload,
         whenChatLoaded: whenChatLoaded, messageCount: messageCount, chatFiles: chatFiles, openSavedChat: openSavedChat, refreshRecentChats: sendRecentChats,
         chatLoading: function () { return chatLoading(context()); },
         /** The open chat's messages aren't there yet: nothing may be saved in it, nor asked of the model. */
         chatIncomplete: function () { return refusesChatWrite(context()); },
+        /** The same, for something the page does on its own: it never makes the app offer Refresh. */
+        chatBeingRead: function () { return chatIncomplete(context()); },
         /** For an action the user asked for, like `chatIncomplete`. */
         chatLoadFailed: function () { return chatLoadFailed() && refusesChatWrite(context()); },
         incompleteError: incompleteError,
+        keepReadingPlace: keepReadingPlace, refreshBackground: updateBackgroundFlag,
         noteChatWrite: noteChatWrite, asChatSave: asChatSave, isChatChanging: isChatChanging, clickMessageButton: clickMessageButton,
         /** Deletes message [id] as the app's own Delete does. */
         deleteMessage: function (id) { return MESSAGE_ACTIONS.delete(context(), id); },
@@ -4896,13 +5200,14 @@
             if (!replySettling) settleAfterReply();
         },
         serverLorebookNames: serverLorebookNames, saveNewLorebook: saveNewLorebook, learnLorebook: learnLorebook,
+        savedLorebook: function (name) { return savedLorebook(context(), name); },
         worldInfoModule: worldInfo, convertBook: convertBook, sendLorebooks: sendLorebooks,
         /** Drops the page's copy of lorebook [name]. */
         forgetLorebook: async function (name) { evict(await worldInfo(), [name]); },
         lorebooksOnTheWay: function () { return onTheWay.slice(); }, takenLorebookNames: takenLorebookNames, whileOnTheWay: whileOnTheWay,
         /** How many entries lorebook [name] has on the server; null when it can't be read. */
         savedEntryCount: async function (name) { return savedEntryCount(await worldInfo(), name); },
-        isLinkedElsewhere: isLinkedElsewhere, firstMessageOf: firstMessageOf,
+        isLinkedElsewhere: isLinkedElsewhere, lorebookLinks: lorebookLinks, deleteLorebook: removeLorebook, firstMessageOf: firstMessageOf,
         /** The page's own copy of a character's card, as last read; undefined when it has none. */
         cardInPage: findCharacter,
         rereadCard: rereadCard, prepareCard: prepareCard, setCardValue: setCardValue, refreshOpenEditor: refreshOpenEditor,

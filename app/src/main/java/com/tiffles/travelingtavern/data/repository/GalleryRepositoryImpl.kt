@@ -30,8 +30,10 @@ class GalleryRepositoryImpl @Inject constructor(
 
     override suspend fun load(characterId: String): GalleryResult {
         val answer = withTimeoutOrNull(LIST_LIMIT) {
-            answer(characterId)
-        } ?: return GalleryResult.NoAnswer
+            askWhenBack(bridge, lease, { client.requestGallery(it, characterId) }) { message, requestId ->
+                message is BridgeMessage.Gallery && message.requestId == requestId
+            }
+        } as? BridgeMessage.Gallery ?: return GalleryResult.NoAnswer
         return when {
             answer.ok -> servers.observe().first()?.let { GalleryResult.Loaded(answer.galleryPictures(it.baseUrl)) } ?: GalleryResult.Failed
             answer.error == "noAnswer" -> GalleryResult.NoAnswer
@@ -40,29 +42,9 @@ class GalleryRepositoryImpl @Inject constructor(
         }
     }
 
-    /** Null when the page isn't the active one. */
-    private suspend fun answer(characterId: String): BridgeMessage.Gallery? {
-        while (true) {
-            bridge.isReady.first { it }
-            val reports = lease.reports.value
-            when (val answer = ask(characterId)) {
-                is BridgeMessage.Gallery -> return answer
-                // Refused right after a return to the app, while the page still makes sure that it is the active one: again once it says so.
-                null -> withTimeoutOrNull(REPORT_LIMIT) { lease.reports.first { it != reports } } ?: return null
-                else -> Unit
-            }
-        }
-    }
-
-    /** Null when the command wasn't sent. A page that starts again has forgotten the request, so it will never answer it. */
-    private suspend fun ask(characterId: String): BridgeMessage? {
-        val requestId = UUID.randomUUID().toString()
-        return bridge.messages.sendAndAwait({ client.requestGallery(requestId, characterId) }) {
-            it == BridgeMessage.Ready || (it is BridgeMessage.Gallery && it.requestId == requestId)
-        }
-    }
-
     override suspend fun delete(picture: GalleryPicture): Boolean {
+        // The message itself, so that it can't end the wait below, too.
+        if (!bridge.isReady.value) withTimeoutOrNull(PAGE_LIMIT) { bridge.messages.first { it == BridgeMessage.Ready } } ?: return false
         val requestId = UUID.randomUUID().toString()
         val answer = withTimeoutOrNull(DELETE_LIMIT) {
             bridge.messages.sendAndAwait({ client.deleteFromGallery(requestId, picture.file) }) {
@@ -77,7 +59,9 @@ class GalleryRepositoryImpl @Inject constructor(
     internal companion object {
         /** SillyTavern may still be starting; then the page's own 20 s. */
         val LIST_LIMIT = 40.seconds
-        val REPORT_LIMIT = 5.seconds
+
+        /** For a SillyTavern page that is still loading. */
+        val PAGE_LIMIT = 20.seconds
 
         /** The page's own 20 s, and the check of the lease before it. */
         val DELETE_LIMIT = 26.seconds

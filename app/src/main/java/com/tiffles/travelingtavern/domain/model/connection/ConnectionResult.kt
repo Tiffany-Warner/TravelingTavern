@@ -4,6 +4,9 @@ package com.tiffles.travelingtavern.domain.model.connection
 sealed class ConnectionResult {
     data object Success : ConnectionResult()
     data object Unreachable : ConnectionResult()
+
+    /** Not reached, and Android's permission for the phone's own network, where the address is, is missing. */
+    data object LocalNetworkBlocked : ConnectionResult()
     data object AuthRequired : ConnectionResult()
     data object AuthFailed : ConnectionResult()
     data object NotSillyTavern : ConnectionResult()

@@ -1,6 +1,8 @@
 package com.tiffles.travelingtavern.domain.repository
 
+import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.lorebooks.ChatLorebook
+import com.tiffles.travelingtavern.domain.model.lorebooks.DeletableLorebook
 import com.tiffles.travelingtavern.domain.model.lorebooks.Lorebook
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookEntry
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookPicture
@@ -78,6 +80,18 @@ interface LorebookRepository {
     /** Deletes a lorebook the way SillyTavern's own Delete button does. */
     suspend fun delete(name: String): Result<Unit>
 
+    /**
+     * The lorebook of [chat], which the user may delete, and whether it can go too. Never fails:
+     * [DeletableLorebook.Unknown] when it couldn't be told, also when no answer came in time.
+     */
+    suspend fun deletableLorebook(chat: ChatRef): DeletableLorebook
+
+    /**
+     * Deletes [name] after its chat was deleted, unless something else uses it by now. Any failure means
+     * that it was left alone, or, without an answer in time, that it may still be there.
+     */
+    suspend fun deleteUnused(name: String): Result<Unit>
+
     /** Turns [name] on or off for every chat. */
     suspend fun setGlobal(name: String, enabled: Boolean): Result<Unit>
 
@@ -119,6 +133,12 @@ interface LorebookRepository {
     suspend fun saveEntry(lorebook: String, entry: LorebookEntry): Result<Int?>
 
     suspend fun deleteEntry(lorebook: String, uid: Int): Result<Unit>
+
+    /**
+     * Deletes the entries [uids] of [lorebook] in one save. The lorebook stays, with its picture and
+     * links, and so does an entry that isn't in [uids] (one added meanwhile).
+     */
+    suspend fun clearEntries(lorebook: String, uids: List<Int>): Result<Unit>
 
     /**
      * Saves [picture] as [lorebook]'s cover (null removes it), in the lorebook file through

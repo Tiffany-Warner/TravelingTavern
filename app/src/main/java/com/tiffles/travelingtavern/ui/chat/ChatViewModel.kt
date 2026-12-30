@@ -24,9 +24,12 @@ import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.ChatNotOpenedException
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import com.tiffles.travelingtavern.domain.repository.LeaseRepository
+import com.tiffles.travelingtavern.domain.repository.LorebookRepository
 import com.tiffles.travelingtavern.domain.repository.PersonaRepository
 import com.tiffles.travelingtavern.domain.repository.UnsentTextRepository
 import com.tiffles.travelingtavern.domain.usecase.chats.GetMessageActionsUseCase
+import com.tiffles.travelingtavern.ui.components.dialogs.ChatLorebookChoice
+import com.tiffles.travelingtavern.ui.components.dialogs.ChatLorebookChooser
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlin.time.Duration.Companion.seconds
@@ -60,6 +63,8 @@ sealed interface ChatUiState {
     data class Ready(
         val character: CharacterSummary,
         val generating: Boolean = false,
+        /** A message is open in SillyTavern's editor: Cancel and Save show for it. */
+        val isEditing: Boolean = false,
         val sheet: MessageSheet? = null,
         val confirmation: ChatConfirmation? = null,
         /** The persona the user is chatting as, for the input bar's chip; null until known. */
@@ -103,7 +108,6 @@ data class MessageSheet(
 
 /** A confirmation sheet the Chat screen is showing. */
 sealed interface ChatConfirmation {
-    data object StartNewChat : ChatConfirmation
     data object RestartChat : ChatConfirmation
     data class DeleteMessage(val message: TappedMessage) : ChatConfirmation
 }
@@ -137,6 +141,9 @@ sealed interface ChatEvent {
 
     /** Send, Write for me, Regenerate or Continue found no model connected in SillyTavern: nothing ran. */
     data object NotConnected : ChatEvent
+
+    /** The chat is deleted, but its lorebook [name], which should go too, may still be there. */
+    data class LorebookLeft(val name: String) : ChatEvent
 }
 
 /** What the Chat screen says when SillyTavern couldn't start a reply. */
@@ -186,7 +193,8 @@ class ChatViewModel @Inject constructor(
     private val getMessageActions: GetMessageActionsUseCase,
     personas: PersonaRepository,
     private val lease: LeaseRepository,
-    private val unsentTexts: UnsentTextRepository
+    private val unsentTexts: UnsentTextRepository,
+    lorebooks: LorebookRepository
 ) : ViewModel() {
 
     val characterId: String = checkNotNull(savedStateHandle[Routes.FullScreen.Chat.ARG_CHARACTER_ID])
@@ -197,6 +205,17 @@ class ChatViewModel @Inject constructor(
             ?: savedStateHandle[Routes.FullScreen.Chat.ARG_CHAT_FILE]
         private set(value) {
             savedStateHandle[KEY_FOLLOWED_CHAT_FILE] = value
+        }
+
+    /**
+     * The message the user was reading in [followedChatFile], kept with the screen: after a page reload, or when Android had
+     * closed the app, the chat opens there again. Null at the chat's end.
+     */
+    private var readingPlace: String?
+        get() = savedStateHandle.get<String>(KEY_READING_PLACE).takeIf { savedStateHandle.get<String>(KEY_READING_PLACE_FILE) == followedChatFile }
+        set(value) {
+            savedStateHandle[KEY_READING_PLACE] = value
+            savedStateHandle[KEY_READING_PLACE_FILE] = followedChatFile
         }
 
     /**
@@ -225,6 +244,10 @@ class ChatViewModel @Inject constructor(
     private val generating = MutableStateFlow(false)
     private val local = MutableStateFlow(LocalState())
     private val _events = Channel<ChatEvent>(Channel.BUFFERED)
+    private val lorebookChooser = ChatLorebookChooser(lorebooks, viewModelScope)
+
+    /** Whether the chat's lorebook goes too, while Delete and restart asks. */
+    val lorebookChoice: StateFlow<ChatLorebookChoice> = lorebookChooser.choice
 
     /**
      * Main thread only. Cleared when another kind of generation starts, the chat changes, or a
@@ -288,9 +311,9 @@ class ChatViewModel @Inject constructor(
         }
 
     val uiState: StateFlow<ChatUiState> =
-        combine(chatState, activePersona, lease.modelBanner, chat.stuckPage) { state, persona, banner, stuck ->
+        combine(chatState, activePersona, lease.modelBanner, chat.stuckPage, chat.isEditing) { state, persona, banner, stuck, editing ->
             if (state is ChatUiState.Ready) {
-                state.copy(persona = persona, modelBanner = banner, stuckPage = stuck)
+                state.copy(persona = persona, modelBanner = banner, stuckPage = stuck, isEditing = editing)
             } else {
                 state
             }
@@ -328,6 +351,9 @@ class ChatViewModel @Inject constructor(
                     showInputOf(open.chatFile)
                 }
             }
+        }
+        viewModelScope.launch {
+            chat.places.collect { if (isOpen && it.chat == followedChat()) readingPlace = it.place }
         }
         viewModelScope.launch {
             chat.messageTaps.collect { message ->
@@ -423,6 +449,8 @@ class ChatViewModel @Inject constructor(
         characters.openChat(characterId, followedChatFile)
             .onSuccess { opened ->
                 if (opened != null) followedChatFile = opened
+                // Before the page shows, so the chat isn't seen at its end first.
+                followPlace()
                 openStatus.value = OpenStatus.Open
                 if (opened != null) showInputOf(opened) else showInputOfPage()
             }
@@ -435,8 +463,17 @@ class ChatViewModel @Inject constructor(
                     else -> OpenStatus.Failed
                 }
                 // Unconfirmed: the page may still show another chat of this character, and Send goes there.
-                if (isOpen) showInputOfPage()
+                if (isOpen) {
+                    showInputOfPage()
+                    followPlace()
+                }
             }
+    }
+
+    private fun followedChat(): ChatRef? = followedChatFile?.let { ChatRef(characterId, it) }
+
+    private suspend fun followPlace() {
+        followedChat()?.let { chat.followPlace(it, readingPlace) }
     }
 
     private fun sheetFor(message: TappedMessage, busy: Boolean): MessageSheet {
@@ -627,17 +664,15 @@ class ChatViewModel @Inject constructor(
         viewModelScope.launch { chat.stop() }
     }
 
-    // -- Message actions
-
-    /** The sheet has settled and covers the bottom [coveredDp] of the page: show the tapped message above it. */
-    fun onSheetShown(coveredDp: Int) {
-        val message = local.value.tapped ?: return
-        viewModelScope.launch { chat.revealMessage(message.messageId, coveredDp) }
+    /** Save ([save]) or Cancel for the message that is being edited. */
+    fun onFinishEdit(save: Boolean) {
+        viewModelScope.launch { onActionResult(chat.finishEdit(save), MessageAction.Edit) }
     }
+
+    // -- Message actions
 
     fun onSheetDismissed() {
         local.update { it.copy(tapped = null) }
-        viewModelScope.launch { chat.endReveal() }
     }
 
     fun onMessageAction(action: MessageAction) {
@@ -727,9 +762,18 @@ class ChatViewModel @Inject constructor(
 
     // -- ⋮ menu and confirmations
 
-    fun onStartNewChat() = askToConfirm(ChatConfirmation.StartNewChat)
+    /** The chat that is open stays in the list, so nothing is asked first. */
+    fun onStartNewChat() {
+        if (!generating.value) startNewChat(deleteCurrent = false)
+    }
 
-    fun onRestartChat() = askToConfirm(ChatConfirmation.RestartChat)
+    fun onRestartChat() {
+        if (generating.value) return
+        askToConfirm(ChatConfirmation.RestartChat)
+        lorebookChooser.open(followedChatFile?.let { ChatRef(characterId, it) })
+    }
+
+    fun onDeleteLorebookChange(isChecked: Boolean) = lorebookChooser.onCheckedChange(isChecked)
 
     private fun askToConfirm(confirmation: ChatConfirmation) {
         if (generating.value) return
@@ -743,16 +787,19 @@ class ChatViewModel @Inject constructor(
         local.update { it.copy(confirmation = null) }
         when (confirmation) {
             is ChatConfirmation.DeleteMessage -> runAction(confirmation.message, MessageAction.Delete)
-            ChatConfirmation.StartNewChat -> startNewChat(deleteCurrent = false)
-            ChatConfirmation.RestartChat -> startNewChat(deleteCurrent = true)
+            ChatConfirmation.RestartChat -> startNewChat(deleteCurrent = true, lorebook = lorebookChooser.chosen())
         }
     }
 
-    private fun startNewChat(deleteCurrent: Boolean) {
+    /** [lorebook]: the old chat's, to delete once that chat is gone. */
+    private fun startNewChat(deleteCurrent: Boolean, lorebook: String? = null) {
         viewModelScope.launch {
             val current = inputChat
             when (chat.startNewChat(deleteCurrent, characterId)) {
-                is ChatActionResult.Done -> if (deleteCurrent && current != null) unsentTexts.keep(current, "")
+                is ChatActionResult.Done -> {
+                    if (deleteCurrent && current != null) unsentTexts.keep(current, "")
+                    if (lorebook != null && !lorebookChooser.delete(lorebook)) _events.trySend(ChatEvent.LorebookLeft(lorebook))
+                }
                 ChatActionResult.Loading -> _events.trySend(ChatEvent.ChatLoading)
                 ChatActionResult.NotLoaded -> _events.trySend(ChatEvent.ChatNotLoaded)
                 else -> _events.trySend(ChatEvent.ActionFailed)
@@ -769,5 +816,7 @@ class ChatViewModel @Inject constructor(
         val GENERATION_START_WAIT = 3.seconds
         private val REPLY_ACTIONS = setOf(MessageAction.Regenerate, MessageAction.Continue)
         const val KEY_FOLLOWED_CHAT_FILE = "followedChatFile"
+        const val KEY_READING_PLACE = "readingPlace"
+        const val KEY_READING_PLACE_FILE = "readingPlaceFile"
     }
 }

@@ -41,8 +41,8 @@ android {
         minSdk = 31
         targetSdk = 37
         // See "Versioning" in CLAUDE.md
-        versionCode = 158
-        versionName = "1.11.3"
+        versionCode = 197
+        versionName = "1.16.16"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -88,6 +88,10 @@ android {
                 test.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 2)
             }
         }
+    }
+    lint {
+        // A text, picture or other resource that nothing uses any more fails the build
+        error += "UnusedResources"
     }
     buildFeatures {
         compose = true

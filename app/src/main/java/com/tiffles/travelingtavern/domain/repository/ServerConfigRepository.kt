@@ -20,6 +20,4 @@ interface ServerConfigRepository {
      * empty, never for display.
      */
     suspend fun savedPasswordFor(baseUrl: String, username: String): String?
-
-    suspend fun clear()
 }

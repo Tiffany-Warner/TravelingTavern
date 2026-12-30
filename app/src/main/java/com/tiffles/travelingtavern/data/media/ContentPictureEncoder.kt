@@ -21,7 +21,8 @@ import kotlin.math.max
  * [MAX_EDGE_PX] on its long edge (SillyTavern crops and resizes a persona picture itself, and a
  * full-size photo would make the script handed to the WebView several megabytes long);
  * [PictureShape.Card] keeps the framed part, scaled to a character card ([CardCrop]); [PictureShape.Region]
- * keeps only the part the user chose, scaled down the same way ([RegionCrop]).
+ * keeps only the part the user chose, scaled down the same way ([RegionCrop]); [PictureShape.Expression] keeps
+ * see-through parts, which JPEG can't.
  */
 class ContentPictureEncoder @Inject constructor(
     @ApplicationContext private val context: Context
@@ -30,20 +31,23 @@ class ContentPictureEncoder @Inject constructor(
     override suspend fun encode(uri: String, shape: PictureShape): String? = withContext(Dispatchers.IO) {
         try {
             val bitmap = decode(uri, shape)
+            val isWebp = shape is PictureShape.Expression
             val bytes = ByteArrayOutputStream().use { out ->
-                bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
+                bitmap.compress(if (isWebp) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.JPEG, QUALITY, out)
                 out.toByteArray()
             }
             bitmap.recycle()
-            "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(bytes)
+            (if (isWebp) "data:image/webp;base64," else "data:image/jpeg;base64,") + Base64.getEncoder().encodeToString(bytes)
+        } catch (e: TooManyPixels) {
+            throw e
         } catch (e: IOException) {
-            Log.w(TAG, "Couldn't read the picked picture", e)
+            Log.w(TAG, "Couldn't read the picked picture: ${e.javaClass.simpleName}")
             null
         } catch (e: IllegalArgumentException) {
-            Log.w(TAG, "Couldn't read the picked picture", e)
+            Log.w(TAG, "Couldn't read the picked picture: ${e.javaClass.simpleName}")
             null
         } catch (e: SecurityException) {
-            Log.w(TAG, "No permission to read the picked picture", e)
+            Log.w(TAG, "No permission to read the picked picture")
             null
         }
     }
@@ -54,7 +58,16 @@ class ContentPictureEncoder @Inject constructor(
             when (shape) {
                 PictureShape.Original -> scaleDown(decoder, info.size.width, info.size.height)
                 is PictureShape.Card -> cropToCard(decoder, info.size.width, info.size.height, shape.crop)
-                is PictureShape.Region -> cropToRegion(decoder, info.size.width, info.size.height, shape.crop)
+                is PictureShape.Region -> cropTo(decoder, RegionCrop.of(info.size.width, info.size.height, shape.crop, MAX_EDGE_PX))
+                is PictureShape.Expression -> {
+                    if (PictureShape.Expression.isTooLarge(info.size.width, info.size.height)) throw TooManyPixels()
+                    cropTo(
+                        decoder,
+                        RegionCrop.within(
+                            info.size.width, info.size.height, shape.crop, PictureShape.Expression.MAX_WIDTH, PictureShape.Expression.MAX_HEIGHT
+                        )
+                    )
+                }
             }
             // Hardware bitmaps can't be compressed.
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
@@ -76,9 +89,8 @@ class ContentPictureEncoder @Inject constructor(
         decoder.crop = Rect(crop.left, crop.top, crop.left + CardCrop.WIDTH, crop.top + CardCrop.HEIGHT)
     }
 
-    /** Scales so the chosen part fits [MAX_EDGE_PX], then keeps only that part (in scaled pixels). */
-    private fun cropToRegion(decoder: ImageDecoder, width: Int, height: Int, crop: PhotoCrop) {
-        val region = RegionCrop.of(width, height, crop, MAX_EDGE_PX)
+    /** Scales so the chosen part fits, then keeps only that part (in scaled pixels). */
+    private fun cropTo(decoder: ImageDecoder, region: RegionCrop) {
         decoder.setTargetSize(region.scaledWidth, region.scaledHeight)
         decoder.crop = Rect(region.left, region.top, region.right, region.bottom)
     }
@@ -86,6 +98,6 @@ class ContentPictureEncoder @Inject constructor(
     private companion object {
         const val TAG = "PictureEncoder"
         const val MAX_EDGE_PX = 1024
-        const val JPEG_QUALITY = 90
+        const val QUALITY = 90
     }
 }

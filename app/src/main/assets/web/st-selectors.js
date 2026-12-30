@@ -138,7 +138,6 @@
             name: 'name',
             /** The file name of the character's open chat, without .jsonl; getCurrentChatId() reads it from here. */
             chatFile: 'chat',
-            lastChatAt: 'date_last_chat',
             /** The card file's ctimeMs: changes whenever the card or its picture is written. */
             changedAt: 'date_added',
             description: 'description',
@@ -455,6 +454,56 @@
             folders: 'folders',
         }),
         /**
+         * A character's expression pictures (expressions.js): the extension Character Expressions and `src/endpoints/sprites.js`.
+         * Tried on 1.19.1 and 1.20.1.
+         */
+        expressions: Object.freeze({
+            /**
+             * GET ?name=<folder> → [{ label, path }]: every image in `characters/<folder>`, `label` being the file name up to its first
+             * `-` or `.` in lower case, `path` ending in `?t=<file date>`. [] also for a folder that can't be read.
+             */
+            listPath: '/api/sprites/get',
+            /** POST, a form: deletes the files called `spriteName` (any type), then writes the new one with the type of the sent file's name. */
+            uploadPath: '/api/sprites/upload',
+            /** POST { name, label, spriteName } → 200, also when there was no such file; 404 without a folder. */
+            deletePath: '/api/sprites/delete',
+            folder: 'name',
+            label: 'label',
+            path: 'path',
+            /** The file's name without its type. */
+            fileName: 'spriteName',
+            file: 'avatar',
+            /** Option of getRequestHeaders: the browser sets the form's own content type. */
+            withoutContentType: 'omitContentType',
+            /** What the app sends, by the ending of the file. */
+            types: Object.freeze({ webp: 'image/webp', gif: 'image/gif' }),
+            /** extensionSettings: [{ name, path }], the folder set for a character; `name` is the avatar file without its ending. */
+            overrides: 'expressionOverrides',
+            overrideName: 'name',
+            overrideFolder: 'path',
+            /**
+             * POST { text } → { classification: [{ label, score }] }, the best first (`src/endpoints/classify.js`): the emotion, worked
+             * out on the server itself. The first call downloads the model and answers only then; 500 when that fails.
+             */
+            classifyPath: '/api/extra/classify',
+            classifyText: 'text',
+            classification: 'classification',
+            score: 'score',
+            /** The extension's name among those turned off, and in extensionSettings its settings; `api` says who works the emotion out. */
+            extension: 'expressions',
+            disabledExtensions: 'disabledExtensions',
+            settings: 'expressions',
+            api: 'api',
+            /** `EXPRESSION_API.llm`: the AI of the chat. */
+            mainApi: 2,
+            /** utils.js. */
+            trimToEndSentence: 'trimToEndSentence',
+            trimToStartSentence: 'trimToStartSentence',
+            /** message.extra.type of a line by the narrator. */
+            extraType: 'type',
+            narrator: 'narrator',
+        }),
+        /**
          * Pictures through SillyTavern's own code (picture-routes.js). Read in the source of 1.19.1 and 1.20.1, and tried in a
          * live page of both.
          */
@@ -651,6 +700,14 @@
                 /** A background request, for example another extension's. */
                 quiet: 'quiet',
             }),
+            /**
+             * ({ chat, dryRun }) once a Chat Completion request's messages are all in order, SillyTavern's own
+             * Impersonation prompt last; what is added to `chat` is sent. Before [requestBuilt]. Read in the 1.19.1
+             * and 1.20.1 source.
+             */
+            messagesReady: 'CHAT_COMPLETION_PROMPT_READY',
+            /** context: (text) fills in the macros. */
+            fillIn: 'substituteParams',
             /** (data, dryRun) once a request's prompt is complete, before it is sent. */
             requestBuilt: 'GENERATE_AFTER_DATA',
             stopped: 'GENERATION_STOPPED',
@@ -683,7 +740,7 @@
          * 1.19.1: it stands right above the newest message, or above the message Continue adds to.
          */
         realTime: Object.freeze({
-            /** Path into the card to the app's own setting, `{ v, on, zone, city, away }`. */
+            /** Path into the card to the app's own setting, `{ v, on, zone, city }`. */
             setting: Object.freeze(['data', 'extensions', 'travelingtavern', 'realTime']),
             /** The note among the page's prompts. SillyTavern drops them all when a chat closes. */
             key: 'tt_real_time',
@@ -702,8 +759,8 @@
             /** (data, dryRun) once a request's prompt is complete, before it is sent. */
             requestBuilt: 'GENERATE_AFTER_DATA',
             stopped: 'GENERATION_STOPPED',
-            /** A background request, for example another extension's. */
-            types: Object.freeze({ quiet: 'quiet' }),
+            /** Request types: a background one, for example another extension's, and one that writes as the user. */
+            types: Object.freeze({ quiet: 'quiet', impersonate: 'impersonate' }),
         }),
         /**
          * What the bridge needs to build a greeting the way script.js `getFirstMessage()` does
@@ -787,6 +844,21 @@
          * `chat_metadata` as it was until the server answers. Verified in 1.19.1's script.js and util/SimpleMutex.js.
          */
         reloadChatMutex: 'reloadChatMutex',
+        /** script.js export: (count) draws that many older messages above the ones that are drawn. Same in 1.19.1 and 1.20.1. */
+        showMoreMessages: 'showMoreMessages',
+        /**
+         * What SillyTavern puts in `chat_metadata` when it opens a chat, without saving it: the author's note's
+         * defaults (authors-note.js), and the World Info timers (world-info.js). Verified live on 1.20.1.
+         */
+        unsavedMetadata: Object.freeze(['note_prompt', 'note_interval', 'note_position', 'note_depth', 'note_role', 'timedWorldInfo']),
+        /**
+         * Body of `api.exportChat`, the answer's text, and the key of the chat's data in the file's first line. With format
+         * `jsonl` the text is the file as it is; it changes nothing on the server. Verified in 1.19.1's and 1.20.1's chats.js.
+         */
+        exportChat: Object.freeze({
+            avatar: 'avatar_url', file: 'file', isGroup: 'is_group', format: 'format', exportName: 'exportfilename',
+            text: 'result', metadata: 'chat_metadata',
+        }),
         mutexBusy: 'isBusy',
         /**
          * script.js live export: the streamed reply's processor. A streamed reply (or its partial
@@ -875,6 +947,8 @@
                 edit: '.mes_edit',
                 /** The check mark of the open editor: the text is in the page at once, then SillyTavern draws and saves it. */
                 editDone: '.mes_edit_done',
+                /** The cross of the open editor: what was typed in it is dropped. */
+                editCancel: '.mes_edit_cancel',
                 branch: '.mes_create_branch',
                 hide: '.mes_hide',
                 unhide: '.mes_unhide',
@@ -902,12 +976,16 @@
          */
         api: Object.freeze({
             recentChats: '/api/chats/recent',
+            /** A chat's file as text (`exportChat`). */
+            exportChat: '/api/chats/export',
             /**
              * Chats the Chats tab shows at most (GetRecentChatsUseCase keeps the same number).
              * The bridge asks for this plus one per character, since the app drops untouched
              * chats (usually at most one per character) only after the server's cut.
              */
             recentChatsMax: 100,
+            /** Takes `{ name }`, answers the lorebook's file; an empty one when there is no such lorebook. */
+            lorebook: '/api/worldinfo/get',
             /**
              * POST, body `{}`: the saved settings. `settings` is settings.json as a string;
              * its `power_user` holds the personas. Needs getRequestHeaders().
@@ -928,6 +1006,8 @@
             ping: '/api/ping',
             /** Path of SillyTavern's settings save (script.js `saveSettings`). Verified in 1.19.1. */
             settingsSave: '/api/settings/save',
+            /** Path of SillyTavern's lorebook save (world-info.js `_save`), which doesn't look at the answer. Same in 1.19.1 and 1.20.2. */
+            lorebookSave: '/api/worldinfo/edit',
             /**
              * Extension install and update (`src/endpoints/extensions.js`, verified in 1.19.1).
              * POST with getRequestHeaders(). Install body `{ url }` (no `branch`: the default
@@ -1634,6 +1714,8 @@
              */
             autoLock: 'persona_auto_lock',
             descriptor: Object.freeze({ description: 'description', title: 'title' }),
+            /** The name SillyTavern gives a picture file without a persona (personas.js `addMissingPersonas`). Checked in 1.20.2. */
+            unnamed: '[Unnamed Persona]',
             /**
              * Slash commands whose callbacks are called directly (SlashCommandParser.commands[name]
              * .callback(args, '')): SillyTavern's own create / update / delete, without the
@@ -1645,6 +1727,8 @@
                 remove: 'persona-delete',
             }),
             thumbnailType: 'persona',
+            /** Where the commands upload a picture (personas.js `uploadPersonaAvatar`); they don't say when that failed. Same in 1.19.1 and 1.20.2. */
+            pictureUploadPath: '/api/avatars/upload',
             events: Object.freeze([
                 'PERSONA_CHANGED',
                 'PERSONA_CREATED',

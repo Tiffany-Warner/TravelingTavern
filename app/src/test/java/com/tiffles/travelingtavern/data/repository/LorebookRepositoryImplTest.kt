@@ -8,7 +8,10 @@ import com.tiffles.travelingtavern.data.media.PictureEncoder
 import com.tiffles.travelingtavern.data.media.PictureShape
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
 import com.tiffles.travelingtavern.domain.entry
+import com.tiffles.travelingtavern.domain.model.chats.ChatRef
 import com.tiffles.travelingtavern.domain.model.lorebooks.ChatLorebook
+import com.tiffles.travelingtavern.domain.model.lorebooks.DeletableLorebook
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookUse
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookPicture
 import com.tiffles.travelingtavern.domain.model.PhotoCrop
 import com.tiffles.travelingtavern.domain.repository.LorebookException
@@ -23,6 +26,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.currentTime
@@ -170,6 +174,39 @@ class LorebookRepositoryImplTest {
     }
 
     @Test
+    fun `whether a chat's lorebook can go too - what the page says, and never when in doubt`() = runTest {
+        val chat = ChatRef("Mara.png", "Mara - 1")
+        suspend fun found(fields: String): DeletableLorebook {
+            coEvery { client.requestDeletableLorebook(any(), "Mara.png", "Mara - 1") } coAnswers {
+                answer("""{"v":1,"type":"deletableLorebook","requestId":"${firstArg<String>()}",$fields}""")
+            }
+            return repository.deletableLorebook(chat)
+        }
+
+        assertEquals(DeletableLorebook.None, found(""""ok":true"""))
+        assertEquals(DeletableLorebook.Unused("Harbor", 9, 2), found(""""ok":true,"name":"Harbor","memories":9,"otherEntries":2"""))
+        assertEquals(DeletableLorebook.InUse("Harbor", LorebookUse.OtherChat), found(""""ok":true,"name":"Harbor","usedBy":"chat""""))
+        assertEquals(DeletableLorebook.Unknown, found(""""ok":true,"name":"Harbor","usedBy":"somethingNew""""))
+        assertEquals(DeletableLorebook.Unknown, found(""""ok":false"""))
+
+        coEvery { client.requestDeletableLorebook(any(), any(), any()) } returns true
+        assertEquals("no answer in time", DeletableLorebook.Unknown, repository.deletableLorebook(chat))
+    }
+
+    @Test
+    fun `an unused lorebook is deleted only when the page says so`() = runTest {
+        coEvery { client.deleteUnusedLorebook(any(), "Harbor") } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":true}""")
+        }
+        coEvery { client.deleteUnusedLorebook(any(), "Shared") } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":false,"error":"failed"}""")
+        }
+
+        assertTrue(repository.deleteUnused("Harbor").isSuccess)
+        assertEquals(LorebookFailure.Failed, failureOf(repository.deleteUnused("Shared")))
+    }
+
+    @Test
     fun `a chat lorebook write sends the chat and the book (null removes), and maps busy and loading`() = runTest {
         coEvery { client.setChatLorebook(any(), "Mara.png", "Mara - 1", "Eldoria") } coAnswers {
             answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":true}""")
@@ -312,6 +349,25 @@ class LorebookRepositoryImplTest {
     }
 
     @Test
+    fun `a clear sends the uids and announces the change only when it worked`() = runTest {
+        val changed = mutableListOf<String>()
+        backgroundScope.launch { repository.entriesChanged.collect { changed += it } }
+        runCurrent()
+        coEvery { client.clearLorebookEntries(any(), "Eldoria", listOf(0, 4)) } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":true}""")
+        }
+        coEvery { client.clearLorebookEntries(any(), "Kingdoms", any()) } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":false,"error":"failed"}""")
+        }
+
+        assertTrue(repository.clearEntries("Eldoria", listOf(0, 4)).isSuccess)
+        assertEquals(LorebookFailure.Failed, failureOf(repository.clearEntries("Kingdoms", listOf(1))))
+        runCurrent()
+
+        assertEquals(listOf("Eldoria"), changed)
+    }
+
+    @Test
     fun `a new entry saved without a uid in the answer returns null, not a made-up uid`() = runTest {
         coEvery { client.saveLorebookEntry(any(), "Eldoria", any()) } coAnswers {
             answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":true}""")
@@ -319,5 +375,48 @@ class LorebookRepositoryImplTest {
 
         assertEquals(null, repository.saveEntry("Eldoria", entry(uid = null)).getOrThrow())
         assertEquals(7, repository.saveEntry("Eldoria", entry(uid = 7)).getOrThrow())
+    }
+
+    @Test
+    fun `turning a lorebook on or off for all chats sends which way`() = runTest {
+        coEvery { client.setLorebookGlobal(any(), any(), any()) } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":true}""")
+        }
+
+        assertTrue(repository.setGlobal("Harbor", enabled = true).isSuccess)
+        assertTrue(repository.setGlobal("Docks", enabled = false).isSuccess)
+
+        coVerify(exactly = 1) { client.setLorebookGlobal(any(), "Harbor", true) }
+        coVerify(exactly = 1) { client.setLorebookGlobal(any(), "Docks", false) }
+    }
+
+    @Test
+    fun `deleting an entry says so to whoever shows the lorebook, but only once it is gone`() = runTest {
+        var ok = false
+        coEvery { client.deleteLorebookEntry(any(), any(), any()) } coAnswers {
+            answer("""{"v":1,"type":"lorebookResult","requestId":"${firstArg<String>()}","ok":$ok}""")
+        }
+        val changed = mutableListOf<String>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.entriesChanged.collect { changed += it } }
+
+        assertTrue(repository.deleteEntry("Harbor", uid = 4).isFailure)
+        assertEquals(emptyList<String>(), changed)
+
+        ok = true
+        assertTrue(repository.deleteEntry("Harbor", uid = 4).isSuccess)
+        assertEquals(listOf("Harbor"), changed)
+        coVerify(exactly = 2) { client.deleteLorebookEntry(any(), "Harbor", 4) }
+    }
+
+    @Test
+    fun `a refresh asks the server and ends with the list, or after 15 seconds`() = runTest {
+        coEvery { client.requestLorebooks(any()) } coAnswers { answer("""{"v":1,"type":"lorebooks","items":[]}""") }
+        repository.refresh()
+        assertEquals(0L, currentTime)
+
+        coEvery { client.requestLorebooks(any()) } returns true
+        repository.refresh()
+        assertEquals(15_000L, currentTime)
+        coVerify(exactly = 2) { client.requestLorebooks(fromServer = true) }
     }
 }

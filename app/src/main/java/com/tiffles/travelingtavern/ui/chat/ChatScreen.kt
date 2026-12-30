@@ -21,8 +21,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,20 +33,20 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
@@ -56,6 +54,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -79,9 +78,17 @@ import com.tiffles.travelingtavern.domain.model.chats.StuckPage
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
 import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
-import com.tiffles.travelingtavern.ui.chat.components.ChatDisplaySheet
 import com.tiffles.travelingtavern.ui.chat.components.ChatInputBar
 import com.tiffles.travelingtavern.ui.chat.components.ChatLorebookSheet
+import com.tiffles.travelingtavern.ui.characters.pictures.CharacterPicturesViewModel
+import com.tiffles.travelingtavern.ui.chat.components.CharacterSwitch
+import com.tiffles.travelingtavern.ui.chat.components.CharacterSwitchActions
+import com.tiffles.travelingtavern.ui.chat.components.CharacterSwitchSheetHost
+import com.tiffles.travelingtavern.ui.chat.components.CharacterSwitchState
+import com.tiffles.travelingtavern.ui.chat.components.CharacterSwitches
+import com.tiffles.travelingtavern.ui.chat.components.ChatMenuSheet
+import com.tiffles.travelingtavern.ui.chat.components.ChatMenuState
+import com.tiffles.travelingtavern.ui.chat.components.SwitchStatus
 import com.tiffles.travelingtavern.ui.chat.components.ChooseMessagesBar
 import com.tiffles.travelingtavern.ui.chat.components.ChooseMessagesHint
 import com.tiffles.travelingtavern.ui.chat.components.ChooseMessagesTopBar
@@ -102,6 +109,13 @@ import com.tiffles.travelingtavern.ui.chat.scene.SceneViewModel
 import com.tiffles.travelingtavern.ui.chat.scene.VoiceSheetUse
 import com.tiffles.travelingtavern.ui.chat.scene.components.CharacterVoiceSheetHost
 import com.tiffles.travelingtavern.ui.chat.scene.components.SceneSheet
+import com.tiffles.travelingtavern.ui.chat.visualnovel.ChatStage
+import com.tiffles.travelingtavern.ui.chat.visualnovel.ChatStageEffect
+import com.tiffles.travelingtavern.ui.chat.visualnovel.VisualNovelHost
+import com.tiffles.travelingtavern.ui.chat.visualnovel.VisualNovelViewModel
+import com.tiffles.travelingtavern.ui.chat.visualnovel.components.VisualNovelToggle
+import com.tiffles.travelingtavern.ui.chat.visualnovel.isTallEnoughForPicture
+import com.tiffles.travelingtavern.ui.chat.visualnovel.sceneOf
 import com.tiffles.travelingtavern.ui.chat.voice.FixRecordedTextHost
 import com.tiffles.travelingtavern.ui.chat.voice.FixVoiceNoteHost
 import com.tiffles.travelingtavern.ui.chat.voice.FixVoiceNoteViewModel
@@ -112,6 +126,7 @@ import com.tiffles.travelingtavern.ui.chat.voice.components.VoiceNoteActions
 import com.tiffles.travelingtavern.ui.chat.voice.mayRecord
 import com.tiffles.travelingtavern.ui.components.StuckPageBanner
 import com.tiffles.travelingtavern.ui.components.CharacterAvatar
+import com.tiffles.travelingtavern.ui.components.dialogs.ChatLorebookChoice
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteChatDialog
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteSheet
 import com.tiffles.travelingtavern.ui.memorybooks.jobs.MemoryJobNotice
@@ -122,12 +137,13 @@ import com.tiffles.travelingtavern.ui.memorybooks.review.MemoryReviewEffect
 import com.tiffles.travelingtavern.ui.memorybooks.review.ReviewMemoryEnd
 import com.tiffles.travelingtavern.ui.navigation.ChatChromeHeight
 import com.tiffles.travelingtavern.ui.settings.voice.VoicePickViewModel
+import com.tiffles.travelingtavern.ui.theme.AppColors
+import com.tiffles.travelingtavern.ui.theme.OnPictureTheme
 import com.tiffles.travelingtavern.ui.webview.WebViewBackHandler
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
-import kotlin.math.roundToInt
 
 /** The callbacks [ChatContent] needs, grouped so previews and tests stay readable. */
 data class ChatActions(
@@ -136,8 +152,8 @@ data class ChatActions(
     val onSend: () -> Unit = {},
     val onWriteForMe: () -> Unit = {},
     val onStop: () -> Unit = {},
+    val onFinishEdit: (save: Boolean) -> Unit = {},
     val onMessageAction: (MessageAction) -> Unit = {},
-    val onSheetShown: (coveredDp: Int) -> Unit = {},
     val onSheetDismissed: () -> Unit = {},
     val onStartNewChat: () -> Unit = {},
     val onContinueInNewChat: () -> Unit = {},
@@ -146,8 +162,11 @@ data class ChatActions(
     val onOpenGallery: () -> Unit = {},
     val onOpenLorebook: () -> Unit = {},
     val onOpenRealTime: () -> Unit = {},
+    val onOpenAutoVoice: () -> Unit = {},
+    val onOpenAutoPictures: () -> Unit = {},
     val onConfirm: () -> Unit = {},
     val onConfirmationDismissed: () -> Unit = {},
+    val onDeleteLorebookChange: (Boolean) -> Unit = {},
     val onInputBarHeightChange: (Dp) -> Unit = {},
     val onPersonaClick: () -> Unit = {},
     val onSceneClick: () -> Unit = {},
@@ -159,22 +178,24 @@ data class ChatActions(
     val onOpenWaitingMemoryChat: () -> Unit = {},
     val onCloseJobNotice: (jobId: String) -> Unit = {},
     val onOpenMemories: () -> Unit = {},
-    val onStartPicking: () -> Unit = {},
     val onStopPicking: () -> Unit = {},
     val onClearPick: () -> Unit = {},
     val onMakePickedMemory: () -> Unit = {},
     val onOpenChatDisplay: () -> Unit = {},
+    val onToggleVisualNovel: () -> Unit = {},
     val voiceNote: VoiceNoteActions = VoiceNoteActions()
 )
 
 /**
  * One character's chat: a top bar and the native input bar around the shared SillyTavern
- * WebView, which the app shell draws behind this screen (the middle is transparent on purpose).
+ * WebView, which the app shell draws behind this screen (the middle is transparent on purpose). [onStageChange]: what the
+ * shell shows behind it, null once this screen is gone.
  */
 @Composable
 fun ChatScreen(
     onBack: () -> Unit,
     onInputBarHeightChange: (Dp) -> Unit,
+    onStageChange: (ChatStage?) -> Unit,
     onOpenPersonas: () -> Unit,
     onOpenApiConnections: () -> Unit,
     onEditCharacter: (characterId: String) -> Unit,
@@ -184,6 +205,8 @@ fun ChatScreen(
     onOpenChat: (characterId: String, chatFile: String) -> Unit,
     onOpenMemories: (characterId: String, chatFile: String) -> Unit,
     onContinueInNewChat: (characterId: String, chatFile: String) -> Unit,
+    onOpenChatDisplay: (characterId: String) -> Unit,
+    onOpenExpressions: (characterId: String) -> Unit,
     onOpenPrompts: (AppPromptSet) -> Unit,
     onOpenCities: () -> Unit,
     onOpenVoiceSettings: () -> Unit,
@@ -204,28 +227,38 @@ fun ChatScreen(
     memoryReviewViewModel: ChatMemoryReviewViewModel = hiltViewModel(),
     memoryJobsViewModel: MemoryJobsViewModel = hiltViewModel(),
     pickViewModel: ChatPickViewModel = hiltViewModel(),
-    displayViewModel: ChatDisplayViewModel = hiltViewModel(),
     sceneViewModel: SceneViewModel = hiltViewModel(),
     voicePickViewModel: VoicePickViewModel = hiltViewModel(),
+    characterPicturesViewModel: CharacterPicturesViewModel = hiltViewModel(),
     realTimeViewModel: RealTimeViewModel = hiltViewModel(),
     voiceNoteViewModel: VoiceNoteViewModel = hiltViewModel(),
     fixVoiceNoteViewModel: FixVoiceNoteViewModel = hiltViewModel(),
     pictureViewModel: MakePictureViewModel = hiltViewModel(),
     yourSelfieViewModel: YourSelfieViewModel = hiltViewModel(),
     largePictureViewModel: LargePictureViewModel = hiltViewModel(),
-    changePictureViewModel: ChangePictureViewModel = hiltViewModel()
+    changePictureViewModel: ChangePictureViewModel = hiltViewModel(),
+    visualNovelViewModel: VisualNovelViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val lorebookChoice by viewModel.lorebookChoice.collectAsStateWithLifecycle()
     val lorebookState by lorebookViewModel.uiState.collectAsStateWithLifecycle()
     val waitingReview by memoryReviewViewModel.waiting.collectAsStateWithLifecycle()
     val memoryJobs by memoryJobsViewModel.uiState.collectAsStateWithLifecycle()
     val picking by pickViewModel.uiState.collectAsStateWithLifecycle()
-    val chatDisplay by displayViewModel.uiState.collectAsStateWithLifecycle()
     val scene by sceneViewModel.uiState.collectAsStateWithLifecycle()
     val voiceNote by voiceNoteViewModel.uiState.collectAsStateWithLifecycle()
     val realTime by realTimeViewModel.uiState.collectAsStateWithLifecycle()
+    val realTimeOn by realTimeViewModel.isOn.collectAsStateWithLifecycle()
+    val voicePick by voicePickViewModel.uiState.collectAsStateWithLifecycle()
+    val characterPictures by characterPicturesViewModel.uiState.collectAsStateWithLifecycle()
+    val switchState = CharacterSwitchState(voicePick, scene.voice, characterPictures)
+    var openSwitch by rememberSaveable { mutableStateOf<CharacterSwitch?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val chatShown = uiState is ChatUiState.Ready
+    val visualNovel by visualNovelViewModel.uiState.collectAsStateWithLifecycle()
+    val pictureScene = visualNovel.sceneOf(uiState, isPicking = picking != null, isTallEnough = isTallEnoughForPicture())
+    ChatStageEffect(ChatStage(pictureScene, visualNovel.tint, isPicking = picking != null), onStageChange)
+    VisualNovelHost(visualNovel, visualNovelViewModel, chatShown, snackbarHostState, onAddPictures = { onOpenExpressions(viewModel.characterId) })
     LaunchedEffect(chatShown) {
         memoryReviewViewModel.onChatShown(chatShown)
         if (chatShown) realTimeViewModel.onScreenShown()
@@ -281,13 +314,11 @@ fun ChatScreen(
     val lastLabel = stringResource(R.string.choose_messages_last)
     val beginPicking = { viewModel.followedChatFile?.let { pickViewModel.start(it, firstLabel, lastLabel) } }
     ChooseMessagesEffects(pickViewModel, snackbarHostState, startPicking && chatShown, onStart = { beginPicking(); onStartPickingTaken() })
-    if (chatDisplay.open) ChatDisplaySheet(state = chatDisplay, onSet = displayViewModel::set, onDismiss = displayViewModel::dismiss)
     if (scene.isOpen) {
         SceneSheet(
             state = scene,
             onMindReadChange = sceneViewModel::setMindRead,
             onAction = viewModel::onSceneAction,
-            onPicture = pictureViewModel::open,
             onEditPrompts = { onOpenPrompts(AppPromptSet.Scene) },
             onSetUpVoices = {
                 sceneViewModel.onSetUpVoices(viewModel.followedChatFile)
@@ -336,17 +367,33 @@ fun ChatScreen(
         onMakePictureTaken()
     }
     RealTimeSheetHost(realTime, realTimeViewModel, onOpenCities, onEditPrompts = { onOpenPrompts(AppPromptSet.RealTime) })
+    CharacterSwitchSheetHost(
+        open = openSwitch,
+        state = switchState,
+        actions = CharacterSwitchActions(
+            onAutoVoice = voicePickViewModel::setAnswers,
+            onOpenVoices = {
+                openSwitch = null
+                openVoiceSheet(VoiceSheetUse.Change, viewModel, sceneViewModel, voicePickViewModel)
+            },
+            onSetUpVoices = onSetUpVoices,
+            onAutoPictures = characterPicturesViewModel::setSendsWhenAsked,
+            onSetUpPictures = onSetUpPictures,
+            onDismiss = { openSwitch = null }
+        )
+    )
     ChatContent(
         uiState = uiState,
         input = viewModel.input,
+        lorebookChoice = lorebookChoice,
         actions = ChatActions(
             onBack = onBack,
             onInputChange = viewModel::onInputChange,
             onSend = viewModel::onSend,
             onWriteForMe = viewModel::onWriteForMe,
             onStop = viewModel::onStop,
+            onFinishEdit = viewModel::onFinishEdit,
             onMessageAction = viewModel::onMessageAction,
-            onSheetShown = viewModel::onSheetShown,
             onSheetDismissed = viewModel::onSheetDismissed,
             onStartNewChat = viewModel::onStartNewChat,
             onContinueInNewChat = { viewModel.followedChatFile?.let { onContinueInNewChat(viewModel.characterId, it) } },
@@ -355,8 +402,18 @@ fun ChatScreen(
             onOpenGallery = { onOpenGallery(viewModel.characterId) },
             onOpenLorebook = { lorebookViewModel.open(viewModel.followedChatFile) },
             onOpenRealTime = realTimeViewModel::open,
+            onOpenAutoVoice = {
+                voicePickViewModel.reset()
+                sceneViewModel.loadVoiceName()
+                openSwitch = CharacterSwitch.AutoVoice
+            },
+            onOpenAutoPictures = {
+                characterPicturesViewModel.forgetProblem()
+                openSwitch = CharacterSwitch.AutoPictures
+            },
             onConfirm = viewModel::onConfirm,
             onConfirmationDismissed = viewModel::onConfirmationDismissed,
+            onDeleteLorebookChange = viewModel::onDeleteLorebookChange,
             onInputBarHeightChange = onInputBarHeightChange,
             onPersonaClick = onOpenPersonas,
             onSceneClick = sceneViewModel::open,
@@ -368,11 +425,11 @@ fun ChatScreen(
             onOpenWaitingMemoryChat = { memoryReviewViewModel.openWaiting()?.let { onOpenChat(it.characterId, it.chatFile) } },
             onCloseJobNotice = memoryJobsViewModel::dismissNotice,
             onOpenMemories = { viewModel.followedChatFile?.let { onOpenMemories(viewModel.characterId, it) } },
-            onStartPicking = { beginPicking() },
             onStopPicking = pickViewModel::stop,
             onClearPick = pickViewModel::clear,
             onMakePickedMemory = pickViewModel::makeMemory,
-            onOpenChatDisplay = displayViewModel::open,
+            onOpenChatDisplay = { onOpenChatDisplay(viewModel.characterId) },
+            onToggleVisualNovel = visualNovelViewModel::toggle,
             voiceNote = VoiceNoteActions(
                 onStart = { viewModel.followedChatFile?.let { voiceNoteViewModel.start(it, context.mayRecord()) } },
                 onStop = voiceNoteViewModel::stop,
@@ -390,6 +447,11 @@ fun ChatScreen(
         picking = picking,
         mindReadOn = scene.mindRead == true,
         clockCity = realTime.clockCity,
+        switches = CharacterSwitches(
+            realTime = realTimeOn?.let { if (it) SwitchStatus.On else SwitchStatus.Off },
+            autoVoice = switchState.autoVoice,
+            autoPictures = switchState.autoPictures
+        ),
         memoryBooksOn = memoryJobs.memoryBooksOn,
         waitingReview = waitingReview,
         jobNotice = memoryJobs.notice,
@@ -397,6 +459,8 @@ fun ChatScreen(
             MemoryJobsAction(onOpenChat = onOpenChat, onOpenFullSillyTavern = onOpenFullSillyTavern, viewModel = memoryJobsViewModel)
         },
         snackbarHostState = snackbarHostState,
+        visualNovelOn = visualNovel.settings?.isOn,
+        pictureBase = pictureScene?.base,
         modifier = modifier
     )
     if (lorebookState.isOpen) {
@@ -530,6 +594,8 @@ private fun ChatEventsEffect(viewModel: ChatViewModel, snackbarHostState: Snackb
                     snackbarHostState.showSnackbar(resources.getString(R.string.chat_loading))
                 ChatEvent.ChatNotLoaded ->
                     snackbarHostState.showSnackbar(resources.getString(R.string.chat_not_loaded))
+                is ChatEvent.LorebookLeft ->
+                    snackbarHostState.showSnackbar(resources.getString(R.string.chat_delete_lorebook_left, event.name))
                 // Its action only opens API connections, never a send.
                 ChatEvent.NotConnected ->
                     if (snackbarHostState.showNotConnected(resources) == SnackbarResult.ActionPerformed) openApiConnections()
@@ -589,6 +655,10 @@ private fun ChatBanners(ready: ChatUiState.Ready, waitingReview: WaitingReview?,
     }
 }
 
+/**
+ * The screen itself. [visualNovelOn]: null until that is known. [pictureBase]: the character's picture lies behind the chat, dark
+ * and fading into this color, so the bars are see-through.
+ */
 @Composable
 fun ChatContent(
     uiState: ChatUiState,
@@ -601,9 +671,13 @@ fun ChatContent(
     picking: ChatPickUiState? = null,
     mindReadOn: Boolean = false,
     clockCity: City? = null,
+    switches: CharacterSwitches = CharacterSwitches(),
     voiceNote: VoiceNoteUiState = VoiceNoteUiState.Idle,
     topBarAction: @Composable () -> Unit = {},
-    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    visualNovelOn: Boolean? = null,
+    pictureBase: Color? = null,
+    lorebookChoice: ChatLorebookChoice = ChatLorebookChoice()
 ) {
     val ready = uiState as? ChatUiState.Ready
     val character = when (uiState) {
@@ -614,81 +688,78 @@ fun ChatContent(
         is ChatUiState.WaitingForReply -> uiState.character
     }
     // The page's bottom edge is the input bar's top (the shell keeps the WebView above the bar).
-    var inputBarTop by remember { mutableFloatStateOf(Float.NaN) }
     Box(modifier = modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            if (picking != null) {
-                ChooseMessagesTopBar(onClose = actions.onStopPicking)
-            } else {
-                ChatTopBar(
-                    character = character,
-                    menu = ChatMenuState(enabled = ready?.menuEnabled == true, chatShown = ready != null, memoryBooksOn = memoryBooksOn),
-                    clockCity = clockCity,
-                    actions = actions,
-                    extraAction = topBarAction
-                )
-            }
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                // While SillyTavern swaps chats it briefly shows an empty or half-drawn list; cover it.
-                // Errors are shown by the WebView layer's own overlay underneath.
-                if (uiState is ChatUiState.Loading) ChatLoadingCover(Modifier.fillMaxSize())
-                if (uiState is ChatUiState.WaitingForReply) {
-                    ChatWaitingForReply(
-                        onStop = actions.onStop,
-                        onOpenFullSillyTavern = actions.onOpenFullSillyTavern,
-                        modifier = Modifier.fillMaxSize()
+        OnPictureTheme(base = pictureBase) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                if (picking != null) {
+                    ChooseMessagesTopBar(onClose = actions.onStopPicking)
+                } else {
+                    ChatTopBar(
+                        character = character,
+                        menu = ChatMenuState(
+                            enabled = ready?.menuEnabled == true,
+                            chatShown = ready != null,
+                            memoryBooksOn = memoryBooksOn,
+                            character = character,
+                            switches = switches
+                        ),
+                        clockCity = clockCity,
+                        visualNovelOn = visualNovelOn,
+                        isSeeThrough = pictureBase != null,
+                        actions = actions,
+                        extraAction = topBarAction
                     )
                 }
-                if (uiState is ChatUiState.OpenFailed) {
-                    ChatOpenFailed(
-                        onRetry = actions.onRetryOpen,
-                        onOpenFullSillyTavern = actions.onOpenFullSillyTavern,
-                        modifier = Modifier.fillMaxSize()
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    // While SillyTavern swaps chats it briefly shows an empty or half-drawn list; cover it.
+                    // Errors are shown by the WebView layer's own overlay underneath.
+                    if (uiState is ChatUiState.Loading) ChatLoadingCover(Modifier.fillMaxSize())
+                    if (uiState is ChatUiState.WaitingForReply) {
+                        ChatWaitingForReply(
+                            onStop = actions.onStop,
+                            onOpenFullSillyTavern = actions.onOpenFullSillyTavern,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    if (uiState is ChatUiState.OpenFailed) {
+                        ChatOpenFailed(
+                            onRetry = actions.onRetryOpen,
+                            onOpenFullSillyTavern = actions.onOpenFullSillyTavern,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    if (uiState is ChatUiState.NotFound) ChatNotFound(onBack = actions.onBack, modifier = Modifier.fillMaxSize())
+                    // Over the top of the page (the WebView sits right below the top bar).
+                    if (ready != null && picking != null) {
+                        ChooseMessagesHint(picking, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                    } else if (ready != null) {
+                        ChatBanners(ready = ready, waitingReview = waitingReview, jobNotice = jobNotice, actions = actions)
+                    }
+                }
+                if (picking != null) {
+                    val density = LocalDensity.current
+                    ChooseMessagesBar(
+                        state = picking,
+                        onClear = actions.onClearPick,
+                        onMakeMemory = actions.onMakePickedMemory,
+                        modifier = Modifier.onSizeChanged { size -> actions.onInputBarHeightChange(with(density) { size.height.toDp() }) }
                     )
+                } else if (uiState !is ChatUiState.Error && uiState !is ChatUiState.OpenFailed && uiState !is ChatUiState.NotFound) {
+                    MeasuredInputBar(ready, input, mindReadOn, voiceNote, isSeeThrough = pictureBase != null, actions)
                 }
-                if (uiState is ChatUiState.NotFound) ChatNotFound(onBack = actions.onBack, modifier = Modifier.fillMaxSize())
-                // Over the top of the page (the WebView sits right below the top bar).
-                if (ready != null && picking != null) {
-                    ChooseMessagesHint(picking, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                } else if (ready != null) {
-                    ChatBanners(ready = ready, waitingReview = waitingReview, jobNotice = jobNotice, actions = actions)
-                }
-            }
-            if (picking != null) {
-                val density = LocalDensity.current
-                ChooseMessagesBar(
-                    state = picking,
-                    onClear = actions.onClearPick,
-                    onMakeMemory = actions.onMakePickedMemory,
-                    modifier = Modifier.onSizeChanged { size -> actions.onInputBarHeightChange(with(density) { size.height.toDp() }) }
-                )
-            } else if (uiState !is ChatUiState.Error && uiState !is ChatUiState.OpenFailed && uiState !is ChatUiState.NotFound) {
-                MeasuredInputBar(ready, input, mindReadOn, voiceNote, actions, onTopChange = { inputBarTop = it })
             }
         }
         SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter).imePadding())
     }
     ready?.sheet?.let { sheet ->
-        val density = LocalDensity.current
-        MessageActionsSheet(
-            sheet = sheet,
-            onAction = actions.onMessageAction,
-            onDismiss = actions.onSheetDismissed,
-            onShown = { sheetTop ->
-                if (!inputBarTop.isNaN()) {
-                    val coveredPx = (inputBarTop - sheetTop).coerceAtLeast(0f)
-                    actions.onSheetShown(with(density) { coveredPx.toDp().value.roundToInt() })
-                }
-            }
-        )
+        MessageActionsSheet(sheet = sheet, onAction = actions.onMessageAction, onDismiss = actions.onSheetDismissed)
     }
-    ready?.confirmation?.let { ChatConfirmationSheet(it, actions) }
+    ready?.confirmation?.let { ChatConfirmationSheet(it, lorebookChoice, actions) }
 }
 
 /**
- * The input bar above the keyboard, reporting its own height (without the keyboard) to the shell
- * and its top edge's screen Y to [onTopChange]. Scene and the microphone put the keyboard away for good: closing the
- * sheet or the recording bar doesn't bring it back.
+ * The input bar above the keyboard, reporting its own height (without the keyboard) to the shell. Scene and the
+ * microphone put the keyboard away for good: closing the sheet or the recording bar doesn't bring it back.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -697,8 +768,8 @@ private fun MeasuredInputBar(
     input: String,
     mindReadOn: Boolean,
     voiceNote: VoiceNoteUiState,
-    actions: ChatActions,
-    onTopChange: (Float) -> Unit
+    isSeeThrough: Boolean,
+    actions: ChatActions
 ) {
     val density = LocalDensity.current
     val focus = LocalFocusManager.current
@@ -707,12 +778,15 @@ private fun MeasuredInputBar(
     val isTyping = isFieldFocused && WindowInsets.isImeVisible && LocalWindowInfo.current.isWindowFocused
     ChatInputBar(
         text = input,
+        isSeeThrough = isSeeThrough,
         generating = ready?.generating == true,
         canSend = ready?.canSend(input) == true,
         onTextChange = actions.onInputChange,
         onSend = actions.onSend,
         onWriteForMe = actions.onWriteForMe,
         onStop = actions.onStop,
+        isEditingMessage = ready?.isEditing == true,
+        onFinishEdit = actions.onFinishEdit,
         persona = ready?.persona,
         onPersonaClick = actions.onPersonaClick,
         // Until this chat shows, the page may have another one open.
@@ -735,27 +809,20 @@ private fun MeasuredInputBar(
         modifier = Modifier
             .imePadding()
             .onSizeChanged { size -> actions.onInputBarHeightChange(with(density) { size.height.toDp() }) }
-            .onGloballyPositioned { onTopChange(it.positionOnScreen().y) }
     )
 }
 
 @Composable
-private fun ChatConfirmationSheet(confirmation: ChatConfirmation, actions: ChatActions) {
+private fun ChatConfirmationSheet(confirmation: ChatConfirmation, lorebookChoice: ChatLorebookChoice, actions: ChatActions) {
     when (confirmation) {
-        ChatConfirmation.StartNewChat -> ConfirmDeleteSheet(
-            title = stringResource(R.string.chat_start_new_title),
-            message = stringResource(R.string.chat_start_new_message),
-            confirmLabel = stringResource(R.string.chat_start_new_action),
-            destructive = false,
-            onConfirm = actions.onConfirm,
-            onDismiss = actions.onConfirmationDismissed
-        )
         ChatConfirmation.RestartChat -> ConfirmDeleteChatDialog(
             title = stringResource(R.string.chat_restart_title),
             message = stringResource(R.string.chat_restart_message),
             confirmLabel = stringResource(R.string.chat_restart_action),
             onConfirm = actions.onConfirm,
-            onDismiss = actions.onConfirmationDismissed
+            onDismiss = actions.onConfirmationDismissed,
+            lorebook = lorebookChoice,
+            onDeleteLorebookChange = actions.onDeleteLorebookChange
         )
         is ChatConfirmation.DeleteMessage -> ConfirmDeleteSheet(
             title = stringResource(R.string.chat_delete_message_title),
@@ -851,11 +918,14 @@ private fun ChatTopBar(
     character: CharacterSummary?,
     menu: ChatMenuState,
     clockCity: City?,
+    visualNovelOn: Boolean?,
+    isSeeThrough: Boolean,
     actions: ChatActions,
     extraAction: @Composable () -> Unit
 ) {
     TopAppBar(
         expandedHeight = ChatChromeHeight,
+        colors = if (isSeeThrough) TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent) else TopAppBarDefaults.topAppBarColors(),
         navigationIcon = {
             IconButton(onClick = actions.onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.chat_back))
@@ -870,7 +940,15 @@ private fun ChatTopBar(
         },
         actions = {
             extraAction()
-            ChatMenu(state = menu, editEnabled = character != null, actions = actions)
+            if (character != null) {
+                IconButton(onClick = actions.onOpenGallery) {
+                    Icon(painterResource(R.drawable.ic_photo_library), contentDescription = stringResource(R.string.gallery_title))
+                }
+            }
+            if (character != null && visualNovelOn != null) {
+                VisualNovelToggle(isOn = visualNovelOn, enabled = menu.chatShown, onToggle = actions.onToggleVisualNovel)
+            }
+            ChatMenu(menu, actions)
         }
     )
 }
@@ -892,54 +970,18 @@ private fun ChatTitle(character: CharacterSummary, underName: @Composable () -> 
     }
 }
 
-/**
- * What Chat's ⋮ offers: [enabled] for the items that save the chat (they wait for a reply);
- * [chatShown] for reads of the open chat; [memoryBooksOn] adds Memory Books' items.
- */
-private data class ChatMenuState(val enabled: Boolean, val chatShown: Boolean, val memoryBooksOn: Boolean)
-
-/**
- * ⋮ with SillyTavern's Start new chat and Restart chat, and Continue in a new chat, which wait while a reply generates, Edit
- * character, which doesn't (only its Save waits), and Lorebook, which waits too: its change saves
- * the whole chat file. Real time waits like Lorebook. With Memory Books: Memories, Make a memory from messages and Chat display.
- */
+/** ⋮ and the sheet it opens. */
 @Composable
-private fun ChatMenu(state: ChatMenuState, editEnabled: Boolean, actions: ChatActions) {
-    val enabled = state.enabled
-    var expanded by remember { mutableStateOf(false) }
-
-    /** One item: closes the menu, then calls [onClick]. */
-    @Composable
-    fun ChatMenuItem(label: String, enabled: Boolean, onClick: () -> Unit) {
-        DropdownMenuItem(
-            text = { Text(label) },
-            enabled = enabled,
-            onClick = {
-                expanded = false
-                onClick()
-            }
-        )
-    }
-
-    Box {
-        IconButton(onClick = { expanded = true }) {
-            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.chat_more))
+private fun ChatMenu(state: ChatMenuState, actions: ChatActions) {
+    val focus = LocalFocusManager.current
+    var isOpen by rememberSaveable { mutableStateOf(false) }
+    IconButton(
+        onClick = {
+            focus.clearFocus()
+            isOpen = true
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            ChatMenuItem(stringResource(R.string.chat_start_new), enabled = enabled, onClick = actions.onStartNewChat)
-            ChatMenuItem(stringResource(R.string.continue_chat_title), enabled = enabled, onClick = actions.onContinueInNewChat)
-            ChatMenuItem(stringResource(R.string.chat_restart), enabled = enabled, onClick = actions.onRestartChat)
-            ChatMenuItem(stringResource(R.string.edit_character_menu), enabled = editEnabled, onClick = actions.onEditCharacter)
-            ChatMenuItem(stringResource(R.string.gallery_title), enabled = editEnabled, onClick = actions.onOpenGallery)
-            ChatMenuItem(stringResource(R.string.chat_lorebook_menu), enabled = enabled, onClick = actions.onOpenLorebook)
-            ChatMenuItem(stringResource(R.string.real_time_menu), enabled = enabled, onClick = actions.onOpenRealTime)
-            if (state.memoryBooksOn) {
-                ChatMenuItem(stringResource(R.string.memories_menu), enabled = state.chatShown, onClick = actions.onOpenMemories)
-                ChatMenuItem(stringResource(R.string.choose_messages_menu), enabled = state.chatShown, onClick = actions.onStartPicking)
-                ChatMenuItem(stringResource(R.string.chat_display_menu), enabled = state.chatShown, onClick = actions.onOpenChatDisplay)
-            }
-        }
-    }
+    ) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.chat_more)) }
+    if (isOpen) AppColors { ChatMenuSheet(state, actions, onDismiss = { isOpen = false }) }
 }
 
 @Preview(name = "Chat · light", showBackground = true)

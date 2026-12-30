@@ -1,5 +1,9 @@
 package com.tiffles.travelingtavern.ui.chats
 
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -47,7 +51,7 @@ class ChatsContentTest {
 
     private fun chat(name: String, message: String?, ago: Duration) = RecentChat(
         // No image URLs: the initial shows instead, and nothing touches the network.
-        character = CharacterSummary("$name.png", name, avatarUrl = "", portraitUrl = "", lastChatAt = null),
+        character = CharacterSummary("$name.png", name, avatarUrl = "", portraitUrl = ""),
         lastMessage = message,
         lastMessageAt = now.minus(ago),
         chatFile = "$name - 1"
@@ -97,6 +101,47 @@ class ChatsContentTest {
 
         composeRule.onNodeWithText("Bob").performClick()
         assertEquals("Bob.png", opened)
+    }
+
+    /** Shows [before] from its row [scrolledTo] on, then [after] in its place. Returns the row the list then starts with. */
+    private fun firstRowAfterUpdate(before: List<RecentChat>, after: List<RecentChat>, scrolledTo: Int = 0): RecentChat {
+        var chats by mutableStateOf(before)
+        val listState = LazyListState(firstVisibleItemIndex = scrolledTo)
+        composeRule.setContent {
+            TravelingTavernTheme {
+                ChatsContent(
+                    uiState = ChatsUiState.Success(chats), isRefreshing = false, now = now,
+                    onRefresh = {}, onChatClick = { _, _ -> }, onBrowseCharacters = {}, onRetry = {},
+                    onOpenServerSettings = {}, onOpenFullSillyTavern = {}, listState = listState, zone = ZoneId.of("UTC")
+                )
+            }
+        }
+        composeRule.runOnIdle { chats = after }
+        return composeRule.runOnIdle { after[listState.firstVisibleItemIndex] }
+    }
+
+    private val manyChats = List(30) { chat("Character $it", "Hi", Duration.ofHours(it + 1L)) }
+
+    @Test
+    fun aNewChatShowsAtTheTop() {
+        val new = manyChats[0].copy(lastMessage = "The new chat", chatFile = "Character 0 - 2")
+
+        assertEquals(new, firstRowAfterUpdate(before = manyChats, after = listOf(new) + manyChats))
+        composeRule.onNodeWithText("The new chat").assertIsDisplayed()
+    }
+
+    @Test
+    fun aChatThatMovesUpShowsAtTheTop() {
+        val moved = manyChats[3].copy(lastMessage = "Just now", lastMessageAt = now)
+
+        assertEquals(moved, firstRowAfterUpdate(before = manyChats, after = listOf(moved) + (manyChats - manyChats[3])))
+    }
+
+    @Test
+    fun aNewChatLeavesAScrolledListWhereItIs() {
+        val new = chat("Mara", "The new chat", Duration.ZERO)
+
+        assertEquals(manyChats[10], firstRowAfterUpdate(before = manyChats, after = listOf(new) + manyChats, scrolledTo = 10))
     }
 
     @Test

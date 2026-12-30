@@ -51,15 +51,10 @@ class WebViewCookieInterceptorTest {
     }
 
     @Test
-    fun `another host gets no cookie and the cookie isn't read`() {
-        assertNull(intercept(get("http://192.0.2.2:8000/a.png")).header("Cookie"))
-        assertEquals(emptyList<String>(), askedFor)
-    }
-
-    @Test
-    fun `another port or scheme counts as another server`() {
-        assertNull(intercept(get("http://192.0.2.1:8080/a.png")).header("Cookie"))
-        assertNull(intercept(get("https://192.0.2.1:8000/a.png")).header("Cookie"))
+    fun `another host, port or scheme gets no cookie and the cookie isn't read`() {
+        listOf("http://192.0.2.2:8000/a.png", "http://192.0.2.1:8080/a.png", "https://192.0.2.1:8000/a.png").forEach {
+            assertNull(it, intercept(get(it)).header("Cookie"))
+        }
         assertEquals(emptyList<String>(), askedFor)
     }
 

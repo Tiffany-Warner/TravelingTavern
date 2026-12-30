@@ -250,9 +250,9 @@ private fun PlaceholderChips(enabled: Boolean, insert: (String) -> Unit, onInfo:
 @StringRes
 private fun AppPromptKind.exampleRes(): Int? = when (this) {
     AppPromptKind.KnowsTheTime -> R.string.time_prompt_example
-    AppPromptKind.NoticesAway -> R.string.time_prompt_example_away
-    AppPromptKind.MindRead, AppPromptKind.StirThingsUp, AppPromptKind.TheirSide, AppPromptKind.VoiceNote, AppPromptKind.Tone,
-    AppPromptKind.Selfie, AppPromptKind.ScenePicture, AppPromptKind.Moment -> null
+    AppPromptKind.TimeAway -> R.string.time_prompt_example_away
+    AppPromptKind.MindRead, AppPromptKind.StirThingsUp, AppPromptKind.TheirSide, AppPromptKind.WriteForMe,
+    AppPromptKind.VoiceNote, AppPromptKind.Tone, AppPromptKind.Selfie, AppPromptKind.ScenePicture, AppPromptKind.Moment -> null
 }
 
 @Composable

@@ -14,35 +14,28 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.pictures.GalleryPicture
+import com.tiffles.travelingtavern.ui.components.ListedPicture
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import kotlinx.coroutines.flow.first
 
@@ -108,36 +101,14 @@ private fun StayAtTop(first: GalleryPicture, state: LazyGridState) {
 /** [picture] cropped from its top; a tile with an icon when it can't be loaded. */
 @Composable
 private fun GalleryCell(picture: GalleryPicture, label: String, reads: Int, onClick: () -> Unit) {
-    var tries by remember(picture.url) { mutableIntStateOf(0) }
-    var isFailed by remember(picture.url) { mutableStateOf(false) }
-    LaunchedEffect(reads) {
-        if (isFailed) {
-            isFailed = false
-            tries++
-        }
-    }
     Box(
         modifier = Modifier
             .aspectRatio(3f / 4f)
             .clip(MaterialTheme.shapes.extraSmall)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center
-    ) {
-        if (isFailed) {
-            Icon(painterResource(R.drawable.ic_broken_image), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        AsyncImage(
-            model = ImageRequest.Builder(LocalContext.current).data(picture.url).memoryCacheKeyExtra("try", "$tries").build(),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            alignment = Alignment.TopCenter,
-            onSuccess = { isFailed = false },
-            onError = { isFailed = true },
-            modifier = Modifier.fillMaxSize()
-        )
-    }
+            .semantics { contentDescription = label }
+    ) { ListedPicture(picture.url, reads) }
 }
 
 /** From this width on more than three columns fit. */

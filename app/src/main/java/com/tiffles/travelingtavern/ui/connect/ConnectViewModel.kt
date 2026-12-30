@@ -6,6 +6,7 @@ import com.tiffles.travelingtavern.domain.model.connection.ConnectionResult
 import com.tiffles.travelingtavern.domain.model.connection.PasswordUpdate
 import com.tiffles.travelingtavern.domain.model.connection.ServerConfig
 import com.tiffles.travelingtavern.domain.model.connection.normalizeServerUrl
+import com.tiffles.travelingtavern.domain.repository.LocalNetworkAccess
 import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
 import com.tiffles.travelingtavern.domain.usecase.connection.TestConnectionUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -67,12 +68,16 @@ sealed class ConnectStatus {
 
 sealed class ConnectEvent {
     data object Saved : ConnectEvent()
+
+    /** Show Android's question for the local network; the answer goes to [ConnectViewModel.onLocalNetworkAnswered]. */
+    data object AskForLocalNetwork : ConnectEvent()
 }
 
 @HiltViewModel
 class ConnectViewModel @Inject constructor(
     private val testConnection: TestConnectionUseCase,
-    private val repository: ServerConfigRepository
+    private val repository: ServerConfigRepository,
+    private val localNetwork: LocalNetworkAccess
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ConnectUiState())
@@ -94,28 +99,48 @@ class ConnectViewModel @Inject constructor(
     fun onPasswordChange(password: String) = edit { copy(password = password) }
 
     /**
-     * Tests the entered server and, if it is SillyTavern and the login works, saves it and
-     * emits [ConnectEvent.Saved]. On failure the inputs stay as they are.
+     * Connects to the entered server. When it is on the phone's own network and Android's permission for that is
+     * missing, asks for it first.
      */
     fun connect() {
         val state = _uiState.value
         if (!state.canConnect) return
         _uiState.update { it.copy(status = ConnectStatus.Connecting) }
         viewModelScope.launch {
-            val username = state.username.takeIf { state.loginEnabled }
-            val password = state.password.takeIf { state.loginEnabled }
-            val result = testConnection(
-                rawUrl = state.url,
-                username = username,
-                password = password,
-                useSavedPassword = state.keepsSavedPassword
-            )
-            val baseUrl = normalizeServerUrl(state.url)
-            if (result is ConnectionResult.Success && baseUrl != null) {
-                save(state, baseUrl)
-            } else {
-                onFailed(if (baseUrl == null) ConnectionResult.InvalidUrl else result)
-            }
+            if (isLocalNetworkMissing(state.url)) _events.send(ConnectEvent.AskForLocalNetwork) else tryServer(state)
+        }
+    }
+
+    /**
+     * The question was answered. Refused, the server is tried all the same: a VPN can lead to a home address too.
+     */
+    fun onLocalNetworkAnswered() {
+        val state = _uiState.value
+        if (state.isConnecting) viewModelScope.launch { tryServer(state) }
+    }
+
+    private suspend fun isLocalNetworkMissing(url: String): Boolean =
+        normalizeServerUrl(url)?.let { localNetwork.isMissingFor(it) } == true
+
+    /**
+     * Tests the entered server and, if it is SillyTavern and the login works, saves it and
+     * emits [ConnectEvent.Saved]. On failure the inputs stay as they are.
+     */
+    private suspend fun tryServer(state: ConnectUiState) {
+        val username = state.username.takeIf { state.loginEnabled }
+        val password = state.password.takeIf { state.loginEnabled }
+        val result = testConnection(
+            rawUrl = state.url,
+            username = username,
+            password = password,
+            useSavedPassword = state.keepsSavedPassword
+        )
+        val baseUrl = normalizeServerUrl(state.url)
+        when {
+            baseUrl == null -> onFailed(ConnectionResult.InvalidUrl)
+            result is ConnectionResult.Success -> save(state, baseUrl)
+            result is ConnectionResult.Unreachable && isLocalNetworkMissing(state.url) -> onFailed(ConnectionResult.LocalNetworkBlocked)
+            else -> onFailed(result)
         }
     }
 

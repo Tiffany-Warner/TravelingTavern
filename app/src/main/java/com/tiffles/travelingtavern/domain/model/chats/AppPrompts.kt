@@ -9,11 +9,14 @@ enum class AppPromptKind(val set: AppPromptSet) {
     StirThingsUp(AppPromptSet.Scene),
     TheirSide(AppPromptSet.Scene),
 
+    /** Has the AI write the user's message, for the wand in the message box. */
+    WriteForMe(AppPromptSet.Scene),
+
     /** What the character does with the time; the app writes the time itself. */
     KnowsTheTime(AppPromptSet.RealTime),
 
     /** What the character does with how long the user was away. */
-    NoticesAway(AppPromptSet.RealTime),
+    TimeAway(AppPromptSet.RealTime),
 
     /** How a character answers with a voice note. */
     VoiceNote(AppPromptSet.Voice),

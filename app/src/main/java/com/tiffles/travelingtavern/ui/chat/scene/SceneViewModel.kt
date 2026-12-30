@@ -9,7 +9,6 @@ import com.tiffles.travelingtavern.domain.model.chats.MindReadChange
 import com.tiffles.travelingtavern.domain.model.voice.Voice
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
-import com.tiffles.travelingtavern.domain.repository.PictureRepository
 import com.tiffles.travelingtavern.domain.repository.SceneRepository
 import com.tiffles.travelingtavern.domain.repository.VoiceRepository
 import com.tiffles.travelingtavern.ui.navigation.Routes
@@ -57,7 +56,6 @@ enum class SceneProblem { LoadFailed, NotSaved, Busy, ChatLoading }
  * Chat's Scene chip and its sheet. [mindRead]: whether Mind read is on in the open chat, as the user last
  * set it while that [isSaving]; null while it isn't known. [voice]: null while characters can't answer with a voice note.
  * [voiceSheet]: null while the character's voice sheet is closed.
- * [canHavePictures]: false once SillyTavern is known to be too old for pictures.
  */
 data class SceneUiState(
     val isOpen: Boolean = false,
@@ -66,8 +64,7 @@ data class SceneUiState(
     val isSaving: Boolean = false,
     val problem: SceneProblem? = null,
     val voice: CharacterVoice? = null,
-    val voiceSheet: VoiceSheetUse? = null,
-    val canHavePictures: Boolean = true
+    val voiceSheet: VoiceSheetUse? = null
 ) {
     val hasVoices: Boolean get() = voice != null
     val canSwitch: Boolean get() = mindRead != null && !isSaving
@@ -83,8 +80,7 @@ class SceneViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     characters: CharacterRepository,
     private val scene: SceneRepository,
-    private val voices: VoiceRepository,
-    pictures: PictureRepository
+    private val voices: VoiceRepository
 ) : ViewModel() {
 
     private val characterId: String = checkNotNull(savedStateHandle[Routes.FullScreen.Chat.ARG_CHARACTER_ID])
@@ -109,7 +105,7 @@ class SceneViewModel @Inject constructor(
     }
 
     val uiState: StateFlow<SceneUiState> =
-        combine(sheet, current, characters.characters, voice, pictures.settings) { state, mindRead, library, voice, pictureSettings ->
+        combine(sheet, current, characters.characters, voice) { state, mindRead, library, voice ->
             SceneUiState(
                 isOpen = state.isOpen,
                 characterName = library?.find { it.id == characterId }?.name.orEmpty(),
@@ -117,8 +113,7 @@ class SceneViewModel @Inject constructor(
                 isSaving = state.saving != null,
                 problem = if (mindRead == null) SceneProblem.LoadFailed.takeIf { state.loadFailed } else state.problem,
                 voice = voice,
-                voiceSheet = state.voiceSheet,
-                canHavePictures = pictureSettings?.isSupported != false
+                voiceSheet = state.voiceSheet
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), SceneUiState())
 
@@ -141,7 +136,11 @@ class SceneViewModel @Inject constructor(
     fun open() {
         session++
         sheet.update { it.copy(isOpen = true, loadFailed = false, problem = null) }
-        // Only for the name on the voice's chip.
+        loadVoiceName()
+    }
+
+    /** Reads the voices when the character has one whose name isn't known yet. */
+    fun loadVoiceName() {
         if (uiState.value.voice == CharacterVoice.Own(null)) viewModelScope.launch { voices.loadVoices() }
     }
 

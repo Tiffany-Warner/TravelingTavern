@@ -27,6 +27,7 @@ fun ConnectionBanner(
 ) {
     InlineBanner(
         modifier = modifier,
+        actionsBelow = error == PageError.LocalNetworkBlocked,
         actions = {
             BannerAction(
                 error = error,
@@ -52,6 +53,11 @@ private fun BannerAction(
         // server's IP changed — and Server settings is the only way to change it.
         PageError.Unreachable -> Row {
             TextButton(onClick = onRetry) { Text(stringResource(R.string.webview_retry)) }
+            TextButton(onClick = onOpenServerSettings) { Text(stringResource(R.string.webview_server_settings)) }
+        }
+        // No Row: these two are under the text and may wrap.
+        PageError.LocalNetworkBlocked -> {
+            TextButton(onClick = rememberLocalNetworkRequest(onAllowed = onRetry)) { Text(stringResource(R.string.local_network_allow)) }
             TextButton(onClick = onOpenServerSettings) { Text(stringResource(R.string.webview_server_settings)) }
         }
         is PageError.HttpError -> TextButton(onClick = onRetry) {
@@ -82,6 +88,7 @@ private fun BannerAction(
 @Composable
 private fun PageError.bannerText(): String = when (this) {
     PageError.Unreachable -> stringResource(R.string.banner_unreachable)
+    PageError.LocalNetworkBlocked -> stringResource(R.string.banner_local_network_blocked)
     PageError.AuthFailed -> stringResource(R.string.banner_auth_failed)
     is PageError.HttpError -> stringResource(R.string.webview_error_http, code)
     PageError.WebViewOutdated -> stringResource(R.string.webview_error_outdated)
@@ -96,6 +103,15 @@ private fun PageError.bannerText(): String = when (this) {
 private fun ConnectionBannerUnreachablePreview() {
     TravelingTavernTheme {
         ConnectionBanner(error = PageError.Unreachable, onRetry = {}, onOpenServerSettings = {}, onOpenFullSillyTavern = {})
+    }
+}
+
+@Preview(name = "Local network missing", showBackground = true)
+@Preview(name = "Local network missing · large text", showBackground = true, fontScale = 1.3f)
+@Composable
+private fun ConnectionBannerLocalNetworkPreview() {
+    TravelingTavernTheme {
+        ConnectionBanner(error = PageError.LocalNetworkBlocked, onRetry = {}, onOpenServerSettings = {}, onOpenFullSillyTavern = {})
     }
 }
 

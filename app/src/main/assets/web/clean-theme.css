@@ -22,14 +22,14 @@
                               a chat without messages (verified on 1.20.1)
      #form_sheld              SillyTavern's input area (input row, Quick Replies, delete-mode bar)
      #bg1                     SillyTavern's chat background
+     #expression-wrapper      the picture of SillyTavern's own Expressions (verified on 1.19.1 and 1.20.1)
      .mes[is_user][is_system] one message; .mesAvatarWrapper, .swipe_left,
-                              .mes_block (.ch_name, .mes_text, …), .swipeRightBlock
+                              .mes_block (.ch_name with the inline editor's buttons, .mes_text, …), .swipeRightBlock
                               (.swipe_right, .swipes-counter)
      .mes_text > blockquote   a quote in a message (a line that starts with >)
      .mes_text a, u, small, blockquote, code (.hljs: highlighted, a dark box), hr, th, td
                               parts SillyTavern colors for a dark page; recolored in the light theme
                               only (verified on 1.19.1)
-     .mes_edit_buttons (.mes_edit_done, .mes_edit_cancel, …) inline editor buttons
      #curEditTextarea         SillyTavern's inline editor
      .mes_reasoning_details   the reasoning block; .mes_reasoning_header is its bar ("Thought for …") with
                               .mes_reasoning_arrow, .mes_reasoning_actions; .mes_reasoning is the reasoning text
@@ -37,7 +37,8 @@
                               a sibling of <body>, not inside it (verified on EchoText 1.2.6)
      .mes_buttons, .extraMesButtons (.mes_stmb_start, .mes_stmb_end), .swipes-counter  a message's own buttons
                               (SillyTavern's, and Memory Books' scene arrows, verified on 9.4.0)
-     .stmb_memory_boundary_divider  Memory Books' line where memories end
+     .stmb_memory_boundary_divider  Memory Books' line where memories end, first in the message it stands above
+                              (.stmb_memory_boundary_target)
      --mainFontSize           SillyTavern's chat font size (user settings)
      .toast, .action-loader-toast[data-slug]  SillyTavern's notices, and what one with a Stop button is for (verified on 1.19.1 and 1.20.1)
    Added by bridge.js:
@@ -45,7 +46,13 @@
      .tt-pick-first, .tt-pick-last, .tt-pick-between, .tt-pick-faded  the chosen range's marks, with
                               the First / Last tag's text in the card's data-tt-pick-label
      --tt-*                   the app's theme colors (setTheme); body.tt-dark in dark theme
+     --tt-text-scale          what the size of messages' text is multiplied by (setTextScale); body.tt-text-scaled
+                              while that isn't 1
      body.tt-has-bg           SillyTavern has a chat background image
+     body.tt-vn               visual novel mode (visual-novel.js); .tt-vn-immersion: text without boxes, .tt-vn-full: text up to
+                              the top edge, .tt-vn-rest: that at rest, below the face, .tt-vn-fading: while rest begins or ends,
+                              .tt-vn-typing: the keyboard is open, never together with .tt-vn-full.
+                              --tt-vn-top: where the messages begin (in Full screen at rest), --tt-vn-tint: the character's color
      --tt-bg-size, --tt-bg-y  #bg1's picture size and offset at the tallest page height (on <html>)
      .tt-swipe-end            on the latest message while it shows its last reply
      #tt-typing               the "…" card while a reply hasn't appeared yet
@@ -70,7 +77,7 @@
      .tt-latest-name          the latest message's name as an element (its ::after is hidden there)
      .mes.last_mes            SillyTavern's mark on the latest message (laid out as card / action line / name)
      dialog.tt-driven         a Memory Books pop-up the app is filling (memory-books.js): never seen
-     body.tt-revealing        the app's actions sheet is open; --tt-reveal-room on #chat */
+     body.tt-edit-guard       a message is edited, or was a second ago: no Regenerate or Continue */
 
 /* Toolbar, its drawers, the TopInfoBar chat bar and the input area: the app provides these natively. */
 body.tt-clean #top-bar,
@@ -109,6 +116,21 @@ body.tt-clean #sheld {
 /* Background: SillyTavern's own picture under a scrim, or the app's background color. */
 body.tt-clean {
     background-color: var(--tt-background);
+    /* Text that stands on a picture, with the names' and with full strength. */
+    --tt-on-picture: rgba(255, 255, 255, 0.8);
+    --tt-on-picture-strong: rgba(255, 255, 255, 0.9);
+    /* The chat's own colors, made for reading: your card and its text, and narration on both cards. */
+    --tt-own-card: #ffddb0;
+    --tt-on-own-card: #1f1000;
+    --tt-own-narration: #5a3f14;
+    --tt-narration: #4a4a4a;
+}
+
+body.tt-clean.tt-dark {
+    --tt-own-card: #4a3600;
+    --tt-on-own-card: #fff8ec;
+    --tt-own-narration: #e6d6b8;
+    --tt-narration: #c6c6c6;
 }
 
 /* The picture keeps one size and position while the page gets shorter (input bar growing, keyboard):
@@ -140,14 +162,8 @@ body.tt-clean #chat.chat_opened:not(:has(> .mes))::before {
     opacity: 1;
 }
 
-body.tt-clean.tt-has-bg #chat.chat_opened:not(:has(> .mes))::before {
-    color: rgba(255, 255, 255, 0.8);
-}
-
-/* While the app's actions sheet covers the bottom of the chat, extra room below the messages lets
-   even the latest one scroll up above the sheet (bridge.js revealMessage sets the amount). */
-body.tt-clean.tt-revealing #chat {
-    padding-bottom: calc(72px + var(--tt-reveal-room, 0px));
+body.tt-clean:is(.tt-has-bg, .tt-vn) #chat.chat_opened:not(:has(> .mes))::before {
+    color: var(--tt-on-picture);
 }
 
 /* ---- Messages as cards: the character's on the left, yours on the right, name underneath. */
@@ -173,7 +189,7 @@ body.tt-clean #chat .mes_block {
     grid-row: 1;
     grid-column: 1 / -1;
     justify-self: start;
-    max-width: 85%;
+    max-width: 92%;
     min-width: 0;
     width: auto;
     padding: 16px;
@@ -185,8 +201,8 @@ body.tt-clean #chat .mes_block {
 
 body.tt-clean #chat .mes[is_user="true"] .mes_block {
     justify-self: end;
-    background: var(--tt-primary-container);
-    color: var(--tt-on-primary-container);
+    background: var(--tt-own-card);
+    color: var(--tt-on-own-card);
 }
 
 /* The sender's name, small and secondary, under the card. */
@@ -215,11 +231,32 @@ body.tt-clean #chat .mes[is_system="true"]::after {
     content: attr(ch_name) " · hidden from AI";
 }
 
-/* Text: narration (*asterisks*) in italic secondary color, everything else in the card's color. */
+/* Text: narration (*asterisks*) in italics and a little quieter, everything else in the card's color. */
 body.tt-clean .mes_text {
     padding: 0;
     color: inherit;
-    font-size: max(16px, var(--mainFontSize));
+    font-size: calc(max(16px, var(--mainFontSize)) * var(--tt-text-scale, 1));
+    line-height: calc((max(16px, var(--mainFontSize)) + 9px) * var(--tt-text-scale, 1));
+}
+
+body.tt-clean .mes_text p {
+    margin-bottom: 12px;
+}
+
+body.tt-clean .mes_text p:last-child {
+    margin-bottom: 0;
+}
+
+/* Another size than Standard: SillyTavern's other sizes in a message, in px, grow with the text. */
+/* As weak as SillyTavern's own rules, so a card's look for its code and headings stays. The other headings follow
+   the text by themselves. */
+:where(body.tt-clean.tt-text-scaled .mes_text) code {
+    line-height: calc(var(--mainFontSize) * var(--tt-text-scale, 1));
+}
+
+:where(body.tt-clean.tt-text-scaled .mes_text) h1 {
+    font-size: calc((var(--mainFontSize) + 1rem) * var(--tt-text-scale, 1));
+    line-height: calc(32px * var(--tt-text-scale, 1));
 }
 
 body.tt-clean .mes_text q,
@@ -231,13 +268,17 @@ body.tt-clean .mes_text span {
 body.tt-clean .mes_text em,
 body.tt-clean .mes_text i {
     font-style: italic;
-    color: var(--tt-on-surface-variant);
+    color: var(--tt-narration);
 }
 
 body.tt-clean #chat .mes[is_user="true"] .mes_text em,
 body.tt-clean #chat .mes[is_user="true"] .mes_text i {
+    color: var(--tt-own-narration);
+}
+
+/* All of a hidden message is in one color. */
+body.tt-clean #chat .mes[is_system="true"]:not(.tt-side) .mes_text :is(em, i) {
     color: inherit;
-    opacity: 0.75;
 }
 
 /* A quote in a character's message, which is how Mind read's thoughts are written: a line in the accent
@@ -287,14 +328,14 @@ body.tt-clean #chat .mes.tt-side[is_system="true"]:not(.tt-pick-first, .tt-pick-
 }
 
 /* Without a fill its text stands on the picture's dark scrim, in both app themes. */
-body.tt-clean.tt-has-bg #chat .mes.tt-side[is_system="true"] .mes_block {
+body.tt-clean:is(.tt-has-bg, .tt-vn) #chat .mes.tt-side[is_system="true"] .mes_block {
     border-color: rgba(255, 255, 255, 0.5);
-    color: rgba(255, 255, 255, 0.9);
+    color: var(--tt-on-picture-strong);
 }
 
-body.tt-clean.tt-has-bg #chat .mes.tt-side[is_system="true"] .mes_block::after,
-body.tt-clean.tt-has-bg #chat .mes.tt-side[is_system="true"] .mes_text :is(em, i) {
-    color: rgba(255, 255, 255, 0.8);
+body.tt-clean:is(.tt-has-bg, .tt-vn) #chat .mes.tt-side[is_system="true"] .mes_block::after,
+body.tt-clean:is(.tt-has-bg, .tt-vn) #chat .mes.tt-side[is_system="true"] .mes_text :is(em, i) {
+    color: var(--tt-on-picture);
 }
 
 /* ---- Voice notes: Play, the wave, the length and a small arrow that opens the text. */
@@ -410,7 +451,8 @@ body.tt-clean #chat .tt-voice[data-state="empty"] .tt-voice-wave {
 body.tt-clean #chat .tt-voice[data-state="empty"] .tt-voice-wave span,
 body.tt-clean #chat .tt-voice:is([data-state="making"], [data-state="problem"]) :is(.tt-voice-wave, .tt-voice-time),
 body.tt-clean #chat .tt-voice:is([data-state="empty"], [data-state="ready"]) .tt-voice-label,
-body.tt-clean #chat .tt-voice[data-state="problem"] .tt-voice-arrow {
+body.tt-clean #chat .tt-voice[data-state="problem"] .tt-voice-arrow,
+body.tt-clean #chat .tt-voice[data-state="wordless"] > :not(.tt-voice-label) {
     display: none;
 }
 
@@ -547,14 +589,14 @@ body.tt-clean #chat .mes.tt-voice-writing .tt-voice-dots {
     border-color: color-mix(in srgb, currentColor 30%, transparent);
 }
 
-/* The accent is hard to read on the user's own card, which is a light tone of it. */
-:where(body.tt-clean:not(.tt-dark) #chat .mes[is_user="true"]) .mes_text :is(a, u) {
+/* The accent, and SillyTavern's orange, are hard to read on the user's own card in both themes. */
+:where(body.tt-clean #chat .mes[is_user="true"]) .mes_text :is(a, u) {
     color: inherit;
     text-decoration: underline;
 }
 
 /* A retelling's text stands on the picture's dark scrim, where the light theme's accent is too dark. */
-:where(body.tt-clean.tt-has-bg:not(.tt-dark) #chat .mes.tt-side[is_system="true"]) .mes_text :is(a, u) {
+:where(body.tt-clean:is(.tt-has-bg, .tt-vn):not(.tt-dark) #chat .mes.tt-side[is_system="true"]) .mes_text :is(a, u) {
     color: inherit;
 }
 
@@ -583,35 +625,36 @@ body.tt-clean #chat .mes_reasoning {
     display: none !important;
 }
 
-/* ---- Inline editor: only SillyTavern's confirm and cancel stay. */
+/* ---- Inline editor: the app has Cancel and Save above the keyboard, so SillyTavern's own row stays hidden with the name.
+   The card gets an outline and the room it can have; the text is as it is in a message, without a box in the box. */
 
-body.tt-clean #chat .mes:has(#curEditTextarea) .ch_name {
-    display: flex !important;
-    justify-content: flex-end;
+body.tt-clean #chat .mes:has(#curEditTextarea) .mes_block {
+    width: 92%;
+    outline: 2px solid var(--tt-primary);
 }
 
-body.tt-clean #chat .mes:has(#curEditTextarea) .ch_name > :not(.mes_edit_buttons),
-body.tt-clean #chat .mes_edit_buttons > :not(.mes_edit_done):not(.mes_edit_cancel) {
-    display: none !important;
+body.tt-clean #chat .mes.last_mes:not([is_user="true"]):has(#curEditTextarea) {
+    width: 92%;
 }
 
-/* SillyTavern dims these to 0.5 until hover, which a phone never has. */
-body.tt-clean #chat .mes_edit_done,
-body.tt-clean #chat .mes_edit_cancel {
-    opacity: 1;
-    min-width: 48px;
-    min-height: 48px;
-    line-height: 48px;
+body.tt-clean #chat .mes.last_mes:not([is_user="true"]):has(#curEditTextarea) .mes_block {
+    width: 100%;
 }
 
-/* SillyTavern's theme gives the editor a dark fill; inside a light card that hides the card's own
-   text color, so the editor takes a faint tint of that color instead. */
 body.tt-clean #curEditTextarea {
-    font-size: max(16px, var(--mainFontSize));
+    display: block;
+    margin: 0;
+    padding: 0;
+    font-size: calc(max(16px, var(--mainFontSize)) * var(--tt-text-scale, 1));
+    line-height: calc((max(16px, var(--mainFontSize)) + 9px) * var(--tt-text-scale, 1));
     color: inherit;
-    background: color-mix(in srgb, currentColor 8%, transparent);
-    border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
-    border-radius: 12px;
+    background: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    outline: none;
+    text-shadow: none;
+    resize: none;
 }
 
 /* ---- Swipes: arrows and counter under the latest reply, 48dp targets. On its last reply the
@@ -653,19 +696,19 @@ body.tt-clean #chat .tt-swipe-end .swipe_right {
 
 /* Over SillyTavern's background the scrim is dark in both app themes, so the text that sits on it
    (names, swipe arrows and counter) is light; the light theme's secondary gray is unreadable there. */
-body.tt-clean.tt-has-bg #chat .mes::after,
-body.tt-clean.tt-has-bg #chat .swipe_left,
-body.tt-clean.tt-has-bg #chat .swipe_right,
-body.tt-clean.tt-has-bg #chat .swipes-counter,
-body.tt-clean.tt-has-bg #chat .tt-latest-action {
-    color: rgba(255, 255, 255, 0.8);
+body.tt-clean:is(.tt-has-bg, .tt-vn) #chat .mes::after,
+body.tt-clean:is(.tt-has-bg, .tt-vn) #chat .swipe_left,
+body.tt-clean:is(.tt-has-bg, .tt-vn) #chat .swipe_right,
+body.tt-clean:is(.tt-has-bg, .tt-vn) #chat .swipes-counter,
+body.tt-clean:is(.tt-has-bg, .tt-vn) #chat .tt-latest-action {
+    color: var(--tt-on-picture);
 }
 
 /* ---- The latest message: one action line right under its card (Regenerate / Continue on the
    left, SillyTavern's own swipe arrows and counter on the right, moved by CSS only), then the
    name on its own line. The arrows get fixed 48px columns, so a hidden arrow keeps its slot and the
    counter never moves: .swipeRightBlock becomes display: contents to put its arrow and counter on
-   the grid. The message shrinks to its card (at most 85%), so the swipes end at the card's right
+   the grid. The message shrinks to its card (at most 92%), so the swipes end at the card's right
    edge. Your own message last: no swipes, only Regenerate at the right edge. Regenerate and Continue
    are 20px icons in 48dp targets, secondary color; hidden outside clean mode, while the message is
    hidden from the AI or open in the editor (SillyTavern fires no event for either; bridge.js
@@ -677,7 +720,7 @@ body.tt-clean #chat .mes.last_mes {
 
 body.tt-clean #chat .mes.last_mes:not([is_user="true"]) {
     width: fit-content;
-    max-width: 85%;
+    max-width: 92%;
 }
 
 body.tt-clean #chat .mes.last_mes:not([is_user="true"]) .mes_block {
@@ -758,8 +801,8 @@ body.tt-clean #chat .mes.last_mes[is_system="true"] .tt-latest-name::after {
     content: " · hidden from AI";
 }
 
-body.tt-clean.tt-has-bg #chat .mes.last_mes .tt-latest-name {
-    color: rgba(255, 255, 255, 0.8);
+body.tt-clean:is(.tt-has-bg, .tt-vn) #chat .mes.last_mes .tt-latest-name {
+    color: var(--tt-on-picture);
 }
 
 body.tt-clean #chat .mes.last_mes:not([is_user="true"]) .tt-latest-name,
@@ -793,6 +836,11 @@ body.tt-clean #chat .mes.last_mes[is_user="true"] #tt-latest-actions {
 body.tt-clean #chat .mes[is_system="true"] #tt-latest-actions,
 body.tt-clean #chat .mes:has(#curEditTextarea) #tt-latest-actions {
     display: none;
+}
+
+/* While any message is edited and a moment after. They keep their room, so nothing moves. */
+body.tt-clean.tt-edit-guard #tt-latest-actions {
+    visibility: hidden;
 }
 
 body.tt-clean #chat .tt-latest-action {
@@ -871,6 +919,20 @@ body.tt-clean #tt-scroll-newest svg {
     width: 24px;
     height: 24px;
     fill: currentColor;
+}
+
+/* ---- Memory Books' line where memories end: in its own room above the card, never across it. The latest message is only as
+   wide as its card, which can be too narrow for the line's words. */
+
+body.tt-clean:not(.tt-picking) #chat .mes.stmb_memory_boundary_target {
+    padding-top: 28px;
+}
+
+body.tt-clean #chat .stmb_memory_boundary_divider {
+    top: 6px;
+    left: 4px;
+    right: auto;
+    width: max(100% - 8px, 240px);
 }
 
 /* ---- Choosing messages for a memory: the chat's own buttons go, so a tap only picks; the range's
@@ -1130,7 +1192,7 @@ body.tt-clean .tt-picture-job {
 body.tt-clean .tt-picture-box {
     box-sizing: border-box;
     width: 292px;
-    max-width: 85%;
+    max-width: 92%;
     padding: 16px;
     border-radius: 20px;
     background: var(--tt-surface);
@@ -1226,9 +1288,9 @@ body.tt-clean .tt-picture-name {
     color: var(--tt-on-surface-variant);
 }
 
-body.tt-clean.tt-has-bg .tt-picture-name,
-body.tt-clean.tt-has-bg .tt-picture-offer-cost {
-    color: rgba(255, 255, 255, 0.8);
+body.tt-clean:is(.tt-has-bg, .tt-vn) .tt-picture-name,
+body.tt-clean:is(.tt-has-bg, .tt-vn) .tt-picture-offer-cost {
+    color: var(--tt-on-picture);
 }
 
 /* Make selfie, under a reply when the user asked for one. It is no message. */
@@ -1266,4 +1328,183 @@ body.tt-clean .tt-picture-offer-cost {
     font-size: 12px;
     line-height: 16px;
     color: var(--tt-on-surface-variant);
+}
+
+/* ---- Visual novel mode (visual-novel.js): the app draws the character's picture behind the page, already dark enough for the
+   text, so the page is see-through and adds no half-clear layer of its own over it. */
+
+body.tt-clean.tt-vn {
+    background-color: transparent;
+    --tt-on-picture: rgba(255, 255, 255, 0.94);
+    --tt-on-picture-strong: #ffffff;
+    /* The strip at the top edge, in the color of what is behind the messages. */
+    --tt-vn-strip: #0f0f0f;
+    /* A light card is a little darker with the picture behind it, and so is what stands on it. */
+    --tt-vn-card-secondary: var(--tt-on-surface-variant);
+    --tt-vn-card-accent: var(--tt-primary);
+    --tt-vn-card-error: var(--tt-error);
+}
+
+body.tt-clean.tt-vn:not(.tt-dark) {
+    --tt-vn-card-secondary: color-mix(in srgb, var(--tt-on-surface-variant) 75%, #000000);
+    --tt-vn-card-accent: color-mix(in srgb, var(--tt-primary) 78%, #000000);
+    --tt-vn-card-error: color-mix(in srgb, var(--tt-error) 85%, #000000);
+}
+
+body.tt-clean.tt-vn-immersion {
+    --tt-vn-strip: var(--tt-vn-tint, #0f0f0f);
+    --tt-vn-card-secondary: #dddddd;
+    --tt-narration: #dddddd;
+}
+
+body.tt-clean.tt-vn :is(#bg1, #expression-wrapper) {
+    display: none !important;
+}
+
+/* At least this much for the messages, however low the page is. */
+body.tt-clean.tt-vn {
+    --tt-vn-room: 240px;
+}
+
+body.tt-clean.tt-vn-typing {
+    --tt-vn-room: 120px;
+}
+
+body.tt-clean.tt-vn #sheld {
+    --tt-vn-start: max(0px, min(var(--tt-vn-top, 0px), 100dvh - var(--tt-vn-room)));
+    top: var(--tt-vn-start) !important;
+    height: calc(100dvh - var(--tt-vn-start)) !important;
+    max-height: calc(100dvh - var(--tt-vn-start)) !important;
+}
+
+/* Full screen: the messages have the whole height at all times, so nothing moves when rest begins or ends. */
+body.tt-clean.tt-vn-full #sheld {
+    --tt-vn-start: 0px;
+}
+
+/* The first message stands below the fade when the chat is scrolled up to it. */
+body.tt-clean.tt-vn #chat {
+    padding: 48px 16px 12px;
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+
+body.tt-clean.tt-vn:not(.tt-vn-full) #chat {
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000000 48px);
+    mask-image: linear-gradient(to bottom, transparent, #000000 48px);
+}
+
+/* Room above the first message, so that a short chat stands below the face, too. */
+body.tt-clean.tt-vn-full #chat {
+    padding-top: calc(var(--tt-vn-top, 0px) + 48px);
+}
+
+/* How much shows of the messages above --tt-vn-top. Registered, or it couldn't fade. */
+@property --tt-vn-above {
+    syntax: "<number>";
+    inherits: false;
+    initial-value: 1;
+}
+
+/* At rest the messages above the line are hidden and can't be touched. Not while the chat is scrolled in Full screen: a mask over
+   the whole height made that slow. */
+body.tt-clean.tt-vn-full:is(.tt-vn-rest, .tt-vn-fading) #chat {
+    /* As high as Half screen's start. */
+    --tt-vn-line: max(0px, min(var(--tt-vn-top, 0px), 100dvh - var(--tt-vn-room)));
+    -webkit-mask-image: linear-gradient(to bottom, rgb(0 0 0 / var(--tt-vn-above)) var(--tt-vn-line), #000000 calc(var(--tt-vn-line) + 48px));
+    mask-image: linear-gradient(to bottom, rgb(0 0 0 / var(--tt-vn-above)) var(--tt-vn-line), #000000 calc(var(--tt-vn-line) + 48px));
+}
+
+body.tt-clean.tt-vn-full.tt-vn-rest #chat {
+    --tt-vn-above: 0;
+}
+
+body.tt-clean.tt-vn-full.tt-vn-rest:not(.tt-vn-fading) #chat {
+    clip-path: inset(var(--tt-vn-line) 0 0);
+}
+
+body.tt-clean.tt-vn-full.tt-vn-fading #chat {
+    transition: --tt-vn-above 200ms linear;
+}
+
+body.tt-clean.tt-vn-full.tt-vn-rest #sheld::before {
+    opacity: 0;
+}
+
+body.tt-clean.tt-vn-full.tt-vn-fading #sheld::before {
+    transition: opacity 200ms linear;
+}
+
+/* The phone's animations are off. */
+@media (prefers-reduced-motion: reduce) {
+    body.tt-clean.tt-vn-full.tt-vn-fading #chat {
+        transition: none;
+    }
+
+    body.tt-clean.tt-vn-full.tt-vn-fading #sheld::before {
+        transition: none;
+    }
+}
+
+body.tt-clean.tt-vn-full #sheld::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 48px;
+    /* Above the messages (#chat is at 30), below the button to the newest one. */
+    z-index: 31;
+    pointer-events: none;
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--tt-vn-strip) 62%, transparent), transparent);
+}
+
+body.tt-clean.tt-vn #chat :is(.mes_block, .tt-picture-box) {
+    --tt-on-surface-variant: var(--tt-vn-card-secondary);
+    --tt-primary: var(--tt-vn-card-accent);
+    --tt-error: var(--tt-vn-card-error);
+}
+
+body.tt-clean.tt-vn #chat .mes:where(:not(.tt-side[is_system="true"])) .mes_block,
+body.tt-clean.tt-vn :is(#tt-typing, .tt-picture-box) {
+    background: color-mix(in srgb, var(--tt-surface) 88%, transparent);
+}
+
+body.tt-clean.tt-vn #chat .mes[is_user="true"] .mes_block {
+    background: color-mix(in srgb, var(--tt-own-card) 88%, transparent);
+}
+
+/* Text without a box. What isn't plain text keeps its look: voice notes, pictures, a retelling, the open editor. */
+body.tt-clean.tt-vn-immersion #chat .mes:not(.tt-voice-note, .tt-voice-writing, .tt-picture, .tt-side[is_system="true"], :has(#curEditTextarea)) .mes_block {
+    padding: 0 4px;
+    border-radius: 0;
+    background: none;
+}
+
+body.tt-clean.tt-vn-immersion #chat .mes[is_user="true"]:not(.tt-voice-note, .tt-picture, :has(#curEditTextarea)) .mes_text {
+    text-align: right;
+}
+
+body.tt-clean.tt-vn-immersion #tt-typing {
+    padding: 18px 4px;
+    background: none;
+}
+
+body.tt-clean.tt-vn #chat .stmb_memory_boundary_divider {
+    color: var(--tt-on-picture);
+}
+
+/* With the keyboard open, the row and the name under the newest message are away: its text needs the room. */
+body.tt-clean.tt-vn-typing #chat .mes.last_mes :is(#tt-latest-actions, .swipe_left, .swipe_right, .swipes-counter, .tt-latest-name) {
+    display: none !important;
+}
+
+/* While a reply is written, nothing stands under it: SillyTavern's end of the chat is then the end of its text, and the user's own
+   message stays in view until the reply needs the room. */
+body.tt-clean.tt-vn[data-generating] #chat .mes.last_mes:not([is_user="true"]) :is(.swipe_left, .swipe_right, .swipes-counter) {
+    display: none !important;
+}
+
+body.tt-clean.tt-vn[data-generating] #chat .mes.last_mes:not([is_user="true"]) .tt-latest-name {
+    margin-top: 0;
+    padding-top: 4px;
 }
