@@ -392,6 +392,7 @@ class BridgeClientCommandsTest {
         val LOOKS = listOf(
             free("""setClean(true)""") { setCleanMode(true) },
             free("""setTextScale(1.2)""") { setTextScale(1.2) },
+            free("""setShowEmotions(true)""") { setShowEmotions(true) },
             free("""setVisualNovel({"immersion":true,"full":false,"top":320,"tint":"#112233","typing":true})""") {
                 setVisualNovel(PageVisualNovel(immersion = true, full = false, top = 320, tint = "#112233", typing = true))
             },

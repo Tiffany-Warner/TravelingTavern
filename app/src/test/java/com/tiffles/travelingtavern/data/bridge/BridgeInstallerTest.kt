@@ -40,12 +40,14 @@ class BridgeInstallerTest {
     }
 
     @Test
-    fun `the text size goes to the page with every load`() {
+    fun `the text size and whether emotions show go to the page with every load`() {
         pageTheme.textScale = 1.2
+        pageTheme.showsEmotions = true
         installer.injectScripts(webView)
         installer.injectScripts(webView)
 
         assertEquals(2, scriptsRun().count { "__ttBridge.setTextScale(1.2);" in it })
+        assertEquals(2, scriptsRun().count { "__ttBridge.setShowEmotions(true);" in it })
     }
 
     @Test

@@ -51,6 +51,9 @@ object BridgeScript {
     /** `setTextScale(1.2)`: what the clean layout multiplies the size of messages' text by. */
     fun setTextScale(scale: Double): String = call("setTextScale", JsonPrimitive(scale))
 
+    /** `setShowEmotions(true)`: a character's opened voice note shows the marks for laughs and moods (`voice.js`). */
+    fun setShowEmotions(isOn: Boolean): String = call("setShowEmotions", JsonPrimitive(isOn))
+
     /** `setVisualNovel({ immersion, full, top, tint, typing })`, or `setVisualNovel(null)` to turn it off (`visual-novel.js`). */
     fun setVisualNovel(look: PageVisualNovel?): String = call(
         "setVisualNovel",

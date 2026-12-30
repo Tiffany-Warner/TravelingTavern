@@ -12,6 +12,7 @@ import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.characters.CharacterSummary
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import com.tiffles.travelingtavern.domain.model.appearance.MessageTextSize
 import com.tiffles.travelingtavern.domain.model.chats.AppPromptKind
 import com.tiffles.travelingtavern.domain.model.chats.AppPromptSet
 import com.tiffles.travelingtavern.domain.model.voice.TextService
@@ -26,11 +27,13 @@ import com.tiffles.travelingtavern.domain.model.voice.VoiceSetup
 import com.tiffles.travelingtavern.domain.model.voice.Voices
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.domain.model.voice.VoiceServiceChange
+import com.tiffles.travelingtavern.domain.repository.ChatDisplayRepository
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -56,6 +59,14 @@ class VoiceViewModelsTest {
     private val voiceRepository = FakeVoiceRepository()
     private val prompts = FakeAppPromptRepository().apply { saved = Result.success(voicePrompts()) }
     private val page = FakePageRepository()
+    private val chatDisplay = object : ChatDisplayRepository {
+        override val textSize = MutableStateFlow<MessageTextSize?>(null)
+        override fun chooseTextSize(size: MessageTextSize) = Unit
+        override val showsEmotions = MutableStateFlow<Boolean?>(false)
+        override fun setShowsEmotions(isOn: Boolean) {
+            showsEmotions.value = isOn
+        }
+    }
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -71,7 +82,7 @@ class VoiceViewModelsTest {
     @Test
     fun `the Voice page before and after it is set up`() = runTest(dispatcher) {
         voiceRepository.use(null)
-        val vm = VoiceSettingsViewModel(voiceRepository, prompts, page)
+        val vm = VoiceSettingsViewModel(voiceRepository, prompts, page, chatDisplay)
         watch(vm.uiState)
         assertEquals(VoiceSettingsUiState.Loading, vm.uiState.value)
         voiceRepository.use(VoiceService.None)
@@ -85,7 +96,7 @@ class VoiceViewModelsTest {
 
     private fun TestScope.voicePage(saved: VoiceSettings = VoiceSettings(VoiceSetup(VoiceService.None))): VoiceSettingsViewModel {
         voiceRepository.use(VoiceService.None, saved)
-        return VoiceSettingsViewModel(voiceRepository, prompts, page).also { watch(it.uiState) }
+        return VoiceSettingsViewModel(voiceRepository, prompts, page, chatDisplay).also { watch(it.uiState) }
     }
 
     private val VoiceSettingsViewModel.content get() = uiState.value as VoiceSettingsUiState.Content
@@ -94,6 +105,17 @@ class VoiceViewModelsTest {
     fun `the Tone prompt is there only for a voice that follows directions`() = runTest(dispatcher) {
         assertEquals(false, voicePage().content.hasTonePrompt)
         assertEquals(true, voicePage(VoiceSettings(VoiceSetup(VoiceService.None), canDirect = true)).content.hasTonePrompt)
+    }
+
+    @Test
+    fun `the switch for emotions is there for a voice that can act, and stays while it is on`() = runTest(dispatcher) {
+        val acting = VoiceSettings(VoiceSetup(VoiceService.None), canAct = true)
+        assertNull(voicePage().content.showsEmotions)
+        val vm = voicePage(acting)
+        assertEquals(false, vm.content.showsEmotions)
+        vm.setShowsEmotions(true)
+        assertEquals(true, vm.content.showsEmotions)
+        assertEquals(true, voicePage().content.showsEmotions)
     }
 
     @Test
@@ -495,7 +517,7 @@ class VoiceViewModelsTest {
     @Test
     fun `the Voice page reads the voices again once another service is in use`() = runTest(dispatcher) {
         val ofKokoro = Voices(listOf(Voice("bm_lewis", 1, "British, male", name = "Lewis")))
-        val vm = VoiceSettingsViewModel(voiceRepository, prompts, page)
+        val vm = VoiceSettingsViewModel(voiceRepository, prompts, page, chatDisplay)
         watch(vm.uiState)
         assertEquals(1, voiceRepository.loads)
         voiceRepository.ofService = ofKokoro

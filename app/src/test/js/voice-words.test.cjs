@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { pageWith } = require('./page.cjs');
 
-const { readAloud, withoutMarks, secondsFor } = pageWith('voice-words.js').__ttVoiceWords;
+const { readAloud, withoutMarks, withLabels, secondsFor } = pageWith('voice-words.js').__ttVoiceWords;
 const ACTING = { sounds: { laughs: '[laughs]', sighs: '[sighs]' }, directions: false, name: 'Kai Reed' };
 
 test('actions, formatting, code, links and HTML are not read aloud', () => {
@@ -56,4 +56,17 @@ test('the length shown before there is audio', () => {
     assert.equal(secondsFor('a'.repeat(150)), 10);
     assert.equal(secondsFor('你好你好你好你好你好'), 2);
     assert.equal(secondsFor(''), 1);
+});
+
+test('the marks of a text are shown where they stand, only those the voice in use is given', () => {
+    const shown = (text, acting) => {
+        const { text: marked, labels } = withLabels(text, acting);
+        return marked.replace(/[\ue000-\uf8ff]/g, (standIn) => `<${labels[standIn]}>`);
+    };
+    const text = '[softly] Hey. *[relieved]* You [Laughing] made it `[laughs]`.';
+    const all = '<softly> Hey. *<relieved>* You <Laughing> made it `[laughs]`.';
+    assert.equal(shown(text, null), all);
+    assert.equal(shown(text, { ...ACTING, directions: true }), all);
+    assert.equal(shown(text, ACTING), 'Hey. You <Laughing> made it `[laughs]`.');
+    assert.equal(shown('Hey [softly] you', ACTING), 'Hey you');
 });

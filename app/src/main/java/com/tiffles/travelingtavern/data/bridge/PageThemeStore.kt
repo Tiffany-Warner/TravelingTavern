@@ -4,7 +4,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * The app's theme colors, text size and visual novel mode for the clean chat layout, set by the app shell whenever they
+ * The app's theme colors, text size, shown emotions and visual novel mode for the clean chat layout, set by the app shell whenever they
  * change and re-sent to the page after every load. Main thread only.
  */
 @Singleton
@@ -13,6 +13,9 @@ class PageThemeStore @Inject constructor() {
 
     /** What the size of messages' text is multiplied by; null until the saved choice has been read. */
     var textScale: Double? = null
+
+    /** The marks for laughs and moods show in a voice note's text; null until the saved choice has been read. */
+    var showsEmotions: Boolean? = null
 
     /** Visual novel mode's look; null while the page looks as without it. */
     var visualNovel: PageVisualNovel? = null

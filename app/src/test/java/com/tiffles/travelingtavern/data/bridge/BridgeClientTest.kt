@@ -231,10 +231,11 @@ class BridgeClientTest {
         client.setCleanMode(true)
         client.setPageTheme(PageTheme(dark = true, colors = emptyMap()))
         client.setTextScale(1.2)
+        client.setShowEmotions(true)
         client.setVisualNovel(PageVisualNovel(immersion = false, full = false, top = 200, tint = "#252525"))
 
         coVerify(exactly = 0) { gate.check(any()) }
-        assertTrue(scriptsRun().size == 5)
+        assertTrue(scriptsRun().size == 6)
     }
 
     @Test

@@ -21,6 +21,7 @@ import com.tiffles.travelingtavern.domain.model.voice.TextService
 import com.tiffles.travelingtavern.domain.model.voice.Voice
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.ui.chat.prompts.nameRes
+import com.tiffles.travelingtavern.ui.components.SwitchRow
 import com.tiffles.travelingtavern.ui.settings.voice.components.nameRes
 import com.tiffles.travelingtavern.ui.settings.voice.components.voiceLabel
 import com.tiffles.travelingtavern.ui.settings.memorybooks.components.ValueRow
@@ -37,6 +38,7 @@ data class VoiceSettingsActions(
     val onOpenDefaultVoice: () -> Unit = {},
     val onOpenYourVoice: () -> Unit = {},
     val onOpenPrompt: (AppPromptKind) -> Unit = {},
+    val onShowEmotions: (Boolean) -> Unit = {},
     val serverError: VoiceServerErrorActions = VoiceServerErrorActions()
 )
 
@@ -62,6 +64,7 @@ fun VoiceSettingsScreen(
             onOpenDefaultVoice = onOpenDefaultVoice,
             onOpenYourVoice = onOpenYourVoice,
             onOpenPrompt = onOpenPrompt,
+            onShowEmotions = viewModel::setShowsEmotions,
             serverError = VoiceServerErrorActions(viewModel::retry, onOpenServerSettings, onOpenFullSillyTavern)
         )
     )
@@ -80,7 +83,7 @@ fun VoiceSettingsContent(uiState: VoiceSettingsUiState, actions: VoiceSettingsAc
     }
 }
 
-/** Default voice shows only once there are voices to pick from, the Tone prompt only for a voice that follows it. */
+/** Default voice shows only once there are voices to pick from, the Tone prompt only for a voice that follows it, the switch for emotions for one that can act. */
 @Composable
 private fun Rows(state: VoiceSettingsUiState.Content, actions: VoiceSettingsActions) {
     val isSetUp = state.service != VoiceService.None
@@ -108,6 +111,15 @@ private fun Rows(state: VoiceSettingsUiState.Content, actions: VoiceSettingsActi
     )
     PromptRow(AppPromptKind.VoiceNote, state.editedPrompts, actions.onOpenPrompt)
     if (state.hasTonePrompt) PromptRow(AppPromptKind.Tone, state.editedPrompts, actions.onOpenPrompt)
+    if (state.showsEmotions != null) {
+        SwitchRow(
+            label = stringResource(R.string.voice_show_emotions),
+            checked = state.showsEmotions,
+            onCheckedChange = actions.onShowEmotions,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            supporting = stringResource(R.string.voice_show_emotions_line)
+        )
+    }
 }
 
 @Composable
@@ -134,6 +146,7 @@ private fun VoiceSettingsPreview() {
                 default = Voice("kore", 1, "", name = "Kore"),
                 toText = TextService.Groq,
                 hasTonePrompt = true,
+                showsEmotions = true,
                 editedPrompts = setOf(AppPromptKind.VoiceNote)
             ),
             VoiceSettingsActions()

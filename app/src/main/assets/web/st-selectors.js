@@ -273,6 +273,8 @@
             edited: 'MESSAGE_EDITED',
             /** A message's text in its card. */
             messageText: '.mes_text',
+            /** message.extra: a text to draw in place of the message's own (translations). */
+            displayText: 'display_text',
             /** script.js: what the Send button does, with the text in its box. Resolves when the reply is over. */
             send: 'sendTextareaMessage',
             /** chat_metadata: the chat this one is a branch or checkpoint of. message.extra: the ones made from that message. */

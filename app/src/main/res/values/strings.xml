@@ -477,7 +477,9 @@
     <string name="voice_note_info_once">It\'s used for that one reply only and never shows up in the chat.</string>
     <string name="voice_tone_prompt">Tone prompt</string>
     <string name="voice_tone_info_what">When a character answers with a voice note, this goes to the AI together with the voice note prompt. It asks for short notes in brackets, such as [softly] or [laughs], that tell the voice how to say it.</string>
-    <string name="voice_tone_info_gone">The voice acts them out. They\'re taken out of the chat, so you don\'t see them and the AI doesn\'t pick them up as a habit.</string>
+    <string name="voice_tone_info_gone">The voice acts them out. They\'re taken out of the chat, so the AI doesn\'t pick them up as a habit. To see them in a voice note\'s text, turn on Show added emotions in Settings → Voice.</string>
+    <string name="voice_show_emotions">Show added emotions</string>
+    <string name="voice_show_emotions_line">See the laughs and moods your AI adds to a voice note. Only for voices that can act, such as ElevenLabs with Most natural.</string>
     <string name="scene_info_note">In SillyTavern: an in-chat injection at depth 0, as System.</string>
     <string name="chat_send">Send</string>
     <string name="chat_edit_title">Editing message</string>

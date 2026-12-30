@@ -66,6 +66,8 @@ class ChatDisplayViewModelTest {
         override fun chooseTextSize(size: MessageTextSize) {
             textSize.value = size
         }
+        override val showsEmotions = MutableStateFlow<Boolean?>(false)
+        override fun setShowsEmotions(isOn: Boolean) = Unit
     }
 
     private val savedState = SavedStateHandle(mapOf(Routes.FullScreen.ChatDisplay.ARG_CHARACTER_ID to "Ivy.png"))

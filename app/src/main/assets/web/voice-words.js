@@ -65,13 +65,13 @@
 
     /**
      * [text] without its marks and the spaces and empty lines they leave behind. Everything else stays as it is, actions
-     * between stars too.
+     * between stars too. [isKept], asked with the sound of each mark or null: that one stays.
      */
-    function withoutMarks(text) {
+    function withoutMarks(text, isKept) {
         const mark = String.fromCharCode(FIRST_STAND_IN);
         // It can't be told from a mark then.
         if (text.indexOf(mark) >= 0) return text;
-        const marked = replaceMarks(text, function () { return mark; });
+        const marked = replaceMarks(text, function (part, sound) { return isKept && isKept(sound) ? part : mark; });
         if (marked === text) return text;
         const lines = [];
         let isAfterGap = false;
@@ -89,6 +89,23 @@
         // The empty lines before a mark that was all there was after them.
         const end = /\s*$/.exec(marked)[0];
         return marked.trimEnd().slice(-1) === mark ? lines.join('\n').trimEnd() + end : lines.join('\n');
+    }
+
+    /**
+     * [text] with a stand-in character for each mark, to show the marks where they are: `{ text, labels }`, with what each says
+     * by its stand-in. [acting], as in [readAloud]: a mark that voice isn't given is left out. Null: all are there.
+     */
+    function withLabels(text, acting) {
+        const labels = {};
+        const given = !acting || acting.directions ? text : withoutMarks(text, function (sound) { return !!sound && !!acting.sounds[sound]; });
+        const marked = replaceMarks(given, function (mark) {
+            const count = Object.keys(labels).length;
+            if (count >= MAX_STAND_INS) return '';
+            const standIn = String.fromCharCode(FIRST_STAND_IN + count);
+            labels[standIn] = mark.slice(1, -1).trim();
+            return standIn;
+        });
+        return { text: marked, labels: labels };
     }
 
     /**
@@ -432,5 +449,5 @@
         return Math.max(1, syllables / SYLLABLES_PER_SECOND + (Array.from(words).length - syllables) / CHARS_PER_SECOND);
     }
 
-    window.__ttVoiceWords = { readAloud: readAloud, withoutMarks: withoutMarks, secondsFor: secondsFor };
+    window.__ttVoiceWords = { readAloud: readAloud, withoutMarks: withoutMarks, withLabels: withLabels, secondsFor: secondsFor };
 })();

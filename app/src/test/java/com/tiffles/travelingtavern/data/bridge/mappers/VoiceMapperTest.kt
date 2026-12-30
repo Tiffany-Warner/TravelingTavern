@@ -63,6 +63,7 @@ class VoiceMapperTest {
             otherKeyAddress = "key address",
             everyone = "a",
             characters = mapOf("Theo.png" to "b"),
+            canAct = true,
             canDirect = true,
             answersInVoice = listOf("Theo.png")
         )
@@ -72,6 +73,7 @@ class VoiceMapperTest {
             hasElevenLabsKey = true,
             hasOpenRouterKey = false,
             otherKeyAddress = "key address",
+            canAct = true,
             canDirect = true,
             answersInVoice = setOf("Theo.png")
         )

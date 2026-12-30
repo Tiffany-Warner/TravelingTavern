@@ -13,4 +13,10 @@ interface ChatDisplayRepository {
      * gone; of several quick picks the last one wins.
      */
     fun chooseTextSize(size: MessageTextSize)
+
+    /** The laughs and moods the AI adds to a voice note show in its text; null until the saved choice has been read. */
+    val showsEmotions: StateFlow<Boolean?>
+
+    /** Saves [isOn], then uses it, like [chooseTextSize]. */
+    fun setShowsEmotions(isOn: Boolean)
 }

@@ -93,6 +93,8 @@ fun SillyTavernWebView(
     LaunchedEffect(pageTheme) { viewModel.setPageTheme(pageTheme) }
     val textSize by viewModel.textSize.collectAsStateWithLifecycle()
     LaunchedEffect(textSize) { textSize?.let(viewModel::setTextSize) }
+    val showsEmotions by viewModel.showsEmotions.collectAsStateWithLifecycle()
+    LaunchedEffect(showsEmotions) { showsEmotions?.let(viewModel::setShowEmotions) }
     LaunchedEffect(cleanMode) { viewModel.setCleanMode(cleanMode) }
     val sized = if (revealed) modifier.fillMaxSize().imePadding() else modifier.fillMaxSize()
 

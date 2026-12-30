@@ -88,6 +88,25 @@ class ChatDisplayRepositoryImplTest {
     }
 
     @Test
+    fun `emotions show only once that was turned on, and stay as they are when it can't be saved`() = runTest {
+        val store = FakeDataStore()
+        val repository = started(store)
+        assertEquals(false, repository.showsEmotions.value)
+
+        repository.setShowsEmotions(true)
+        advanceUntilIdle()
+        assertEquals(true, repository.showsEmotions.value)
+        assertEquals(true, started(store).showsEmotions.value)
+
+        store.failWrites = true
+        repository.setShowsEmotions(false)
+        advanceUntilIdle()
+        assertEquals(true, repository.showsEmotions.value)
+        store.failReads = true
+        assertEquals(false, started(store).showsEmotions.value)
+    }
+
+    @Test
     fun `of quick picks the last one wins`() = runTest {
         val store = FakeDataStore()
         val repository = started(store)
