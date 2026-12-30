@@ -91,6 +91,7 @@ import com.tiffles.travelingtavern.ui.characters.pictures.looks.CharacterLooksSc
 import com.tiffles.travelingtavern.ui.chat.visualnovel.ChatStages
 import com.tiffles.travelingtavern.ui.chat.visualnovel.ChatTypingEffect
 import com.tiffles.travelingtavern.ui.chat.visualnovel.VisualNovelPicture
+import com.tiffles.travelingtavern.ui.components.EditorConnection
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookDetailScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebookEntryScreen
 import com.tiffles.travelingtavern.ui.lorebooks.LorebooksScreen
@@ -473,7 +474,8 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onOpenEditor = { kind -> navController.navigate(Routes.FullScreen.AppPrompt.create(kind.name)) }
         )
     }
-    coveringComposable(
+    editorComposable(
+        navController,
         Routes.FullScreen.AppPrompt.ROUTE,
         arguments = listOf(navArgument(Routes.FullScreen.AppPrompt.ARG_KIND) { type = NavType.StringType })
     ) { entry ->
@@ -545,7 +547,8 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
         )
     }
-    coveringComposable(
+    editorComposable(
+        navController,
         route = Routes.FullScreen.MemoryEditor.ROUTE,
         arguments = listOf(
             navArgument(Routes.FullScreen.MemoryEditor.ARG_BOOK) { type = NavType.StringType },
@@ -576,7 +579,8 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) }
         )
     }
-    coveringComposable(
+    editorComposable(
+        navController,
         Routes.FullScreen.MemoryBooksProfile.ROUTE,
         arguments = listOf(
             navArgument(Routes.FullScreen.MemoryBooksProfile.ARG_MODE) { type = NavType.StringType },
@@ -597,7 +601,8 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) }
         )
     }
-    coveringComposable(
+    editorComposable(
+        navController,
         Routes.FullScreen.MemoryPrompt.ROUTE,
         arguments = listOf(
             navArgument(Routes.FullScreen.MemoryPrompt.ARG_NEW) { type = NavType.BoolType },
@@ -625,7 +630,8 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) }
         )
     }
-    coveringComposable(
+    editorComposable(
+        navController,
         Routes.FullScreen.SidePrompt.ROUTE,
         arguments = listOf(navArgument(Routes.FullScreen.SidePrompt.ARG_KEY) { type = NavType.StringType })
     ) { entry ->
@@ -651,7 +657,7 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
         )
     }
-    coveringComposable(Routes.FullScreen.CREATE_CHARACTER) { entry ->
+    editorComposable(navController, Routes.FullScreen.CREATE_CHARACTER) { entry ->
         CreateCharacterScreen(
             onClose = { navController.popIfTop(entry) },
             onCreated = { characterId -> navController.openCreatedCharacterChat(characterId, Routes.FullScreen.CREATE_CHARACTER) },
@@ -664,7 +670,8 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onOpenVoice = { characterId -> navController.navigate(Routes.FullScreen.VoicePick.create(characterId)) }
         )
     }
-    coveringComposable(
+    editorComposable(
+        navController,
         route = Routes.FullScreen.EditCharacter.ROUTE,
         arguments = listOf(
             navArgument(Routes.FullScreen.EditCharacter.ARG_CHARACTER_ID) { type = NavType.StringType },
@@ -887,7 +894,8 @@ private fun NavGraphBuilder.personaDestinations(navController: NavHostController
             onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
         )
     }
-    coveringComposable(
+    editorComposable(
+        navController,
         route = Routes.FullScreen.PersonaEditor.ROUTE,
         arguments = listOf(
             navArgument(Routes.FullScreen.PersonaEditor.ARG_AVATAR_ID) {
@@ -917,7 +925,8 @@ private fun NavGraphBuilder.lorebookDestinations(navController: NavHostControlle
             onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
         )
     }
-    coveringComposable(
+    editorComposable(
+        navController,
         route = Routes.FullScreen.LorebookEntry.ROUTE,
         arguments = listOf(
             navArgument(Routes.FullScreen.LorebookEntry.ARG_NAME) { type = NavType.StringType },
@@ -994,6 +1003,19 @@ private fun NavGraphBuilder.coveringComposable(
             content(entry)
         }
     }
+}
+
+/** A [coveringComposable] with something to type in: it says when SillyTavern's page couldn't be loaded, and can load it again. */
+private fun NavGraphBuilder.editorComposable(
+    navController: NavHostController,
+    route: String,
+    arguments: List<NamedNavArgument> = emptyList(),
+    content: @Composable (NavBackStackEntry) -> Unit
+) = coveringComposable(route, arguments) { entry ->
+    EditorConnection(
+        onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) },
+        onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+    ) { content(entry) }
 }
 
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.leavesConnect() =
