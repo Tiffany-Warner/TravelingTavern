@@ -82,21 +82,22 @@ Enough about me. Let's talk about what TravelingTavern does and what's still pla
 
 | | Feature | What it does |
 |:-:|---|---|
-| ✅ | **Chats** | Your recent conversations, newest first, with avatars and previews. Long press to hide a chat (app only) or delete it |
-| ✅ | **Chat** | Message cards over the chat's background. Regenerate, Continue and swipes under the latest message; tap any message to copy, edit, branch, hide or delete. Write for me, new chat, delete and restart |
+| ✅ | **Chats** | Your recent conversations, newest first, with avatars and previews. Long press to hide a chat (app only) or delete it, and its lorebook too if you like (only when nothing else uses it) |
+| ✅ | **Chat** | Message cards over the chat's background. Regenerate, Continue and swipes under the latest message; tap any message to copy, edit, branch, hide or delete. The wand in the message box writes a message as you. Coming back to the app leaves you where you were reading. Pick the text size in **⋮ → Chat display** |
+| ✅ | **Visual novel mode** | Tap the smiley in a chat, and the character's picture fills the screen behind it. Add pictures for their emotions in **Edit character → ⋮ → Expressions**, one by one or from a ZIP file, and their expression changes with the mood of each reply. SillyTavern works out the mood on your computer, so it costs nothing (the first time, it downloads about 70 MB). Pick how it looks in **⋮ → Chat display** |
 | ✅ | **Characters** | Your library as a portrait grid, with search. Tap **+** to create or import a character; long press to edit or delete one |
 | ✅ | **Character creator** | Every part of a character on one form, with token estimates and Draft with AI. Or import a character card |
 | ✅ | **Personas** | Tap the chip with your persona's name under the message box to switch persona for that chat, or create, edit and delete personas |
-| ✅ | **Lorebooks** | Search, filter, create, import and delete lorebooks, edit their entries, and tie a lorebook to a character or a chat |
+| ✅ | **Lorebooks** | Search, filter, create, import, clear and delete lorebooks, edit their entries, and tie a lorebook to a character or a chat |
 | ✅ | **Memory Books** | Make, review and edit memories, sum up several of them in one shorter entry, and set up how they're made. Needs the [Memory Books extension](#recommended) |
 | ✅ | **Continue in a new chat** | Start a fresh chat with a first message you write, or one of their greetings. The character keeps the memories from the old one, which stays as it is. The memories need the [Memory Books extension](#recommended) |
 | ✅ | **Real time** | Characters who know the real day and time, in the city where they live, and how long you've been away: **Chat → ⋮ → Real time**, one switch per character. You can edit what they do with it |
 | ✅ | **Scene** | Tap **Scene** under a chat. **Mind read** shows what the character is secretly thinking, **Stir things up** makes something unexpected happen, and **Their side** retells the last scene the way the character saw it. You can edit all three prompts |
-| ✅ | **Voice notes** | Tap the microphone next to the message box to send one, and listen to it before you send it. Set up character voices in **Settings → Voice** and get one back with **Scene → Voice note**. Works free with your phone's own voices and speech recognition (which may use the internet), free with Kokoro on your computer, or with a service like ElevenLabs. The chat AI only gets the text, never your recording. If you pick a voice service to turn your recordings into text, that service gets them |
+| ✅ | **Voice notes** | Tap the microphone next to the message box to send one, and listen to it before you send it. Set up character voices in **Settings → Voice** and get one back with **Scene → Voice note**, or turn on **Auto voice notes** in the chat's ⋮ menu and they answer yours with one. Works free with your phone's own voices and speech recognition (which may use the internet), free with Kokoro on your computer, or with a service like ElevenLabs. The chat AI only gets the text, never your recording. If you pick a voice service to turn your recordings into text, that service gets them |
 | ✅ | **Voices that act** | Voice notes are tuned for ElevenLabs' Eleven v4 model. Your chat AI adds directions that fit the scene, like [softly], [teasing] or [laughs], and the voice acts them out. You hear them, but they stay out of the chat. Choose ElevenLabs with **Most natural** to get this. Some OpenRouter voices can do it too; phone voices, Kokoro and the rest just read the words |
-| ✅ | **Pictures** | **Scene → Picture** makes a selfie, a picture of the scene, or one you describe. Tap a picture to see it large, save it, or change it and make another. Set it up in **Settings → Image generation** with OpenRouter, Google AI Studio, or whatever SillyTavern's Image Generation uses. The service may charge for each picture. Needs SillyTavern 1.19.1 or newer |
+| ✅ | **Pictures** | Tap the picture icon at the top of a chat, then **Make a picture**: a selfie, the scene, or one you describe. With **Auto-offer pictures** on in the chat's ⋮ menu, a button shows up when you ask for one in the chat. Tap a picture to see it large, save it, or change it and make another. Set it up in **Settings → Image generation** with OpenRouter, Google AI Studio, or whatever SillyTavern's Image Generation uses. The service may charge for each picture. Needs SillyTavern 1.19.1 or newer |
 | ✅ | **Portraits** | Make a character's own picture: describe it, or have your chat AI write that for you, then crop it like a photo |
-| ✅ | **Gallery** | All pictures of a character in one place: **Gallery** in a chat's ⋮ menu or in Edit character's. Tap one to see it large, swipe to the next, save, copy or delete it |
+| ✅ | **Gallery** | All pictures of a character in one place: the picture icon at the top of a chat, or **Edit character → ⋮ → Gallery**. Tap one to see it large, swipe to the next, save, copy or delete it |
 | ✅ | **API connections** | Pick a source, add your key, choose a model and connect. Save setups as connection profiles |
 | ✅ | **Presets** | Import a preset, switch between yours, and rename them. Chat Completion only: Text Completion presets are in full SillyTavern |
 | ✅ | **Full SillyTavern** | **Settings → Open full SillyTavern** shows SillyTavern's own interface for everything the app doesn't have a screen for yet |
@@ -104,7 +105,6 @@ Enough about me. Let's talk about what TravelingTavern does and what's still pla
 | ✅ | **Lighter chat saving** | Long chats are compressed when they save, so sending a message is faster on slow mobile data. Nothing to set up |
 | ✅ | **More than one server** | Switch between SillyTavern servers anytime in **Settings → Server** |
 | ✅ | **Appearance** | Light, dark or the same as your phone, in **Settings → Appearance** |
-| 🔜 | **Visual novel mode** | The character's picture fills the screen and their expression changes with the mood of each reply. One tap in the chat turns it on or off |
 | 🔜 | **Vibes** | Pick how a chat feels (gentle, cozy, gritty…) without knowing what a model or preset is |
 | 🔜 | **Proactive messages and reminders** | Characters reach out when the app is closed |
 | 🔜 | **Voice calls** | Hands-free calls with your characters |
@@ -121,7 +121,7 @@ Your phone (TravelingTavern)  ──── your network ────  Your compu
 
 The app shows your real SillyTavern inside it. Your characters, chats, settings and extensions all stay in SillyTavern. SillyTavern still puts together the prompt for your replies and saves your chats, and the app never keeps its own copy of them.
 
-Some features do add to what the AI gets. **Scene**, **Real time** and **Voice notes** add a hidden note to a reply's prompt, and **Draft with AI** and **Pictures** send their own requests through SillyTavern. They only do that when you use them, and you can edit the prompts for Scene, Real time, voice notes and pictures in the app.
+Some features do add to what the AI gets. **Scene**, **Real time**, **Voice notes** and the wand add a hidden note to the prompt, and **Draft with AI** and **Pictures** send their own requests through SillyTavern. They only do that when you use them, and you can edit the prompts for Scene, Real time, the wand, voice notes and pictures in the app.
 
 SillyTavern keeps running on your computer, so the computer has to be on whenever you use the app.
 
