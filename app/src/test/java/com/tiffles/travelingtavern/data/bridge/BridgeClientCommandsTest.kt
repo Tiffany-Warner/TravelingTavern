@@ -276,6 +276,7 @@ class BridgeClientCommandsTest {
             Command("""requestGallery("r","kai.png")""", CommandOrigin.Return) { requestGallery("r", "kai.png") },
             tap("""deleteFromGallery("r","/one.png")""") { deleteFromGallery("r", "/one.png") },
             Command("""requestExpressions("r","kai.png")""", CommandOrigin.Return) { requestExpressions("r", "kai.png") },
+            tap("""requestExpressionsNamed("r","Kai")""") { requestExpressionsNamed("r", "Kai") },
             tap("""addExpression("r","kai.png","joy",300)""") { addExpression("r", "kai.png", "joy", 300) { true } },
             tap("""removeExpression("r","kai.png","joy",["/a.png","/b.png"])""") { removeExpression("r", "kai.png", "joy", listOf("/a.png", "/b.png")) },
             free("""watchEmotion({"characterId":"kai.png","isReady":true})""") { watchEmotion("kai.png", isReady = true) },

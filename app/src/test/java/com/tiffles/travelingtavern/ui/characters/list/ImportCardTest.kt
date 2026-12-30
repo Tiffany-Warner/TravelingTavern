@@ -107,4 +107,20 @@ class ImportCardTest {
         assertEquals(emptyList<String>(), opened)
         assertNull(step)
     }
+
+    @Test
+    fun `a card that would replace expression pictures asks first, and Import anyway sends the same file`() = runTest {
+        collect()
+        viewModel.importCard("content://a")
+        importer.end.complete(CardImportResult.ReplacesExpressions("Mira"))
+        assertEquals(AddCharacterStep.ReplacesExpressions("content://a", "Mira"), step)
+        assertEquals(emptyList<String>(), importer.replacing)
+
+        importer.end = CompletableDeferred()
+        viewModel.importAnyway()
+        assertEquals(AddCharacterStep.Importing, step)
+        importer.end.complete(CardImportResult.Imported("Mira1.png"))
+        assertEquals(listOf("content://a"), importer.replacing)
+        assertEquals(listOf("Mira1.png"), opened)
+    }
 }

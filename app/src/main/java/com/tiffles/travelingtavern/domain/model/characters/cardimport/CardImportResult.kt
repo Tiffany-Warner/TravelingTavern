@@ -6,6 +6,12 @@ sealed interface CardImportResult {
     /** SillyTavern added [characterId] (its avatar file name). */
     data class Imported(val characterId: String) : CardImportResult
 
+    /**
+     * Nothing was sent yet: the card brings expression pictures for a character called [name], and SillyTavern has some under
+     * that name already, which they would replace.
+     */
+    data class ReplacesExpressions(val name: String) : CardImportResult
+
     data class Failed(val failure: CardImportFailure) : CardImportResult
 }
 

@@ -9,7 +9,11 @@ class FakeCharacterImportRepository : CharacterImportRepository {
     val imported = mutableListOf<String>()
     var end = CompletableDeferred<CardImportResult>()
 
-    override suspend fun importCard(uri: String): CardImportResult {
+    /** Those that may replace expression pictures. */
+    val replacing = mutableListOf<String>()
+
+    override suspend fun importCard(uri: String, replaceExpressions: Boolean): CardImportResult {
+        if (replaceExpressions) replacing += uri
         imported += uri
         return end.await()
     }

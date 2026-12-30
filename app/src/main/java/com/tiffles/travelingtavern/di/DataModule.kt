@@ -76,7 +76,9 @@ import com.tiffles.travelingtavern.data.settings.PromptBackupStore
 import com.tiffles.travelingtavern.data.settings.PromptBackups
 import com.tiffles.travelingtavern.data.settings.settingsDataStore
 import com.tiffles.travelingtavern.data.media.CardFileReader
+import com.tiffles.travelingtavern.data.media.CharxReader
 import com.tiffles.travelingtavern.data.media.ContentCardFileReader
+import com.tiffles.travelingtavern.data.media.ZipCharxReader
 import com.tiffles.travelingtavern.data.repository.CharacterImportRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.LastingSavesImpl
 import com.tiffles.travelingtavern.data.repository.OwnVoiceNoteRepositoryImpl
@@ -216,6 +218,9 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindCardFileReader(impl: ContentCardFileReader): CardFileReader
+
+    @Binds
+    internal abstract fun bindCharxReader(impl: ZipCharxReader): CharxReader
 
     @Binds
     abstract fun bindLocalNetworkAccess(impl: AndroidLocalNetworkAccess): LocalNetworkAccess

@@ -129,12 +129,21 @@
          * `asksAi`.
          */
         function requestExpressions(requestId, id) {
+            answerList(requestId, function (ctx) { return folderFor(ctx, id); });
+        }
+
+        /** The same for the folder called [name], where SillyTavern puts the pictures that come with a card of that name. */
+        function requestExpressionsNamed(requestId, name) {
+            answerList(requestId, function () { return name; });
+        }
+
+        function answerList(requestId, folderIn) {
             answer('expressions', requestId, async function () {
                 // Not part of the limit: a rename can wait for an upload.
                 await keeping;
                 return window.__ttLimited(LIST_LIMIT_MS, new AbortController(), async function (signal) {
                     const ctx = kit.context();
-                    return { files: await read(ctx, folderFor(ctx, id), signal), asksAi: asksAi(ctx) };
+                    return { files: await read(ctx, folderIn(ctx), signal), asksAi: asksAi(ctx) };
                 });
             });
         }
@@ -229,7 +238,10 @@
 
         return {
             expressionPictures: { keepAfterRename: keepExpressions },
-            actions: { requestExpressions: requestExpressions, addExpression: addExpression, removeExpression: removeExpression },
+            actions: {
+                requestExpressions: requestExpressions, requestExpressionsNamed: requestExpressionsNamed,
+                addExpression: addExpression, removeExpression: removeExpression,
+            },
         };
     });
 })();

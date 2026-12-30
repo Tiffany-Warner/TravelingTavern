@@ -6,6 +6,7 @@ import com.tiffles.travelingtavern.data.bridge.BridgeMessage
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.data.media.CardFileReader
+import com.tiffles.travelingtavern.data.media.CharxReader
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.di.ApplicationScope
 import com.tiffles.travelingtavern.domain.model.characters.cardimport.CardFileRules
@@ -44,6 +45,7 @@ class CharacterImportRepositoryImpl @Inject constructor(
     private val client: BridgeClient,
     private val lease: LeaseStateStore,
     private val files: CardFileReader,
+    private val charx: CharxReader,
     @param:ApplicationScope private val scope: CoroutineScope
 ) : CharacterImportRepository {
 
@@ -52,17 +54,40 @@ class CharacterImportRepositoryImpl @Inject constructor(
     /** One import at a time, with what is still to be found out after a cancelled one. */
     private val one = Mutex()
 
-    override suspend fun importCard(uri: String): CardImportResult {
-        val result = importChecked(uri)
-        Log.i(TAG, "Import ended: ${(result as? CardImportResult.Failed)?.failure ?: "imported"}")
+    override suspend fun importCard(uri: String, replaceExpressions: Boolean): CardImportResult {
+        val result = importChecked(uri, replaceExpressions)
+        val end = when (result) {
+            is CardImportResult.Imported -> "imported"
+            is CardImportResult.ReplacesExpressions -> "asks first"
+            is CardImportResult.Failed -> result.failure
+        }
+        Log.i(TAG, "Import ended: $end")
         return result
     }
 
-    private suspend fun importChecked(uri: String): CardImportResult {
+    private suspend fun importChecked(uri: String, replaceExpressions: Boolean): CardImportResult {
         val file = files.describe(uri) ?: return failed(CardImportFailure.Unreadable)
         val type = CardFileRules.typeOf(file.name) ?: return failed(CardImportFailure.WrongType)
         if ((file.size ?: 0) > CardFileRules.MAX_BYTES) return failed(CardImportFailure.TooBig)
+        if (type == CardFileRules.CHARX && !replaceExpressions) replacedExpressions(uri)?.let { return it }
         return one.withLock { import(uri, type) }
+    }
+
+    /** What keeps the card at [uri] from being sent: SillyTavern has expression pictures under its name, or can't say. Else null. */
+    private suspend fun replacedExpressions(uri: String): CardImportResult? {
+        val name = charx.expressionsFolder(uri) ?: return null
+        val requestId = newRequestId()
+        val answer = withTimeoutOrNull(READ_LIMIT) {
+            bridge.isReady.first { it }
+            bridge.messages.sendAndAwait({ client.requestExpressionsNamed(requestId, name) }) {
+                it is BridgeMessage.Expressions && it.requestId == requestId
+            }
+        } as BridgeMessage.Expressions?
+        return when {
+            answer?.ok != true -> failed(CardImportFailure.NothingAdded)
+            answer.files.isEmpty() -> null
+            else -> CardImportResult.ReplacesExpressions(name)
+        }
     }
 
     private suspend fun import(uri: String, type: String): CardImportResult {

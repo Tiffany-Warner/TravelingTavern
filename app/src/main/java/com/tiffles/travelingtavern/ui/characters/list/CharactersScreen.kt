@@ -129,6 +129,7 @@ fun CharactersScreen(
                     onCreateCharacter()
                 },
                 onChooseFile = filePicker,
+                onImportAnyway = viewModel::importAnyway,
                 onCancelImport = viewModel::cancelImport,
                 onDismiss = viewModel::onDismissAdd
             )

@@ -510,6 +510,10 @@ class BridgeClient @Inject constructor(
     suspend fun requestExpressions(requestId: String, characterId: String): Boolean =
         run(BridgeScript.call("requestExpressions", JsonPrimitive(requestId), JsonPrimitive(characterId)), CommandOrigin.Return)
 
+    /** The same for the folder of expression pictures called [name]. */
+    suspend fun requestExpressionsNamed(requestId: String, name: String): Boolean =
+        run(BridgeScript.call("requestExpressionsNamed", JsonPrimitive(requestId), JsonPrimitive(name)))
+
     /**
      * Adds the file handed over with [startImport] and [importPiece], [size] bytes long, as character [characterId]'s picture for
      * [emotion], once; one with that name is replaced. Answered by `expressionResult` tagged [requestId]; stopped by [cancelImport].

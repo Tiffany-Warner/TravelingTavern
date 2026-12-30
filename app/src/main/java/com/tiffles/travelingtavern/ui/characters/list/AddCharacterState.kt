@@ -7,6 +7,11 @@ sealed interface AddCharacterStep {
     /** Make a new one, or import a card. */
     data object Choosing : AddCharacterStep
     data object Importing : AddCharacterStep
+    /** The card at [uri] would replace expression pictures that SillyTavern has for a character called [name]. */
+    data class ReplacesExpressions(val uri: String, val name: String) : AddCharacterStep {
+        override fun toString() = "ReplacesExpressions"
+    }
+
     data class ImportFailed(val failure: CardImportFailure) : AddCharacterStep
 }
 
@@ -17,6 +22,7 @@ data class AddCharacterState(val step: AddCharacterStep? = null, val canImport: 
 data class AddCharacterEvents(
     val onMakeNew: () -> Unit = {},
     val onChooseFile: () -> Unit = {},
+    val onImportAnyway: () -> Unit = {},
     val onCancelImport: () -> Unit = {},
     val onDismiss: () -> Unit = {}
 )

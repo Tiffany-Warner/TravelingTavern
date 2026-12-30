@@ -43,7 +43,10 @@ class CharacterImportRepositoryImplTest {
     private val client: BridgeClient = mockk(relaxed = true)
     private val files = FakeFiles()
     private val scope = TestScope(UnconfinedTestDispatcher())
-    private val repository = CharacterImportRepositoryImpl(bridge, client, lease, files, scope.backgroundScope)
+    private val repository = CharacterImportRepositoryImpl(bridge, client, lease, files, { expressionsFolder }, scope.backgroundScope)
+
+    /** The folder of the expression pictures in the picked card; null for none. */
+    private var expressionsFolder: String? = null
 
     /** The characters on the server; null while they can't be read. */
     private var characters: List<String>? = listOf("Ash.png")
@@ -456,5 +459,24 @@ class CharacterImportRepositoryImplTest {
         coVerify(exactly = 1) { client.cancelImport(any()) }
         coVerify(exactly = 1) { client.requestCharacterIds(any()) }
         sends(0)
+    }
+
+    @Test
+    fun `a card with expression pictures is sent only when none are replaced, or the user said so`() = scope.runTest {
+        files.file = CardFile("Mira.charx", 4)
+        expressionsFolder = "Mira"
+        var listed = """"ok":true,"files":[{"path":"/characters/Mira/joy.png"}]"""
+        coEvery { client.requestExpressionsNamed(any(), "Mira") } answers { post("expressions", firstArg(), listed); true }
+
+        assertEquals(CardImportResult.ReplacesExpressions("Mira"), importing().await())
+        listed = """"ok":false,"error":"failed""""
+        assertEquals(failed(CardImportFailure.NothingAdded), importing().await())
+        coVerify(exactly = 0) { client.startImport(any(), any()) }
+
+        listed = """"ok":true,"files":[]"""
+        assertEquals(CardImportResult.Imported("Wren.png"), importing().await())
+        assertEquals(CardImportResult.Imported("Wren.png"), repository.importCard("content://card", replaceExpressions = true))
+        coVerify(exactly = 3) { client.requestExpressionsNamed(any(), any()) }
+        sends(2)
     }
 }

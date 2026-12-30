@@ -575,8 +575,8 @@ sealed interface BridgeMessage {
     data class GalleryDeleted(val requestId: String, val ok: Boolean) : BridgeMessage
 
     /**
-     * The answer to `requestExpressions`: every picture in a character's folder for expressions, as SillyTavern lists them, also those
-     * with other names. [error]: `noAnswer`, `login` or `failed`. [asksAi]: SillyTavern itself asks the chat's AI for emotions.
+     * The answer to `requestExpressions` and `requestExpressionsNamed`: every picture in a folder for expressions, as SillyTavern lists
+     * them, also those with other names. [error]: `noAnswer`, `login` or `failed`. [asksAi]: SillyTavern itself asks the chat's AI for emotions.
      * [toString] never shows the paths.
      */
     @Serializable

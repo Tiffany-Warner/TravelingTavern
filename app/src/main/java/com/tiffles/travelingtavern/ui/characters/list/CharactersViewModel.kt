@@ -200,15 +200,24 @@ class CharactersViewModel @Inject constructor(
     }
 
     /** The user picked the file behind [uri]. The one import at a time. */
-    fun importCard(uri: String) {
+    fun importCard(uri: String) = importCard(uri, replaceExpressions = false)
+
+    /** The user agreed that the card's expression pictures replace those of another character. */
+    fun importAnyway() {
+        val step = addStep.value as? AddCharacterStep.ReplacesExpressions ?: return
+        importCard(step.uri, replaceExpressions = true)
+    }
+
+    private fun importCard(uri: String, replaceExpressions: Boolean) {
         if (importJob?.isActive == true) return
         addStep.value = AddCharacterStep.Importing
         importJob = viewModelScope.launch {
-            when (val result = importer.importCard(uri)) {
+            when (val result = importer.importCard(uri, replaceExpressions)) {
                 is CardImportResult.Imported -> {
                     addStep.value = null
                     if (showing) _imported.send(result.characterId)
                 }
+                is CardImportResult.ReplacesExpressions -> addStep.value = AddCharacterStep.ReplacesExpressions(uri, result.name)
                 is CardImportResult.Failed -> addStep.value = AddCharacterStep.ImportFailed(result.failure)
             }
         }

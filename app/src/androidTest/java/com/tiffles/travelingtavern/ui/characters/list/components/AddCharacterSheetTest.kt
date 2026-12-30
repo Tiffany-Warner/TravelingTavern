@@ -44,6 +44,7 @@ class AddCharacterSheetTest {
                     AddCharacterEvents(
                         onMakeNew = { taps += "new" },
                         onChooseFile = { taps += "file" },
+                        onImportAnyway = { taps += "anyway" },
                         onCancelImport = { taps += "cancel" },
                         onDismiss = { taps += "dismiss" }
                     )
@@ -83,6 +84,17 @@ class AddCharacterSheetTest {
         composeRule.waitForIdle()
 
         assertEquals(listOf("cancel", "cancel"), taps)
+    }
+
+    @Test
+    fun aCardThatReplacesExpressionPicturesSaysSo_andCanBeImportedOrNot() {
+        show(AddCharacterStep.ReplacesExpressions("content://card", "Mira"))
+
+        composeRule.onNodeWithText("You already have some for Mira", substring = true).assertIsDisplayed()
+        tap(R.string.import_card_anyway)
+        tap(R.string.import_card_cancel)
+
+        assertEquals(listOf("anyway", "dismiss"), taps)
     }
 
     @Test
