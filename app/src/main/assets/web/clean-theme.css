@@ -148,6 +148,8 @@ body.tt-clean:not(.tt-has-bg) #bg1 {
 
 body.tt-clean #chat {
     max-height: none;
+    /* SillyTavern's line around the messages; its room stays. */
+    border-color: transparent;
     background: transparent;
     padding: 8px 16px 72px;
     box-sizing: border-box;
