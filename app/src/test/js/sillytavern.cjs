@@ -259,6 +259,13 @@ function makeSillyTavern(clock, server, events, dom) {
     const module = { get world_names() { return st.bookNames; }, get selected_world_info() { return st.globalBooks; }, get world_info() { return { charLore: st.charLore }; } };
     Object.assign(module, {
         worldInfoCache: cache,
+        /** SillyTavern's own editor: it keeps a copy of the lorebook it shows, and saves that whole. */
+        editor: { name: null, data: null },
+        async showInEditor(name) { module.editor = { name, data: await module.loadWorldInfo(name) }; },
+        changeInEditor(change) {
+            change(module.editor.data);
+            return module.saveWorldInfo(module.editor.name, module.editor.data, true);
+        },
         async updateWorldInfoList() {
             const response = await server.post('/api/settings/get', {});
             if (response.ok) st.bookNames = (await response.json()).world_names;
@@ -284,6 +291,7 @@ function makeSillyTavern(clock, server, events, dom) {
             if (st.bookNames.includes(name)) return false;
             await module.saveWorldInfo(name, { entries: {} }, true);
             await module.updateWorldInfoList();
+            await module.showInEditor(name);
             return true;
         },
         async deleteWorldInfo(name) {
@@ -439,7 +447,7 @@ function makeSillyTavern(clock, server, events, dom) {
             getRequestHeaders: () => ({}), getCurrentChatId: () => (open() ? open().chat : undefined),
             getCharacters, getOneCharacter, selectCharacterById, openCharacterChat, reloadCurrentChat, saveChat, saveMetadata: () => saveChat(),
             clearChat: async () => { $('#chat').children.slice().forEach((child) => child.remove()); }, printMessages: async () => draw(),
-            saveSettingsDebounced,
+            saveSettingsDebounced, reloadWorldInfoEditor: (name) => { if (module.editor.name === name) module.showInEditor(name); },
             stopGeneration: () => { if (reply) reply(); },
             async deleteMessage(id) {
                 chat.splice(id, 1);

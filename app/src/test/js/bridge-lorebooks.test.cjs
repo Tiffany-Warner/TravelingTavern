@@ -99,6 +99,30 @@ test('a new entry is added next to the others', async () => {
     assert.deepEqual(Object.values(app.server.books.Isles.entries).map((one) => one.comment), ['The cove', 'The reef', 'Fog']);
 });
 
+test("what the app saved stays when the same lorebook is changed in SillyTavern's own editor afterwards", async () => {
+    const app = await openBooks();
+    await app.ask('createLorebook', ['Tides']);
+    const entry = { uid: null, title: 'Ebb', keys: ['ebb'], content: 'Low water.', enabled: true };
+    await app.ask('saveLorebookEntry', ['Tides', entry]);
+    await app.ask('setLorebookPicture', ['Tides', { type: 'character', avatar: KAI }]);
+    app.st.module.changeInEditor((data) => { data.entries[1] = { uid: 1, comment: 'Flood' }; });
+    await app.wait(100);
+    assert.deepEqual(Object.values(app.server.books.Tides.entries).map((one) => one.comment), ['Ebb', 'Flood']);
+    assert.equal(app.server.books.Tides.extensions.travelingtavern.picture.avatar, KAI);
+
+    await app.ask('clearLorebookEntries', ['Tides', [0, 1]]);
+    app.st.module.changeInEditor((data) => { data.entries[2] = { uid: 2, comment: 'Slack' }; });
+    await app.wait(100);
+    assert.deepEqual(Object.keys(app.server.books.Tides.entries), ['2']);
+});
+
+test("a change in the app leaves SillyTavern's own editor alone when it shows another lorebook", async () => {
+    const app = await openBooks();
+    await app.ask('createLorebook', ['Tides']);
+    await app.ask('deleteLorebookEntry', ['Isles', 0]);
+    assert.equal(app.st.module.editor.name, 'Tides');
+});
+
 test('Delete removes that entry only', async () => {
     const app = await openBooks();
     assert.deepEqual(await app.ask('deleteLorebookEntry', ['Isles', 0]), OK);

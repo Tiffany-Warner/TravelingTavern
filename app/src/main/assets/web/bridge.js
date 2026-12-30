@@ -518,6 +518,7 @@
         await wi[W.module.save](name, data, true);
         evict(wi, [name]);
         const saved = await wi[W.module.load](name);
+        showInEditor(name);
         const ok = JSON.stringify(storedPicture(pictureOf(saved))) === JSON.stringify(wanted);
         return { result: ok ? 'ok' : 'notSaved', oldPhoto: oldPhoto };
     }
@@ -542,6 +543,18 @@
     function evict(wi, names) {
         const cache = wi[W.module.cache];
         names.forEach(function (name) { if (cache && cache.has(name)) cache.delete(name); });
+    }
+
+    /**
+     * Has SillyTavern's own editor read lorebook [name] again when it shows that one: its next save would otherwise
+     * write the lorebook as it was before the app's change. Never throws, as the change is already saved.
+     */
+    function showInEditor(name) {
+        try {
+            context()[S.context.reloadLorebookEditor](name);
+        } catch (e) {
+            postError('Lorebook editor reload failed: ' + e);
+        }
     }
 
     /** Names of new lorebooks that are being sent and may not be on the server's list yet, one per lorebook. */
@@ -800,6 +813,7 @@
             if (!isSaved) evict(wi, [name]);
         }
         if (!isSaved) throw new Error('Lorebook not saved');
+        showInEditor(name);
     }
 
     /** Whether lorebook [name] on the server is exactly [data]. Throws when it can't be read: that isn't a no. */
@@ -1233,6 +1247,7 @@
                 await wi[W.module.save](name, data, true);
                 evict(wi, [name]);
                 const saved = await wi[W.module.load](name);
+                showInEditor(name);
                 const left = saved && saved[W.entries];
                 const ok = !!left && !uids.some(function (uid) { return hasOwn(left, uid); });
                 postResult(requestId, ok, ok ? {} : { error: 'failed' });

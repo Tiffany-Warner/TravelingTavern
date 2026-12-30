@@ -84,6 +84,11 @@
             reloadCurrentChat: 'reloadCurrentChat',
             /** (id) deletes the whole message, swipes included; no popup without askConfirmation. */
             deleteMessage: 'deleteMessage',
+            /**
+             * (name) shows a lorebook as saved in SillyTavern's own editor, which keeps a copy of the selected one and
+             * saves that whole. Does nothing for a lorebook that isn't selected there. Verified in 1.19.1 and 1.20.1.
+             */
+            reloadLorebookEditor: 'reloadWorldInfoEditor',
             /** (id, message) draws a message's text again. */
             updateMessageBlock: 'updateMessageBlock',
             stopGeneration: 'stopGeneration',
