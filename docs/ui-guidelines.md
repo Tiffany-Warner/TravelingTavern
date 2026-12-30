@@ -71,6 +71,7 @@ The look is **quiet and simple**: neutral surfaces, one accent color, and the ch
 - **Primary action per screen:** one FAB or one filled button, never both
 - **Empty states:** one short sentence + one action button, no illustrations for now
 - **Errors:** inline banner at the top of the content ("Can't reach your server — Retry"), not dialogs. Connection status is not shown at all when things are working
+    - A page that began to load and isn't there after 30 seconds says "This is taking long.", with Retry and Server settings; the load goes on
     - An editor shows the banner above its form when SillyTavern's page couldn't be loaded (`EditorConnection`; a route made with `editorComposable` has it). Retry and Server settings leave the text as it is
     - A character's pictures (Expressions, Gallery, 1.15.4): Retry turns the banner into a quiet "Connecting…" with a small progress circle until the list is there or couldn't be read. While nothing answers, the list is read again by itself after 5, 10, 20 and then every 30 seconds, only while the page shows and never during a change; the banner goes as soon as an answer comes. Both pages use `PicturesReader`
 - **Sheets over dialogs** for choices (e.g. a chat's Rename / Hide / Delete)

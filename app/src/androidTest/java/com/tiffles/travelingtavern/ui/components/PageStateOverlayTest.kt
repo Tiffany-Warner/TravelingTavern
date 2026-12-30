@@ -45,6 +45,26 @@ class PageStateOverlayTest {
     }
 
     @Test
+    fun aSlowPageOffersRetryAndServerSettings() {
+        val tapped = mutableListOf<String>()
+        composeRule.setContent {
+            TravelingTavernTheme {
+                PageStateOverlay(
+                    pageState = PageState.Error(PageError.Slow),
+                    onRetry = { tapped += "retry" },
+                    onOpenServerSettings = { tapped += "settings" },
+                    onOpenFullSillyTavern = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(string(R.string.page_slow)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.webview_retry)).performClick()
+        composeRule.onNodeWithText(string(R.string.webview_server_settings)).performClick()
+        assertEquals(listOf("retry", "settings"), tapped)
+    }
+
+    @Test
     fun setupNeededOffersOnlyFullSillyTavern() {
         var opened = false
         composeRule.setContent {

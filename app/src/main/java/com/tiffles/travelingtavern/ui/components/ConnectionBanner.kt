@@ -51,7 +51,7 @@ private fun BannerAction(
     when (error) {
         // Tailscale may just be off (Retry), or the saved address may be wrong — e.g. the
         // server's IP changed — and Server settings is the only way to change it.
-        PageError.Unreachable -> Row {
+        PageError.Unreachable, PageError.Slow -> Row {
             TextButton(onClick = onRetry) { Text(stringResource(R.string.webview_retry)) }
             TextButton(onClick = onOpenServerSettings) { Text(stringResource(R.string.webview_server_settings)) }
         }
@@ -94,6 +94,7 @@ private fun PageError.bannerText(): String = when (this) {
     PageError.WebViewOutdated -> stringResource(R.string.webview_error_outdated)
     PageError.SignInRequired -> stringResource(R.string.banner_sign_in)
     PageError.NotStarted -> stringResource(R.string.banner_not_started)
+    PageError.Slow -> stringResource(R.string.page_slow)
     PageError.SetupNeeded -> stringResource(R.string.setup_needed)
 }
 

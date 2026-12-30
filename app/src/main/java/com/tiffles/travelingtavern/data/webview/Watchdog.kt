@@ -42,7 +42,8 @@ class Watchdog(
         val LOAD_TIMEOUT = 15.seconds
 
         /**
-         * How long a page that loaded on the saved server has to start SillyTavern (the bridge
+         * How long a page that began to show has to finish loading, and then how long one that loaded on the
+         * saved server has to start SillyTavern (the bridge
          * reports `ready`) before the app shows an error instead of spinning forever. `ready` came
          * about 3 s after the page finished on the emulator: a wide margin for a slow phone.
          */

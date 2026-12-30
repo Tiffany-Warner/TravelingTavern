@@ -69,6 +69,8 @@ private fun ErrorOverlay(
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // The load goes on.
+            if (error == PageError.Slow) CircularProgressIndicator()
             Text(
                 text = error.message(),
                 style = MaterialTheme.typography.bodyLarge,
@@ -135,6 +137,7 @@ private fun PageError.message(): String = when (this) {
     PageError.WebViewOutdated -> stringResource(R.string.webview_error_outdated)
     PageError.SignInRequired -> stringResource(R.string.webview_error_sign_in)
     PageError.NotStarted -> stringResource(R.string.webview_error_not_started)
+    PageError.Slow -> stringResource(R.string.page_slow)
     PageError.SetupNeeded -> stringResource(R.string.setup_needed)
 }
 
@@ -232,6 +235,19 @@ private fun PageStateOverlayNotStartedPreview() {
     TravelingTavernTheme {
         PageStateOverlay(
             pageState = PageState.Error(PageError.NotStarted),
+            onRetry = {},
+            onOpenServerSettings = {},
+            onOpenFullSillyTavern = {}
+        )
+    }
+}
+
+@Preview(name = "Slow", showBackground = true)
+@Composable
+private fun PageStateOverlaySlowPreview() {
+    TravelingTavernTheme {
+        PageStateOverlay(
+            pageState = PageState.Error(PageError.Slow),
             onRetry = {},
             onOpenServerSettings = {},
             onOpenFullSillyTavern = {}

@@ -24,6 +24,9 @@
     <string name="connect_result_auth_required">This server needs a login</string>
     <string name="connect_result_auth_failed">Username or password is wrong</string>
     <string name="connect_result_not_sillytavern">That address answered, but it doesn\'t look like SillyTavern</string>
+    <string name="connect_result_refused">The server refused this phone. If it is SillyTavern, add the phone\'s address to its whitelist.</string>
+    <string name="connect_result_server_error">The server answered with an error (%1$d). Is SillyTavern running?</string>
+    <string name="connect_result_moved">That address leads to %1$s. If that is your SillyTavern, enter that address.</string>
     <string name="connect_result_too_many_attempts">Too many login tries. SillyTavern is blocking logins for a minute. Wait a minute, then try again.</string>
     <string name="connect_result_invalid_url">That doesn\'t look like a valid address</string>
     <string name="webview_error_auth_failed">Your server didn\'t accept the saved login</string>
@@ -32,6 +35,7 @@
     <string name="webview_retry">Retry</string>
     <string name="webview_server_settings">Server settings</string>
     <string name="webview_error_sign_in">SillyTavern is asking you to sign in. Sign in once in full SillyTavern.</string>
+    <string name="page_slow">This is taking long.</string>
     <string name="webview_open_full">Open full SillyTavern</string>
     <string name="webview_error_not_started">SillyTavern didn\'t start. Try again, or open full SillyTavern to see the page.</string>
     <string name="full_sillytavern_title">Full SillyTavern</string>

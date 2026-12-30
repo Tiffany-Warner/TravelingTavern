@@ -80,6 +80,11 @@ class PageStateTracker {
         if (_state.value == PageState.Ready) _state.value = PageState.Error(PageError.NotStarted)
     }
 
+    /** The page began to load but still isn't there (the start [Watchdog] ran out). The load goes on, and its end or error replaces this. */
+    fun onSlow() {
+        if (_state.value == PageState.Loading) _state.value = PageState.Error(PageError.Slow)
+    }
+
     /**
      * SillyTavern's welcome popup holds its start: replaces a loaded page (Ready) or "didn't start";
      * never a loading page or a failed load.

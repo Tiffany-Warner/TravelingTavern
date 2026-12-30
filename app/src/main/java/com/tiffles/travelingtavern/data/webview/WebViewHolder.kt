@@ -94,7 +94,10 @@ class WebViewHolder @Inject constructor(
             readyWatchdog.cancel()
             startWatchdog()
         },
-        onServerAnswered = { watchdog.cancel() },
+        onServerAnswered = {
+            watchdog.cancel()
+            watchForEnd()
+        },
         onPageLoaded = { view, url ->
             bridge.injectScripts(view)
             serverBaseUrl?.let { if (isSameServer(url = url, baseUrl = it)) watchForStart() }
@@ -347,6 +350,18 @@ class WebViewHolder @Inject constructor(
             lease.status.collect { status ->
                 if ((status as? LeaseStatus.Parked)?.reason == ParkReason.ReloadPending) onReloadRequested(restart = false)
             }
+        }
+    }
+
+    /**
+     * A page that began to load but whose connection went dead says so instead of loading forever. Nothing is
+     * cut off: it may still come. Its end replaces this timer with [watchForStart].
+     */
+    private fun watchForEnd() {
+        if (pageState.value != PageState.Loading) return
+        readyWatchdog.start {
+            Log.w(TAG, "The page began to load and hasn't finished")
+            tracker.onSlow()
         }
     }
 

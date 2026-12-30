@@ -36,6 +36,12 @@ sealed interface PageError {
     data object NotStarted : PageError
 
     /**
+     * The page began to load and still hasn't finished after a while. The load goes on:
+     * back to [PageState.Ready] when it finishes after all.
+     */
+    data object Slow : PageError
+
+    /**
      * SillyTavern's welcome popup (it asks for the user's name on a first run) holds its start; only
      * full SillyTavern shows it. Goes back to [PageState.Ready] once SillyTavern starts.
      */
