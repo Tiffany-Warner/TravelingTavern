@@ -362,8 +362,7 @@
     }
 
     function withoutBlocks(text) {
-        let left = text.replace(/\r\n?/g, '\n')
-            .replace(/(```|~~~)[\s\S]*?(?:\1|$)/g, '\n')
+        let left = text.replace(/(```|~~~)[\s\S]*?(?:\1|$)/g, '\n')
             .replace(/``[^\n]*?``|`[^`\n]*`/g, ' ')
             .replace(/<!--[\s\S]*?(?:-->|$)/g, '')
             .replace(/<(style|script|pre|code)\b[\s\S]*?(?:<\/\1\s*>|$)/gi, ' ')

@@ -73,7 +73,7 @@
                               .tt-picture-job: .tt-picture-box (.tt-picture-head with -icon and -title, -bar, -line,
                               -buttons with .tt-picture-button) and .tt-picture-name
      #tt-picture-offer        Make selfie or Make picture under a reply (picture-offer.js): .tt-picture-offer-button with
-                              -icon and -label, .tt-picture-offer-cost
+                              -icon, .tt-picture-offer-cost
      .tt-latest-name          the latest message's name as an element (its ::after is hidden there)
      .mes.last_mes            SillyTavern's mark on the latest message (laid out as card / action line / name)
      dialog.tt-driven         a Memory Books pop-up the app is filling (memory-books.js): never seen

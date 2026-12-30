@@ -185,8 +185,6 @@
         message: Object.freeze({
             isUser: 'is_user',
             isSystem: 'is_system',
-            /** Set on group chat messages: the avatar of the character who spoke. */
-            originalAvatar: 'original_avatar',
             name: 'name',
             text: 'mes',
             /** The shown swipe's date; the bridge's stale check compares it. */

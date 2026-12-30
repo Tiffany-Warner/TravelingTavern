@@ -323,10 +323,9 @@
 
         /**
          * Makes sure that what SillyTavern sends along now is the key of [plan], the service in use, or throws. Puts it back
-         * when a failed Connect left another one. Kokoro, which is the user's own, may get any.
+         * when a failed Connect left another one.
          */
         async function holdKey(plan, signal) {
-            if (plan.service === 'kokoro') return;
             await loadSecrets();
             await connectOver();
             if (signal.aborted) throw new Error('Given up');
@@ -972,7 +971,7 @@
                 },
                 holdElevenLabs: function (signal) { return holdKey(planOf('elevenlabs', saved('elevenlabs')), signal); },
             },
-            names: NAMES, isSetUp: isSetUp, acting: acting, state: state, choicesOf: choicesOf, chooseVoice: chooseVoice,
+            isSetUp: isSetUp, acting: acting, state: state, choicesOf: choicesOf, chooseVoice: chooseVoice,
             answersInVoice: answersInVoice, setAnswersInVoice: setAnswersInVoice, make: make, onReady: onReady,
             actions: {
                 connectVoiceService: connect,

@@ -71,7 +71,7 @@
                 box.id = OFFER_ID;
                 const button = shared.button('tt-picture-offer-button', box, onTap);
                 shared.el('span', 'tt-picture-offer-icon', button).innerHTML = ICON;
-                shared.el('span', 'tt-picture-offer-label', button);
+                shared.el('span', '', button);
                 shared.el('div', 'tt-picture-offer-cost', box);
             }
             const label = box.children[0].children[1];

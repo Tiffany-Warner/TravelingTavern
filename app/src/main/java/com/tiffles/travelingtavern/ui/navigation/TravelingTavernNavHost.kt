@@ -65,7 +65,6 @@ import com.tiffles.travelingtavern.ui.chat.pictures.large.LargePictureScreen
 import com.tiffles.travelingtavern.ui.chat.ChatScreen
 import com.tiffles.travelingtavern.ui.chat.continuechat.ContinueChatScreen
 import com.tiffles.travelingtavern.ui.chat.display.ChatDisplayScreen
-import com.tiffles.travelingtavern.domain.model.chats.AppPromptKind
 import com.tiffles.travelingtavern.domain.model.chats.AppPromptSet
 import com.tiffles.travelingtavern.ui.chat.prompts.AppPromptsScreen
 import com.tiffles.travelingtavern.ui.chat.prompts.editor.AppPromptEditorScreen

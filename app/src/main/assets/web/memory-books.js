@@ -317,10 +317,6 @@
             return String(text || '').split(',').map(function (k) { return k.trim(); }).filter(function (k) { return k.length > 0; });
         }
 
-        /**
-         * The scene box's message range and profile; a part that doesn't read as expected is left out.
-         * Memory Books checks that the three numbers are numbers, and its template shows a 0 as "?".
-         */
         /** A tracker's name from its locked title: Memory Books' side prompt suffix dropped. */
         function trackerName(title) {
             const text = String(title || '');
@@ -329,7 +325,8 @@
         }
 
         /**
-         * The scene box's range and profile. A side prompt (tracker) preview, [locked], shows a fixed
+         * The scene box's message range and profile; a part that doesn't read as expected is left out. Memory Books'
+         * template shows a 0 in the range as "?". A side prompt (tracker) preview, [locked], shows a fixed
          * placeholder as its profile, so none is given for it.
          */
         function sceneInfo(dialog, locked) {

@@ -27,7 +27,6 @@
         const S = window.__ttSelectors;
         const C = S.chatScreen;
         const M = S.message;
-        const V = S.voice;
 
         /** A change is on its way: a second tap must not start another. */
         let isWorking = false;
