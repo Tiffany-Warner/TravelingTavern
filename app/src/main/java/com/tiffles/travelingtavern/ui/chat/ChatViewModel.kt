@@ -699,7 +699,7 @@ class ChatViewModel @Inject constructor(
 
     /** Stir things up, Their side or Voice note on the Scene sheet: starts that reply in the chat this screen shows. */
     fun onSceneAction(action: SceneAction) = startReply(MessageAction.Regenerate) {
-        followedChatFile?.let { chat.writeScene(ChatRef(characterId, it), action) } ?: ChatActionResult.Stale
+        followedChat()?.let { chat.writeScene(it, action) } ?: ChatActionResult.Stale
     }
 
     /**
@@ -710,13 +710,13 @@ class ChatViewModel @Inject constructor(
         if (replyStarting) return
         replyStarting = true
         viewModelScope.launch {
-            val chatFile = followedChatFile
+            val asked = followedChat()
             val result = try {
-                chatFile?.let { chat.canWriteScene(ChatRef(characterId, it), SceneAction.VoiceNote) } ?: ChatActionResult.Stale
+                asked?.let { chat.canWriteScene(it, SceneAction.VoiceNote) } ?: ChatActionResult.Stale
             } finally {
                 replyStarting = false
             }
-            if (!onScreen || followedChatFile != chatFile) return@launch
+            if (!onScreen || followedChat() != asked) return@launch
             if (result is ChatActionResult.Done) then() else onActionResult(result, MessageAction.Regenerate)
         }
     }
@@ -770,7 +770,7 @@ class ChatViewModel @Inject constructor(
     fun onRestartChat() {
         if (generating.value) return
         askToConfirm(ChatConfirmation.RestartChat)
-        lorebookChooser.open(followedChatFile?.let { ChatRef(characterId, it) })
+        lorebookChooser.open(followedChat())
     }
 
     fun onDeleteLorebookChange(isChecked: Boolean) = lorebookChooser.onCheckedChange(isChecked)

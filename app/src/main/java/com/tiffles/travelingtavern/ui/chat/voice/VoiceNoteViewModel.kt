@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
+import com.tiffles.travelingtavern.domain.model.chats.isAnotherThan
 import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
 import com.tiffles.travelingtavern.domain.model.voice.HeardResult
 import com.tiffles.travelingtavern.domain.model.voice.PlayingEnd
@@ -125,7 +126,7 @@ class VoiceNoteViewModel @Inject constructor(
         viewModelScope.launch {
             chats.chatChanges.collect { open ->
                 val mine = chat ?: return@collect
-                if (open.chatFile != null && (open.characterId != mine.characterId || open.chatFile != mine.chatFile)) discard()
+                if (open.isAnotherThan(mine)) discard()
             }
         }
         viewModelScope.launch {

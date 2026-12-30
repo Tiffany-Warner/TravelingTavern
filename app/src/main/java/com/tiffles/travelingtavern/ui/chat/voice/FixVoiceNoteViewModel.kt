@@ -3,6 +3,7 @@ package com.tiffles.travelingtavern.ui.chat.voice
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tiffles.travelingtavern.domain.model.chats.isAnotherThan
 import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNote
 import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNoteChange
 import com.tiffles.travelingtavern.domain.model.voice.OwnVoiceNoteTap
@@ -86,7 +87,7 @@ class FixVoiceNoteViewModel @Inject constructor(
         viewModelScope.launch {
             chats.chatChanges.collect { open ->
                 val mine = noteOf(state.value)?.chat ?: return@collect
-                if (open.chatFile != null && (open.characterId != mine.characterId || open.chatFile != mine.chatFile)) close()
+                if (open.isAnotherThan(mine)) close()
             }
         }
     }

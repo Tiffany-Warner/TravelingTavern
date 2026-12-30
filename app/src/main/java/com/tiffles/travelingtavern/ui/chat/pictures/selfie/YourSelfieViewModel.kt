@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
+import com.tiffles.travelingtavern.domain.model.chats.isAnotherThan
 import com.tiffles.travelingtavern.domain.model.pictures.MomentToCheck
 import com.tiffles.travelingtavern.domain.model.pictures.PictureKind
 import com.tiffles.travelingtavern.domain.model.pictures.PictureStart
@@ -75,7 +76,7 @@ class YourSelfieViewModel @Inject constructor(
         viewModelScope.launch {
             chats.chatChanges.collect { open ->
                 val mine = state.value?.chat ?: return@collect
-                if (open.chatFile != null && (open.characterId != mine.characterId || open.chatFile != mine.chatFile)) state.value = null
+                if (open.isAnotherThan(mine)) state.value = null
             }
         }
     }

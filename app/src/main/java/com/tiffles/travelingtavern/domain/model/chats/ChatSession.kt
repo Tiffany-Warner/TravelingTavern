@@ -6,6 +6,10 @@ package com.tiffles.travelingtavern.domain.model.chats
  */
 data class OpenChat(val characterId: String?, val chatFile: String?)
 
+/** Whether SillyTavern has a chat open that isn't [chat]. False while none is open, as in the moment a chat loads. */
+fun OpenChat.isAnotherThan(chat: ChatRef): Boolean =
+    chatFile != null && (characterId != chat.characterId || chatFile != chat.chatFile)
+
 /**
  * A message the user tapped in the chat. [messageId] is its index in the chat and [sendDate]
  * SillyTavern's `send_date`, which together detect a message that changed meanwhile. [isPicture]: it holds pictures the app made.

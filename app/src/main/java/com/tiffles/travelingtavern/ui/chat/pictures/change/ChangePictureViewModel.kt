@@ -3,6 +3,7 @@ package com.tiffles.travelingtavern.ui.chat.pictures.change
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tiffles.travelingtavern.domain.model.chats.isAnotherThan
 import com.tiffles.travelingtavern.domain.model.pictures.PictureCardTap
 import com.tiffles.travelingtavern.domain.model.pictures.PictureStart
 import com.tiffles.travelingtavern.domain.model.pictures.PictureToChange
@@ -66,7 +67,7 @@ class ChangePictureViewModel @Inject constructor(
         viewModelScope.launch {
             chats.chatChanges.collect { open ->
                 val mine = state.value?.picture?.chat ?: return@collect
-                if (open.chatFile != null && (open.characterId != mine.characterId || open.chatFile != mine.chatFile)) close()
+                if (open.isAnotherThan(mine)) close()
             }
         }
     }
