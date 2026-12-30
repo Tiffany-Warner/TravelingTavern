@@ -769,16 +769,11 @@ class ChatViewModel @Inject constructor(
 
     fun onRestartChat() {
         if (generating.value) return
-        askToConfirm(ChatConfirmation.RestartChat)
+        local.update { it.copy(confirmation = ChatConfirmation.RestartChat) }
         lorebookChooser.open(followedChat())
     }
 
     fun onDeleteLorebookChange(isChecked: Boolean) = lorebookChooser.onCheckedChange(isChecked)
-
-    private fun askToConfirm(confirmation: ChatConfirmation) {
-        if (generating.value) return
-        local.update { it.copy(confirmation = confirmation) }
-    }
 
     fun onConfirmationDismissed() = local.update { it.copy(confirmation = null) }
 

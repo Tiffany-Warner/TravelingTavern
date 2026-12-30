@@ -494,7 +494,6 @@
     <string name="chat_loading">SillyTavern is still loading this chat.</string>
     <string name="chat_loading_try_again">SillyTavern is still loading this chat. Try again.</string>
     <string name="chat_action_regenerate">Regenerate</string>
-    <string name="chat_action_continue">Continue</string>
     <string name="chat_action_copy">Copy</string>
     <string name="chat_action_edit">Edit</string>
     <string name="chat_action_branch">Branch</string>

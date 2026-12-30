@@ -173,8 +173,7 @@ fun ContinueChatContent(uiState: ContinueChatUiState, actions: ContinueChatActio
                 text = if (uiState.bringsMemories) stringResource(R.string.continue_chat_intro_memories, uiState.name)
                 else stringResource(R.string.continue_chat_intro),
                 infoLabel = stringResource(R.string.continue_chat_info),
-                onInfo = { sheet = OpenSheet.Info },
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                onInfo = { sheet = OpenSheet.Info }
             )
             FirstMessage(uiState, onTextChange = actions.onTextChange, onUseGreeting = { sheet = OpenSheet.Greetings })
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

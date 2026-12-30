@@ -55,7 +55,7 @@ class PersonasContentTest {
 
     @Test
     fun cardsShowNamesAndBadges_withTheMenuClosed() {
-        show(PersonasUiState.Success(listOf(mira, rowan), inChat = true))
+        show(PersonasUiState.Success(listOf(mira, rowan)))
 
         composeRule.onNodeWithText("Mira").assertIsDisplayed()
         composeRule.onNodeWithText("Rowan").assertIsDisplayed()
@@ -66,7 +66,7 @@ class PersonasContentTest {
 
     @Test
     fun tapsReachTheirCallbacks() {
-        show(PersonasUiState.Success(listOf(mira, rowan), inChat = true))
+        show(PersonasUiState.Success(listOf(mira, rowan)))
 
         composeRule.onNodeWithText("Rowan").performClick()
         composeRule.onNodeWithContentDescription(string(R.string.personas_more_options, "Mira")).performClick()
@@ -78,7 +78,7 @@ class PersonasContentTest {
 
     @Test
     fun menuOffersEditDefaultAndDelete() {
-        show(PersonasUiState.Success(listOf(mira, rowan), inChat = false, actionsFor = mira))
+        show(PersonasUiState.Success(listOf(mira, rowan), actionsFor = mira))
 
         composeRule.onNodeWithText(string(R.string.personas_action_edit)).assertIsDisplayed()
         // Mira is already the default.
@@ -90,7 +90,7 @@ class PersonasContentTest {
 
     @Test
     fun deleteAsksFirst() {
-        show(PersonasUiState.Success(listOf(mira, rowan), inChat = false, confirmDelete = rowan))
+        show(PersonasUiState.Success(listOf(mira, rowan), confirmDelete = rowan))
 
         composeRule.onNodeWithText(string(R.string.personas_delete_title, "Rowan")).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.personas_delete_warning)).assertIsDisplayed()

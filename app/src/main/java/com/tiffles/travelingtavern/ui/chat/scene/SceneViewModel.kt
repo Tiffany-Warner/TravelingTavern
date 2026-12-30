@@ -66,7 +66,6 @@ data class SceneUiState(
     val voice: CharacterVoice? = null,
     val voiceSheet: VoiceSheetUse? = null
 ) {
-    val hasVoices: Boolean get() = voice != null
     val canSwitch: Boolean get() = mindRead != null && !isSaving
 }
 

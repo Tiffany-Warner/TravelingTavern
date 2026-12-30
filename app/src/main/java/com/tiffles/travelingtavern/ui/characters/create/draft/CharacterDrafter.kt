@@ -132,7 +132,7 @@ class CharacterDrafter(
         val parts = host.draft.askedOf(card)
         val prompt = DraftPrompt.of(host.draft.idea, card, parts)
         val since = clock.markNow()
-        show(DraftStep.Writing(since, over = over))
+        show(DraftStep.Writing(over = over))
         writing = scope.launch {
             val result = repository.draftWithinLimit(prompt, since) {
                 host.updateDraft { it.copy(step = (it.step as? DraftStep.Writing)?.copy(takingLong = true) ?: it.step) }

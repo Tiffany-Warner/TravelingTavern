@@ -147,7 +147,7 @@ class ReviewMemoryViewModelTest {
 
         assertEquals(listOf(MemoryBooksFailure.Failed, MemoryBooksFailure.Changed), failures)
         assertEquals("Edited", vm.reviewing.content)
-        assertEquals(null, vm.reviewing.busy)
+        assertFalse(vm.reviewing.isWorking)
         assertTrue(ended.isEmpty())
     }
 

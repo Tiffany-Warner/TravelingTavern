@@ -201,7 +201,7 @@ class ChatContentTest {
 
     private fun assertNoRegenerateOrContinue() {
         composeRule.onNodeWithText(string(R.string.chat_action_regenerate)).assertDoesNotExist()
-        composeRule.onNodeWithText(string(R.string.chat_action_continue)).assertDoesNotExist()
+        composeRule.onNodeWithText("Continue").assertDoesNotExist()
     }
 
     @Test

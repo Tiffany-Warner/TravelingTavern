@@ -220,10 +220,10 @@ class MemoryBooksSettingsRepositoryImpl @Inject constructor(
         }
     }
 
-    /** Sends a command once the page is ready and waits for its answer; null when none came in time. */
     /**
-     * Sends once no prompt reload is about to start or running (the reload would cut the command
+     * Sends once the page is ready and no prompt reload is about to start or running (the reload would cut the command
      * off), at most [RELOAD_WAIT], then waits for the answer, at most [timeout].
+     * Null when none came in time.
      */
     private suspend fun awaitReply(
         send: suspend () -> Boolean,

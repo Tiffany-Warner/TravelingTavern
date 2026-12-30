@@ -59,7 +59,6 @@ internal fun MakeSummaryForm(
                 infoLabel = stringResource(R.string.make_summary_kinds_info),
                 onInfo = onKindsInfo,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp, bottom = 16.dp)
             )
         }

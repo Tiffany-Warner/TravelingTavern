@@ -2874,7 +2874,7 @@
 
     // -- Regenerate and Continue under the latest message (clean mode only, by CSS).
 
-    /** Fixed markup: the same Material icons as the app's sheet (ic_refresh, ic_fast_forward). */
+    /** Fixed markup: the Material icons refresh and fast_forward. */
     const LATEST_ACTION_BUTTONS = {
         regenerate: '<button type="button" class="tt-latest-action" data-action="regenerate" aria-label="Regenerate">' +
             '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65,6.35C16.2,4.9 14.21,4 12,4c-4.42,0 -7.99,3.58 ' +

@@ -210,7 +210,7 @@ internal val previewPersonas = listOf(
 @Composable
 private fun PersonasContentPreview() {
     TravelingTavernTheme {
-        PersonasContent(uiState = PersonasUiState.Success(previewPersonas, inChat = true), actions = PersonasActions())
+        PersonasContent(uiState = PersonasUiState.Success(previewPersonas), actions = PersonasActions())
     }
 }
 
@@ -219,7 +219,7 @@ private fun PersonasContentPreview() {
 private fun PersonasNoDefaultPreview() {
     TravelingTavernTheme {
         PersonasContent(
-            uiState = PersonasUiState.Success(previewPersonas.map { it.copy(isDefault = false) }, inChat = false),
+            uiState = PersonasUiState.Success(previewPersonas.map { it.copy(isDefault = false) }),
             actions = PersonasActions()
         )
     }

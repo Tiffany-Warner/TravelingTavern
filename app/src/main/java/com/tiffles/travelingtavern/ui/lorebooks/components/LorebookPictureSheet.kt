@@ -40,7 +40,7 @@ enum class PictureSheetPage {
 }
 
 /**
- * A lorebook's Picture sheet (tap the picture at the top of the detail screen, or ⋮ → Picture):
+ * A lorebook's Picture sheet (tap the picture at the top of the detail screen):
  * the shared [PictureOptions] with Use a character's picture, or the character list ([page]).
  * While [isWorking] nothing in it can be tapped, and it can't be swiped away.
  */

@@ -153,7 +153,6 @@ fun MemoryEditorContent(
                     labels = EntryFieldsLabels(
                         contentLabel = stringResource(R.string.memory_review_field_memory),
                         enabledLabel = stringResource(R.string.memory_editor_enabled),
-                        footer = stringResource(R.string.entry_more_settings),
                         titleLeading = uiState.title.number?.let { number -> { NumberLabel(number) } }
                     ),
                     addedKeywords = uiState.addedKeywords

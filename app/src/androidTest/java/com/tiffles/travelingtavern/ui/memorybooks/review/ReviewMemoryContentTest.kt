@@ -131,7 +131,7 @@ class ReviewMemoryContentTest {
 
     @Test
     fun savingTurnsTheButtonsOff() {
-        show(state.copy(busy = ReviewBusy.Saving))
+        show(state.copy(isWorking = true))
 
         composeRule.onNodeWithText(text(R.string.memory_review_save)).assertIsNotEnabled()
         composeRule.onNodeWithText(text(R.string.memory_review_discard)).assertIsNotEnabled()

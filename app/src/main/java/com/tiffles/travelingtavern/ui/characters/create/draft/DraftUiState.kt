@@ -6,7 +6,6 @@ import com.tiffles.travelingtavern.domain.model.characters.draft.DraftPart
 import com.tiffles.travelingtavern.domain.model.characters.draft.DraftPrompt
 import com.tiffles.travelingtavern.domain.model.characters.draft.DraftedText
 import com.tiffles.travelingtavern.domain.usecase.characters.DraftBlocker
-import kotlin.time.ComparableTimeMark
 
 /** Where Draft with AI is. */
 sealed interface DraftStep {
@@ -15,10 +14,10 @@ sealed interface DraftStep {
     data class Asking(val failure: DraftFailure? = null) : DraftStep
 
     /**
-     * One request is on its way since [since]. [takingLong]: long enough to say that it can take
+     * One request is on its way. [takingLong]: long enough to say that it can take
      * minutes. [over] is the result of an earlier one, which stays until a new one is there.
      */
-    data class Writing(val since: ComparableTimeMark, val takingLong: Boolean = false, val over: Result? = null) : DraftStep
+    data class Writing(val takingLong: Boolean = false, val over: Result? = null) : DraftStep
 
     /**
      * Something came back. [cutOff]: its end is missing. [failure]: why writing it again brought nothing.

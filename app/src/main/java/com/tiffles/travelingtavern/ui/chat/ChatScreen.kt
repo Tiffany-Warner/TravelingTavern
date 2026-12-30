@@ -1079,8 +1079,6 @@ private fun ChatWaitingForReplyPreview() {
 @Composable
 private fun ChatLoadingPreview() {
     TravelingTavernTheme {
-        Box(modifier = Modifier.padding(0.dp)) {
-            ChatContent(uiState = ChatUiState.Loading(), input = "", actions = ChatActions())
-        }
+        ChatContent(uiState = ChatUiState.Loading(), input = "", actions = ChatActions())
     }
 }

@@ -32,13 +32,11 @@ sealed interface PersonasUiState {
     data object Empty : PersonasUiState
 
     /**
-     * [personas] in list order (active first). [inChat]: opened from a chat, so picking also
-     * locks it to that chat. [actionsFor] has its ⋯ menu open;
-     * [confirmDelete] its delete confirmation.
+     * [personas] in list order (active first). [actionsFor] has its ⋯ menu open; [confirmDelete] its delete
+     * confirmation.
      */
     data class Success(
         val personas: List<Persona>,
-        val inChat: Boolean,
         val isWorking: Boolean = false,
         val actionsFor: Persona? = null,
         val confirmDelete: Persona? = null
@@ -84,7 +82,6 @@ class PersonasViewModel @Inject constructor(
                 personas.isEmpty() -> PersonasUiState.Empty
                 else -> PersonasUiState.Success(
                     personas = personas,
-                    inChat = inChat,
                     isWorking = state.isWorking,
                     actionsFor = personas.firstOrNull { it.avatarId == state.actionsFor },
                     confirmDelete = personas.firstOrNull { it.avatarId == state.confirmDelete }

@@ -27,12 +27,11 @@ import com.tiffles.travelingtavern.R
 /**
  * What the entry form shows around its fields. [titleLeading]: a fixed label before the title
  * (a memory's number), not part of what is typed. [contentLabel], [enabledLabel]: the content
- * field's and the On switch's labels; [footer]: a quiet line at the end, or none.
+ * field's and the On switch's labels.
  */
 data class EntryFieldsLabels(
     val contentLabel: String,
     val enabledLabel: String,
-    val footer: String? = null,
     val titleLeading: (@Composable () -> Unit)? = null
 )
 
@@ -91,9 +90,7 @@ fun EntryFields(
         ) {
             Text(labels.enabledLabel)
         }
-        labels.footer?.let {
-            Text(text = it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        Text(stringResource(R.string.entry_more_settings), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

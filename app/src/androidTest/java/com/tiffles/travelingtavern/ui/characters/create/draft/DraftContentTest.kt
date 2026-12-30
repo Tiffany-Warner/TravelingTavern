@@ -39,7 +39,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import kotlin.time.TimeSource
 
 /** Draft with AI over the character form: the sheet, the results and their questions. */
 @RunWith(AndroidJUnit4::class)
@@ -187,7 +186,7 @@ class DraftContentTest {
 
     @Test
     fun writing_cantBeSwipedAway_butBackAndStopWork() {
-        show(asking.copy(step = DraftStep.Writing(TimeSource.Monotonic.markNow())))
+        show(asking.copy(step = DraftStep.Writing()))
         text(R.string.draft_writing).assertIsDisplayed()
         text(R.string.draft_keep_open).assertIsDisplayed()
         text(R.string.draft_writing).performTouchInput { swipeDown(startY = 0f, endY = 2000f) }
@@ -202,13 +201,13 @@ class DraftContentTest {
 
     @Test
     fun writing_forLong_saysSo() {
-        show(asking.copy(step = DraftStep.Writing(TimeSource.Monotonic.markNow(), takingLong = true)))
+        show(asking.copy(step = DraftStep.Writing(takingLong = true)))
         text(R.string.draft_still_writing).assertIsDisplayed()
     }
 
     @Test
     fun writingAgain_liesOverTheOldDrafts() {
-        show(asking.copy(step = DraftStep.Writing(TimeSource.Monotonic.markNow(), over = choosing)))
+        show(asking.copy(step = DraftStep.Writing(over = choosing)))
         text(R.string.draft_writing).assertIsDisplayed()
         composeRule.onNodeWithText("New text.").assertExists()
     }

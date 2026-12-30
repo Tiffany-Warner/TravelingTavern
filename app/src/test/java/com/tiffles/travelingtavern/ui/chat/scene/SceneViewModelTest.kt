@@ -25,6 +25,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -66,11 +67,11 @@ class SceneViewModelTest {
     @Test
     fun `voice notes need character voices, and stop when Chat is left`() = runTest(dispatcher) {
         val vm = viewModel()
-        assertFalse(vm.state.hasVoices)
+        assertNull(vm.state.voice)
         voices.service.value = VoiceService.None
-        assertFalse(vm.state.hasVoices)
+        assertNull(vm.state.voice)
         voices.service.value = VoiceService.ThisPhone
-        assertTrue(vm.state.hasVoices)
+        assertNotNull(vm.state.voice)
         vm.onChatLeft()
         assertEquals(1, voices.stops)
     }

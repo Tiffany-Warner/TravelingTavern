@@ -14,7 +14,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
@@ -37,11 +36,10 @@ fun TextWithInfo(
     infoLabel: String,
     onInfo: () -> Unit,
     modifier: Modifier = Modifier,
-    style: TextStyle = MaterialTheme.typography.bodyLarge,
-    color: Color = Color.Unspecified
+    style: TextStyle = MaterialTheme.typography.bodyLarge
 ) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(text, style = style, color = color, modifier = Modifier.weight(1f, fill = false))
+        Text(text, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f, fill = false))
         InfoIcon(label = infoLabel, onClick = onInfo)
     }
 }

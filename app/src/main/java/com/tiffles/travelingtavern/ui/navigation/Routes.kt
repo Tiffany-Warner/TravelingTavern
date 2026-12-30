@@ -326,7 +326,7 @@ object Routes {
             const val NEW_ENTRY = -1
             const val ROUTE = "lorebook/{$ARG_NAME}/entry/{$ARG_UID}"
 
-            fun create(name: String, uid: Int = NEW_ENTRY): String = "lorebook/${Uri.encode(name)}/entry/$uid"
+            fun create(name: String, uid: Int): String = "lorebook/${Uri.encode(name)}/entry/$uid"
         }
 
         /** The Personas list. [ARG_IN_CHAT]: opened from a chat, so picking also locks it to that chat. */

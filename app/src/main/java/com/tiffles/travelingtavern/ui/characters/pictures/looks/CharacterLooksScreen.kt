@@ -145,8 +145,7 @@ private fun Fields(state: CharacterLooksUiState, actions: CharacterLooksActions)
                 text = stringResource(R.string.your_selfie_looks),
                 infoLabel = stringResource(R.string.looks_info_label),
                 onInfo = { showsInfo = true },
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MaterialTheme.typography.labelLarge
             )
             Hint(stringResource(R.string.looks_detail))
             LongTextField(

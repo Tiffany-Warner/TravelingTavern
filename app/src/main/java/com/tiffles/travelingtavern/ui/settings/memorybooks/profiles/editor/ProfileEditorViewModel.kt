@@ -61,7 +61,7 @@ sealed interface ProfileEditorUiState {
 
     /**
      * [source]: the profile edited, or the one a new profile copies. [prompts]: null when Memory
-     * Books' prompt file can't be read. [isDefault]: [source] is the default (edit only).
+     * Books' prompt file can't be read.
      */
     data class Editing(
         val mode: ProfileEditorMode,

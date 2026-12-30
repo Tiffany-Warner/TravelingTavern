@@ -112,27 +112,28 @@ private fun ActionTile(action: MessageAction, enabled: Boolean, onClick: () -> U
 
 @StringRes
 private fun MessageAction.labelRes(): Int = when (this) {
-    MessageAction.Regenerate -> R.string.chat_action_regenerate
-    MessageAction.Continue -> R.string.chat_action_continue
     MessageAction.Copy -> R.string.chat_action_copy
     MessageAction.Edit -> R.string.chat_action_edit
     MessageAction.Branch -> R.string.chat_action_branch
     MessageAction.Hide -> R.string.chat_action_hide
     MessageAction.Show -> R.string.chat_action_show
     MessageAction.Delete -> R.string.chat_action_delete
+    MessageAction.Regenerate, MessageAction.Continue -> notInTheSheet()
 }
 
 @DrawableRes
 private fun MessageAction.iconRes(): Int = when (this) {
-    MessageAction.Regenerate -> R.drawable.ic_refresh
-    MessageAction.Continue -> R.drawable.ic_fast_forward
     MessageAction.Copy -> R.drawable.ic_content_copy
     MessageAction.Edit -> R.drawable.ic_edit
     MessageAction.Branch -> R.drawable.ic_call_split
     MessageAction.Hide -> R.drawable.ic_visibility_off
     MessageAction.Show -> R.drawable.ic_visibility
     MessageAction.Delete -> R.drawable.ic_delete
+    MessageAction.Regenerate, MessageAction.Continue -> notInTheSheet()
 }
+
+/** These two are icons under the latest message, drawn by the page. */
+private fun MessageAction.notInTheSheet(): Nothing = error("$name isn't an action of the sheet")
 
 private const val ACTIONS_PER_ROW = 4
 private const val DISABLED_ALPHA = 0.38f

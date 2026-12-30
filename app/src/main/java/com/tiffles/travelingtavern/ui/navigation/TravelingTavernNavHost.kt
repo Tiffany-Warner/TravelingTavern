@@ -973,10 +973,6 @@ internal fun NavHostController.leaveDeletedCharacter(entry: NavBackStackEntry) {
     if (currentDestination?.route == Routes.FullScreen.Chat.ROUTE) leaveChat()
 }
 
-/**
- * A destination drawn over the WebView: an opaque surface that also consumes touches, so
- * nothing reaches the page underneath.
- */
 /** The profile editor's mode as its route spells it. */
 private val ProfileEditorMode.route: String
     get() = when (this) {
@@ -985,6 +981,10 @@ private val ProfileEditorMode.route: String
         ProfileEditorMode.Duplicate -> Routes.FullScreen.MemoryBooksProfile.MODE_DUPLICATE
     }
 
+/**
+ * A destination drawn over the WebView: an opaque surface that also consumes touches, so
+ * nothing reaches the page underneath.
+ */
 private fun NavGraphBuilder.coveringComposable(
     route: String,
     arguments: List<NamedNavArgument> = emptyList(),

@@ -197,8 +197,7 @@ private fun EntryFields(state: LorebookEntryUiState.Editing, onFormChange: (Entr
         keywordEvents = keywordEvents,
         labels = EntryFieldsLabels(
             contentLabel = stringResource(R.string.entry_content),
-            enabledLabel = stringResource(R.string.entry_enabled),
-            footer = stringResource(R.string.entry_more_settings)
+            enabledLabel = stringResource(R.string.entry_enabled)
         ),
         addedKeywords = state.addedKeywords,
         tokenCount = state.tokenCount

@@ -129,7 +129,7 @@ private fun RealTimeChoices(
     if (!setting.isOn) return
     TimeCard(characterName = state.characterName, now = state.home.timeAt(now), modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp))
     HomeRow(place = state.home?.inWords() ?: setting.city, onClick = onChooseHome)
-    EditPromptsRow(onClick = onEditPrompts, inset = 16.dp)
+    EditPromptsRow(onClick = onEditPrompts)
 }
 
 /** Where they live: opens the list of cities. [place]: null for the user's own time. */

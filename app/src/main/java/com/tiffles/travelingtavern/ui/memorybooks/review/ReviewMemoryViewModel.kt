@@ -20,9 +20,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** What Review memory is waiting for after a tap. */
-enum class ReviewBusy { Saving, Discarding }
-
 sealed interface ReviewMemoryUiState {
     /** Before the first preview is read (a moment), or after the screen has ended. */
     data object Waiting : ReviewMemoryUiState
@@ -30,7 +27,7 @@ sealed interface ReviewMemoryUiState {
     /**
      * Memory Books' preview [previewId] with the user's edits. [titleLocked]: a tracker preview, whose
      * title is the tracker's name and can't change; [trackerName] is that name as the heading shows
-     * it. [showDiscard]: Discard or Back asked first.
+     * it. [isWorking]: Save or Discard is on its way. [showDiscard]: Discard or Back asked first.
      */
     data class Reviewing(
         val previewId: Long,
@@ -40,11 +37,11 @@ sealed interface ReviewMemoryUiState {
         val titleLocked: Boolean,
         val scene: MemoryScene,
         val trackerName: String? = null,
-        val busy: ReviewBusy? = null,
+        val isWorking: Boolean = false,
         val showDiscard: Boolean = false
     ) : ReviewMemoryUiState {
         /** Memory Books refuses an empty title or memory. */
-        val canSave: Boolean get() = busy == null && title.isNotBlank() && content.isNotBlank()
+        val canSave: Boolean get() = !isWorking && title.isNotBlank() && content.isNotBlank()
     }
 }
 
@@ -82,7 +79,7 @@ class ReviewMemoryViewModel @Inject constructor(
     /** The keyword line's text after an edit (see [KeywordDraft.type]); returns the text that stays in it. */
     fun typeKeywords(line: String, pasted: Boolean): String {
         val state = _uiState.value as? ReviewMemoryUiState.Reviewing ?: return line
-        if (state.busy != null) return state.keywords.line
+        if (state.isWorking) return state.keywords.line
         val keywords = state.keywords.type(line, pasted)
         _uiState.value = state.copy(keywords = keywords)
         return keywords.line
@@ -98,7 +95,7 @@ class ReviewMemoryViewModel @Inject constructor(
         val state = reviewing() ?: return
         if (!state.canSave) return
         val answer = MemoryPreviewAnswer.Save(state.title, state.content, state.keywords.committed)
-        send(state, ReviewBusy.Saving, answer) { end(ReviewMemoryEnd.Done) }
+        send(state, answer) { end(ReviewMemoryEnd.Done) }
     }
 
     /** Discard or Back: asks first. */
@@ -106,7 +103,7 @@ class ReviewMemoryViewModel @Inject constructor(
         val state = _uiState.value
         when {
             state !is ReviewMemoryUiState.Reviewing -> end(ReviewMemoryEnd.Done)
-            state.busy != null -> Unit
+            state.isWorking -> Unit
             else -> _uiState.value = state.copy(showDiscard = true)
         }
     }
@@ -116,20 +113,19 @@ class ReviewMemoryViewModel @Inject constructor(
     /** The dialog's Discard: Memory Books' Cancel, so nothing is saved. A preview already gone is just as discarded. */
     fun discard() {
         val state = reviewing() ?: return
-        if (state.busy != null) return
-        send(state.copy(showDiscard = false), ReviewBusy.Discarding, MemoryPreviewAnswer.Discard, onGone = { end(ReviewMemoryEnd.Done) }) {
+        if (state.isWorking) return
+        send(state.copy(showDiscard = false), MemoryPreviewAnswer.Discard, onGone = { end(ReviewMemoryEnd.Done) }) {
             end(ReviewMemoryEnd.Done)
         }
     }
 
     private fun send(
         state: ReviewMemoryUiState.Reviewing,
-        busy: ReviewBusy,
         answer: MemoryPreviewAnswer,
         onGone: () -> Unit = { end(ReviewMemoryEnd.NotSaved) },
         onSent: () -> Unit
     ) {
-        _uiState.value = state.copy(busy = busy)
+        _uiState.value = state.copy(isWorking = true)
         viewModelScope.launch {
             repository.answer(state.previewId, answer)
                 .onSuccess { onSent() }
@@ -138,7 +134,7 @@ class ReviewMemoryViewModel @Inject constructor(
                     if (reason == MemoryBooksFailure.Gone) {
                         onGone()
                     } else {
-                        _uiState.update { if (it is ReviewMemoryUiState.Reviewing) it.copy(busy = null) else it }
+                        _uiState.update { if (it is ReviewMemoryUiState.Reviewing) it.copy(isWorking = false) else it }
                         _actionFailed.send(reason)
                     }
                 }
@@ -151,7 +147,7 @@ class ReviewMemoryViewModel @Inject constructor(
         when {
             // A Save or Discard on its way ends with its own answer, which tells a pressed button from a
             // preview that went away first.
-            preview == null -> if ((state as? ReviewMemoryUiState.Reviewing)?.busy == null) end(ReviewMemoryEnd.NotSaved)
+            preview == null -> if ((state as? ReviewMemoryUiState.Reviewing)?.isWorking != true) end(ReviewMemoryEnd.NotSaved)
             state !is ReviewMemoryUiState.Reviewing || preview.id != state.previewId -> show(preview)
         }
     }
@@ -178,5 +174,5 @@ class ReviewMemoryViewModel @Inject constructor(
     private fun reviewing(): ReviewMemoryUiState.Reviewing? = _uiState.value as? ReviewMemoryUiState.Reviewing
 
     private fun edit(change: (ReviewMemoryUiState.Reviewing) -> ReviewMemoryUiState.Reviewing) =
-        _uiState.update { if (it is ReviewMemoryUiState.Reviewing && it.busy == null) change(it) else it }
+        _uiState.update { if (it is ReviewMemoryUiState.Reviewing && !it.isWorking) change(it) else it }
 }

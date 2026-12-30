@@ -87,7 +87,6 @@ class PersonasViewModelTest {
         repository.personas.value = listOf(mira, rowan)
         val vm = viewModel(inChat = true)
         val events = collect(vm)
-        assertTrue(vm.success.inChat)
 
         vm.pick(rowan)
         advanceUntilIdle()

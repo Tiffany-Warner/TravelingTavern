@@ -119,7 +119,7 @@ fun ReviewMemoryContent(
             if (reviewing != null) {
                 ReviewMemoryButtons(
                     canSave = reviewing.canSave,
-                    enabled = reviewing.busy == null,
+                    enabled = !reviewing.isWorking,
                     onDiscard = actions.onDiscard,
                     onSave = actions.onSave
                 )
@@ -159,7 +159,7 @@ private fun ReviewFields(state: ReviewMemoryUiState.Reviewing, actions: ReviewMe
             onValueChange = actions.onTitleChange,
             label = { Text(stringResource(R.string.memory_review_field_title)) },
             readOnly = state.titleLocked,
-            enabled = state.busy == null,
+            enabled = !state.isWorking,
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth()
@@ -169,7 +169,7 @@ private fun ReviewFields(state: ReviewMemoryUiState.Reviewing, actions: ReviewMe
             onValueChange = actions.onContentChange,
             label = stringResource(R.string.memory_review_field_memory),
             minLines = MEMORY_MIN_LINES,
-            readOnly = state.busy != null,
+            readOnly = state.isWorking,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth()
         )
