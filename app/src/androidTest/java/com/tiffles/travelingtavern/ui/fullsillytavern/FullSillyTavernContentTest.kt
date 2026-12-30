@@ -27,15 +27,17 @@ class FullSillyTavernContentTest {
     private var backs = 0
     private var dismisses = 0
     private var refreshes = 0
+    private var fileDismisses = 0
 
-    private fun show(showBanner: Boolean, stuckPage: StuckPage? = null) {
+    private fun show(showBanner: Boolean, stuckPage: StuckPage? = null, isFileNotSaved: Boolean = false) {
         composeRule.setContent {
             TravelingTavernTheme {
                 FullSillyTavernContent(
-                    uiState = FullSillyTavernUiState(showBanner = showBanner, stuckPage = stuckPage),
+                    uiState = FullSillyTavernUiState(showBanner = showBanner, stuckPage = stuckPage, isFileNotSaved = isFileNotSaved),
                     onBack = { backs++ },
                     onDismissBanner = { dismisses++ },
-                    onRefreshStuckPage = { refreshes++ }
+                    onRefreshStuckPage = { refreshes++ },
+                    onDismissFileNotSaved = { fileDismisses++ }
                 )
             }
         }
@@ -59,6 +61,15 @@ class FullSillyTavernContentTest {
         composeRule.onNodeWithText(string(R.string.full_sillytavern_banner)).assertIsDisplayed()
         composeRule.onNodeWithContentDescription(string(R.string.full_sillytavern_banner_dismiss)).performClick()
         assertEquals(1, dismisses)
+    }
+
+    @Test
+    fun aFileThatWasNotSavedIsToldAndCanBeDismissed() {
+        show(showBanner = false, isFileNotSaved = true)
+
+        composeRule.onNodeWithText(string(R.string.full_sillytavern_file_not_saved)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.full_sillytavern_banner_dismiss)).performClick()
+        assertEquals(1, fileDismisses)
     }
 
     @Test

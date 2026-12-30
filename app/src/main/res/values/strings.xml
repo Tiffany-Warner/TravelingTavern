@@ -41,6 +41,7 @@
     <string name="full_sillytavern_title">Full SillyTavern</string>
     <string name="full_sillytavern_back">Back</string>
     <string name="full_sillytavern_banner">Changes here save to your SillyTavern, same as on desktop</string>
+    <string name="full_sillytavern_file_not_saved">Saving files doesn\'t work here, so no file was saved. Export in a browser on your computer.</string>
     <string name="full_sillytavern_banner_dismiss">Dismiss</string>
 
     <string name="settings_group_connection">Connection</string>

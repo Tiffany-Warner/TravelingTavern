@@ -33,6 +33,9 @@ import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 
 /**
  * Owns the app's single WebView. It is created once, on first use, and lives for the whole
@@ -115,6 +118,11 @@ class WebViewHolder @Inject constructor(
     val pageState: StateFlow<PageState> = tracker.state
 
     val canGoBack: StateFlow<Boolean> = _canGoBack.asStateFlow()
+
+    private val _filesNotSaved = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Emits when the page starts a download (an export): the WebView saves no files by itself, and says nothing. */
+    val filesNotSaved: SharedFlow<Unit> = _filesNotSaved.asSharedFlow()
 
     val webView: WebView by lazy(LazyThreadSafetyMode.NONE) {
         createWebView().also {
@@ -232,6 +240,7 @@ class WebViewHolder @Inject constructor(
             settings.mediaPlaybackRequiresUserGesture = false
             webViewClient = this@WebViewHolder.webViewClient
             webChromeClient = chromeClient
+            setDownloadListener { _, _, _, _, _ -> _filesNotSaved.tryEmit(Unit) }
         }
     }
 

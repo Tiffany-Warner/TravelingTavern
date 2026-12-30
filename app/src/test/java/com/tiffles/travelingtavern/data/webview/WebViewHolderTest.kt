@@ -16,7 +16,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -67,6 +69,18 @@ class WebViewHolderTest {
 
         view.client.onPageFinished(view, URL)
         assertEquals(PageState.Ready, holder.pageState.value)
+    }
+
+    @Test
+    fun `a download the page starts is told, as the WebView saves nothing`() = runTest(UnconfinedTestDispatcher()) {
+        val holder = holder()
+        var told = 0
+        backgroundScope.launch { holder.filesNotSaved.collect { told++ } }
+
+        val listener = checkNotNull(shadowOf(holder.webView).downloadListener)
+        listener.onDownloadStart("blob:$URL", "", "", "application/json", 10L)
+
+        assertEquals(1, told)
     }
 
     private companion object {

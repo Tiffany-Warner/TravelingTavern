@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class FakePageRepository : PageRepository {
     override val pageState = MutableStateFlow<PageState>(PageState.Ready)
     override val pageReady = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+    override val filesNotSaved = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     /** When set, [reloadPage] suspends until it completes with whether the new page got ready. */
     var reloadGate: CompletableDeferred<Boolean>? = null

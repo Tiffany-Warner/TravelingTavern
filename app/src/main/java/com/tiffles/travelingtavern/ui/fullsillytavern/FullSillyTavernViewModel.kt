@@ -6,6 +6,7 @@ import com.tiffles.travelingtavern.domain.model.chats.StuckPage
 import com.tiffles.travelingtavern.domain.repository.FullSillyTavernBannerFlag
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import com.tiffles.travelingtavern.domain.repository.LeaseRepository
+import com.tiffles.travelingtavern.domain.repository.PageRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,9 +18,14 @@ import javax.inject.Inject
 
 /**
  * [showBanner]: the first-visit banner ("Changes here save to your SillyTavern…").
+ * [isFileNotSaved]: SillyTavern tried to save a file (an export), which gives none here.
  * [stuckPage]: what SillyTavern is stuck at; the banner with Refresh shows.
  */
-data class FullSillyTavernUiState(val showBanner: Boolean = false, val stuckPage: StuckPage? = null)
+data class FullSillyTavernUiState(
+    val showBanner: Boolean = false,
+    val stuckPage: StuckPage? = null,
+    val isFileNotSaved: Boolean = false
+)
 
 /**
  * Full SillyTavern. Clean mode isn't switched here: the app shell turns it off while full SillyTavern is
@@ -30,6 +36,7 @@ data class FullSillyTavernUiState(val showBanner: Boolean = false, val stuckPage
 class FullSillyTavernViewModel @Inject constructor(
     private val bannerFlag: FullSillyTavernBannerFlag,
     chat: ChatSessionRepository,
+    page: PageRepository,
     private val lease: LeaseRepository
 ) : ViewModel() {
 
@@ -47,12 +54,17 @@ class FullSillyTavernViewModel @Inject constructor(
         viewModelScope.launch {
             chat.stuckPage.collect { stuck -> _uiState.update { it.copy(stuckPage = stuck) } }
         }
+        viewModelScope.launch {
+            page.filesNotSaved.collect { _uiState.update { it.copy(isFileNotSaved = true) } }
+        }
     }
 
     /** The stuck banner's Refresh: the same reload as the lease's Refresh, only from the user's tap. */
     fun refreshStuckPage() {
         viewModelScope.launch { lease.refresh() }
     }
+
+    fun dismissFileNotSaved() = _uiState.update { it.copy(isFileNotSaved = false) }
 
     fun dismissBanner() = _uiState.update { it.copy(showBanner = false) }
 }

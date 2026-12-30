@@ -52,6 +52,7 @@ fun FullSillyTavernScreen(
         onBack = onBack,
         onDismissBanner = viewModel::dismissBanner,
         onRefreshStuckPage = viewModel::refreshStuckPage,
+        onDismissFileNotSaved = viewModel::dismissFileNotSaved,
         modifier = modifier
     )
 }
@@ -63,15 +64,27 @@ fun FullSillyTavernContent(
     onBack: () -> Unit,
     onDismissBanner: () -> Unit,
     modifier: Modifier = Modifier,
-    onRefreshStuckPage: () -> Unit = {}
+    onRefreshStuckPage: () -> Unit = {},
+    onDismissFileNotSaved: () -> Unit = {}
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         FullSillyTavernTopBar(onBack = onBack)
         uiState.stuckPage?.let {
             StuckPageBanner(it, onRefresh = onRefreshStuckPage, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         }
+        if (uiState.isFileNotSaved) {
+            FullSillyTavernBanner(
+                text = stringResource(R.string.full_sillytavern_file_not_saved),
+                onDismiss = onDismissFileNotSaved,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+        }
         if (uiState.showBanner) {
-            FullSillyTavernBanner(onDismiss = onDismissBanner, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            FullSillyTavernBanner(
+                text = stringResource(R.string.full_sillytavern_banner),
+                onDismiss = onDismissBanner,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
         }
     }
 }
@@ -91,9 +104,9 @@ private fun FullSillyTavernTopBar(onBack: () -> Unit) {
     )
 }
 
-/** Shown on the first visit only; it covers the top of the page until dismissed or full SillyTavern is left. */
+/** On the first visit, and when a file wasn't saved; it covers the top of the page until dismissed or full SillyTavern is left. */
 @Composable
-private fun FullSillyTavernBanner(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+private fun FullSillyTavernBanner(text: String, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = MaterialTheme.shapes.medium,
@@ -106,7 +119,7 @@ private fun FullSillyTavernBanner(onDismiss: () -> Unit, modifier: Modifier = Mo
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = stringResource(R.string.full_sillytavern_banner),
+                text = text,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f).padding(vertical = 12.dp)
             )
@@ -123,6 +136,14 @@ private fun FullSillyTavernBanner(onDismiss: () -> Unit, modifier: Modifier = Mo
 private fun FullSillyTavernFirstVisitPreview() {
     TravelingTavernTheme {
         FullSillyTavernContent(uiState = FullSillyTavernUiState(showBanner = true), onBack = {}, onDismissBanner = {})
+    }
+}
+
+@Preview(name = "File not saved", showBackground = true)
+@Composable
+private fun FullSillyTavernFileNotSavedPreview() {
+    TravelingTavernTheme {
+        FullSillyTavernContent(uiState = FullSillyTavernUiState(isFileNotSaved = true), onBack = {}, onDismissBanner = {})
     }
 }
 

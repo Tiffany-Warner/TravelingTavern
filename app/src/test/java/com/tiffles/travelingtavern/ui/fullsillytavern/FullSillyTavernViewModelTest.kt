@@ -4,6 +4,7 @@ import com.tiffles.travelingtavern.domain.model.chats.StuckPage
 import com.tiffles.travelingtavern.domain.repository.FullSillyTavernBannerFlag
 import com.tiffles.travelingtavern.domain.FakeChatSessionRepository
 import com.tiffles.travelingtavern.domain.FakeLeaseRepository
+import com.tiffles.travelingtavern.domain.FakePageRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -34,8 +35,9 @@ class FullSillyTavernViewModelTest {
 
     private val chat = FakeChatSessionRepository()
     private val lease = FakeLeaseRepository()
+    private val page = FakePageRepository()
 
-    private fun createViewModel(flag: FullSillyTavernBannerFlag) = FullSillyTavernViewModel(flag, chat, lease)
+    private fun createViewModel(flag: FullSillyTavernBannerFlag) = FullSillyTavernViewModel(flag, chat, page, lease)
 
     @Before
     fun setUp() {
@@ -93,6 +95,18 @@ class FullSillyTavernViewModelTest {
 
         chat.stuckPage.value = null
         assertNull(viewModel.uiState.value.stuckPage)
+    }
+
+    @Test
+    fun `a file that can't be saved is told until dismissed`() {
+        val viewModel = createViewModel(FakeBannerFlag(seen = true))
+        assertFalse(viewModel.uiState.value.isFileNotSaved)
+
+        page.filesNotSaved.tryEmit(Unit)
+        assertTrue(viewModel.uiState.value.isFileNotSaved)
+
+        viewModel.dismissFileNotSaved()
+        assertFalse(viewModel.uiState.value.isFileNotSaved)
     }
 
     @Test

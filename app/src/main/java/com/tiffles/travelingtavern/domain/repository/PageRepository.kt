@@ -15,6 +15,9 @@ interface PageRepository {
      */
     val pageReady: Flow<Unit>
 
+    /** Emits when the page tried to save a file on the phone (an export), which the app can't do. */
+    val filesNotSaved: Flow<Unit>
+
     /**
      * Reloads the SillyTavern page and waits for the new page to be ready, at most the page-ready
      * bound. False if it wasn't ready in time (server unreachable, page parked or stuck).
