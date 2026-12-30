@@ -5277,6 +5277,14 @@
         return data;
     }
 
+    /**
+     * Lorebook [name]'s data on the server, for looking only; null when there is no such lorebook. SillyTavern's own copy stays:
+     * read while a save of the lorebook is on its way, it would be replaced by the one from before. Throws when it can't be read.
+     */
+    async function readLorebook(name) {
+        return lorebookNames(await worldInfo()).indexOf(name) < 0 ? null : savedLorebook(context(), name);
+    }
+
     /** SillyTavern's utils.js. */
     function utilsModule() {
         return import(new URL(W.utilsPath, location.href).href);
@@ -5346,7 +5354,7 @@
     const partKit = Object.freeze({
         post: post, postError: postError, context: context, openChat: openChatRef,
         memoryBooksOn: memoryBooksOn, memoryBooksVersion: memoryBooksVersion, translate: translateText,
-        readLorebook: readLorebookFresh, popupModule: popupModule, scriptModule: scriptModule,
+        readLorebook: readLorebook, popupModule: popupModule, scriptModule: scriptModule,
         modelConnected: isModelConnected, replyRunning: isReplyRunning, refusesReply: refusesReply, postJson: postJson, whileAsking: whileAsking,
         /** Reads the characters from the server again and sends them to the app. */
         refreshCharacters: function () { return sendCharacters(true); },
