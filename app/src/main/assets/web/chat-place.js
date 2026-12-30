@@ -25,6 +25,7 @@
     (window.__ttBridgeParts = window.__ttBridgeParts || []).push(function (kit) {
         const S = window.__ttSelectors;
         const C = S.chatScreen;
+        const M = S.message;
 
         /** The place the chat is being kept at, until SillyTavern has stopped scrolling or the user takes over; null: none. */
         let held = null;
@@ -186,6 +187,8 @@
                 if (isOpen && !kit.chatBeingRead()) await goTo(wanted);
             }
             isReporting = true;
+            // A Chat screen that has just opened knows nothing of what an earlier one was told.
+            lastReport = null;
             reportSoon();
         }
 
@@ -233,6 +236,36 @@
             });
         }
 
+        /**
+         * [message] of the page without the swipe data and empty `extra` SillyTavern made up for it when it drew it
+         * (`ensureSwipes` and `syncMesToSwipe` in its script.js), as in chats from older versions or other apps. Only
+         * what its [row] in the file lacks, and only when it says nothing the message doesn't: a swipe that is really new
+         * stays.
+         */
+        function withoutMadeUp(message, row) {
+            const result = Object.assign({}, message);
+            function drop(key, madeUp) {
+                if (!(key in row) && madeUp.some(function (value) { return isSame(message[key], value); })) delete result[key];
+            }
+            function info(extra) {
+                const entry = {};
+                [M.sendDate, M.genStarted, M.genFinished].forEach(function (key) {
+                    if (key in message) entry[key] = message[key];
+                });
+                if (extra !== undefined) entry[M.extra] = extra;
+                return entry;
+            }
+            drop(M.extra, [{}]);
+            drop(M.swipes, [[message[M.text]]]);
+            drop(M.swipeId, [0]);
+            const swipes = Array.isArray(message[M.swipes]) ? message[M.swipes] : [];
+            const bare = swipes.map(function () { return info({}); });
+            // The shown swipe has the message's own `extra` once SillyTavern has copied the message into it.
+            const synced = bare.map(function (entry, index) { return index === message[M.swipeId] ? info(message[M.extra]) : entry; });
+            drop(M.swipeInfo, [bare, synced]);
+            return result;
+        }
+
         /** [text], a chat's file, says what the page has: every message and the chat's own data. */
         function isInPage(text) {
             const ctx = kit.context();
@@ -245,7 +278,9 @@
             S.unsavedMetadata.forEach(function (key) {
                 if (!(key in saved)) delete page[0][key];
             });
-            return isSame(saved, page[0]) && rows.slice(1).every(function (row, index) { return isSame(row, page[index + 1]); });
+            return isSame(saved, page[0]) && rows.slice(1).every(function (row, index) {
+                return isSame(row, withoutMadeUp(page[index + 1], row));
+            });
         }
 
         /**
