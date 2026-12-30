@@ -1,7 +1,6 @@
 package com.tiffles.travelingtavern.ui.chat.visualnovel
 
 import android.content.Context
-import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -9,7 +8,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
@@ -21,7 +19,6 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -47,7 +44,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
@@ -221,25 +217,6 @@ suspend fun loadPicture(context: Context, url: String, width: Int): ImageBitmap?
         .build()
     val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult
     return result?.image?.toBitmap()?.asImageBitmap()
-}
-
-/**
- * Light status and navigation bar icons while the picture is there, also in the light theme. With a banner behind the status bar
- * ([isBehindStatusBar] false) its icons stay as they are.
- */
-@Composable
-private fun LightBarIcons(isBehindStatusBar: Boolean) {
-    val window = LocalActivity.current?.window ?: return
-    val isDark = isSystemInDarkTheme()
-    DisposableEffect(window, isDark, isBehindStatusBar) {
-        val icons = WindowCompat.getInsetsController(window, window.decorView)
-        if (isBehindStatusBar) icons.isAppearanceLightStatusBars = false
-        icons.isAppearanceLightNavigationBars = false
-        onDispose {
-            icons.isAppearanceLightStatusBars = !isDark
-            icons.isAppearanceLightNavigationBars = !isDark
-        }
-    }
 }
 
 /** A picture is 2:3, as SillyTavern's portraits are. */

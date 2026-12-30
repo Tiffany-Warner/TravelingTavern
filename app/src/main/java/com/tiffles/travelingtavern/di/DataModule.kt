@@ -4,8 +4,11 @@ import android.content.Context
 import android.os.SystemClock
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import com.tiffles.travelingtavern.data.media.BackgroundPictures
 import com.tiffles.travelingtavern.data.media.CoilSmallPictures
+import com.tiffles.travelingtavern.data.media.JpegBackgroundPictures
 import com.tiffles.travelingtavern.data.media.SmallPictures
+import com.tiffles.travelingtavern.data.repository.ChatBackgroundRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.ChatDisplayRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.PortraitRepositoryImpl
 import com.tiffles.travelingtavern.data.repository.VisualNovelRepositoryImpl
@@ -84,6 +87,7 @@ import com.tiffles.travelingtavern.data.repository.LastingSavesImpl
 import com.tiffles.travelingtavern.data.repository.OwnVoiceNoteRepositoryImpl
 import com.tiffles.travelingtavern.data.webview.PageReloader
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
+import com.tiffles.travelingtavern.domain.repository.ChatBackgroundRepository
 import com.tiffles.travelingtavern.domain.repository.ApiConnectionRepository
 import com.tiffles.travelingtavern.domain.repository.AppPromptRepository
 import com.tiffles.travelingtavern.domain.repository.AppearanceRepository
@@ -342,6 +346,12 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindPortraitRepository(impl: PortraitRepositoryImpl): PortraitRepository
+
+    @Binds
+    abstract fun bindBackgroundPictures(impl: JpegBackgroundPictures): BackgroundPictures
+
+    @Binds
+    abstract fun bindChatBackgroundRepository(impl: ChatBackgroundRepositoryImpl): ChatBackgroundRepository
 
     @Binds
     abstract fun bindSmallPictures(impl: CoilSmallPictures): SmallPictures

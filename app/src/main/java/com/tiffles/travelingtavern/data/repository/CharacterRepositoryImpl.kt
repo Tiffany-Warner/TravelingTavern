@@ -29,6 +29,7 @@ import com.tiffles.travelingtavern.domain.model.characters.CreatedCharacter
 import com.tiffles.travelingtavern.domain.model.characters.NewCharacter
 import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
+import com.tiffles.travelingtavern.domain.repository.ChatBackgroundRepository
 import com.tiffles.travelingtavern.domain.repository.ChatNotOpenedException
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterException
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
@@ -68,6 +69,7 @@ class CharacterRepositoryImpl @Inject constructor(
     private val leaseStore: LeaseStateStore,
     private val voices: PhoneVoiceStore,
     private val unsentTexts: UnsentTextRepository,
+    private val chatBackgrounds: ChatBackgroundRepository,
     @ApplicationScope private val scope: CoroutineScope
 ) : CharacterRepository {
 
@@ -288,6 +290,7 @@ class CharacterRepositoryImpl @Inject constructor(
             forgetHiddenChats(characterId)
             forgetVoice(characterId)
             unsentTexts.forgetCharacter(characterId)
+            chatBackgrounds.remove(characterId)
             return Result.success(Unit)
         }
         Log.w(TAG, "Delete character failed: ${failure.second}")

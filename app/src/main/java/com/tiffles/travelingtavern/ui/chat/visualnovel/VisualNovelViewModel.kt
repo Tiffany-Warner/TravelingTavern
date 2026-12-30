@@ -9,6 +9,7 @@ import com.tiffles.travelingtavern.domain.model.appearance.VisualNovelSettings
 import com.tiffles.travelingtavern.domain.model.characters.CharacterChanges
 import com.tiffles.travelingtavern.domain.model.expressions.ExpressionsResult
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
+import com.tiffles.travelingtavern.domain.repository.ChatBackgroundRepository
 import com.tiffles.travelingtavern.domain.repository.ExpressionRepository
 import com.tiffles.travelingtavern.domain.repository.PortraitRepository
 import com.tiffles.travelingtavern.domain.repository.VisualNovelRepository
@@ -53,7 +54,8 @@ enum class VisualNovelSheet {
 /**
  * Visual novel mode in [characterId]'s chat. [settings]: null until they have been read. [shownPortraitUrl]: the portrait behind the
  * chat: the last one that could be loaded, so a new one takes its place only once it is there. [expression]: the picture for the
- * newest reply's emotion, in the portrait's place. [tint]: the portrait's color, null until known. [crop]: the picked picture on the crop screen. [isWaiting]: a reply is written, so the character can't be saved.
+ * newest reply's emotion, in the portrait's place. [backgroundUri]: the user's own picture behind the chat while the mode is off, null for none.
+ * [tint]: the portrait's color, null until known. [crop]: the picked picture on the crop screen. [isWaiting]: a reply is written, so the character can't be saved.
  */
 data class VisualNovelUiState(
     val characterId: String = "",
@@ -64,7 +66,8 @@ data class VisualNovelUiState(
     val tint: Rgb? = null,
     val sheet: VisualNovelSheet? = null,
     val crop: String? = null,
-    val isWaiting: Boolean = false
+    val isWaiting: Boolean = false,
+    val backgroundUri: String? = null
 )
 
 /** The mode's switch in Chat's top bar, the character's portrait, and the sheet that explains the mode once per phone. */
@@ -75,7 +78,8 @@ class VisualNovelViewModel @Inject constructor(
     private val repository: VisualNovelRepository,
     private val portraits: PortraitRepository,
     private val expressions: ExpressionRepository,
-    showExpression: ShowExpressionUseCase
+    showExpression: ShowExpressionUseCase,
+    backgrounds: ChatBackgroundRepository
 ) : ViewModel() {
 
     private val characterId: String = checkNotNull(savedState[Routes.FullScreen.Chat.ARG_CHARACTER_ID])
@@ -96,8 +100,10 @@ class VisualNovelViewModel @Inject constructor(
     private val expression: Flow<ShownExpression> =
         showExpression(characterId, isOn = repository.settings.map { it?.isOn == true }, isShown = isChatShown).onStart { emit(ShownExpression()) }
 
+    private val looks = combine(repository.settings, backgrounds.backgrounds) { settings, all -> settings to all?.get(characterId)?.pictureUri }
+
     val uiState: StateFlow<VisualNovelUiState> =
-        combine(repository.settings, characters.characters, characters.generatingChat, own, expression) { settings, library, writing, own, expression ->
+        combine(looks, characters.characters, characters.generatingChat, own, expression) { (settings, backgroundUri), library, writing, own, expression ->
             val character = library?.find { it.id == characterId }
             VisualNovelUiState(
                 characterId = characterId,
@@ -109,9 +115,14 @@ class VisualNovelViewModel @Inject constructor(
                 tint = own.portrait?.second,
                 sheet = own.sheet,
                 crop = own.crop,
-                isWaiting = writing != null
+                isWaiting = writing != null,
+                backgroundUri = backgroundUri
             )
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, VisualNovelUiState(characterId, settings = repository.settings.value))
+        }.stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            VisualNovelUiState(characterId, repository.settings.value, backgroundUri = backgrounds.backgrounds.value?.get(characterId)?.pictureUri)
+        )
 
     private val _saveFailed = Channel<Unit>(Channel.BUFFERED)
 

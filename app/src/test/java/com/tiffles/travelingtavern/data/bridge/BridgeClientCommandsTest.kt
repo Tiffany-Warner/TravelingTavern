@@ -404,6 +404,7 @@ class BridgeClientCommandsTest {
             free("""setVisualNovel({"immersion":true,"full":false,"top":320,"tint":"#112233","typing":true})""") {
                 setVisualNovel(PageVisualNovel(immersion = true, full = false, top = 320, tint = "#112233", typing = true))
             },
+            free("""setChatBackground(true)""") { setChatBackground(true) },
             free("""setVisualNovel(null)""") { setVisualNovel(null) },
             free("""setTheme({"dark":true,"colors":{"text":"#ffffff"}})""") { setPageTheme(PageTheme(dark = true, colors = mapOf("text" to "#ffffff"))) },
             free("lease.useHere()") { useHere() },

@@ -116,4 +116,24 @@ class VisualNovelSceneTest {
         assertNull(stages.current)
         assertEquals(Rgb(1, 2, 3), stages.tint)
     }
+
+    @Test
+    fun `the background shows with the mode off, once the chat is there, and never together with the mode`() {
+        val off = state.copy(settings = VisualNovelSettings(), backgroundUri = "own")
+        assertEquals(ChatBackgroundScene("own"), off.backgroundOf(ChatUiState.Ready(ivy)))
+        assertEquals("only the color", ChatBackgroundScene(null), off.backgroundOf(ChatUiState.Loading(ivy)))
+        assertNull(state.copy(backgroundUri = "own").backgroundOf(ChatUiState.Ready(ivy)))
+        assertNull("not known yet", off.copy(settings = null).backgroundOf(ChatUiState.Ready(ivy)))
+        assertNull("none chosen", off.copy(backgroundUri = null).backgroundOf(ChatUiState.Ready(ivy)))
+        listOf(ChatUiState.NotFound, ChatUiState.Error(PageError.Unreachable), ChatUiState.OpenFailed(ivy), ChatUiState.WaitingForReply(ivy))
+            .forEach { assertNull("$it", off.backgroundOf(it)) }
+    }
+
+    @Test
+    fun `whose chat it was is kept while another screen covers it`() {
+        val stages = ChatStages()
+        stages.set("a", ChatStage(characterId = "Ivy.png"))
+        stages.set("a", null)
+        assertEquals("Ivy.png", stages.characterId)
+    }
 }

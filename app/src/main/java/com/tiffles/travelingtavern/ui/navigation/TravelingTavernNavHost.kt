@@ -89,6 +89,7 @@ import com.tiffles.travelingtavern.ui.characters.lorebooks.CharacterLorebooksScr
 import com.tiffles.travelingtavern.ui.characters.expressions.ExpressionsScreen
 import com.tiffles.travelingtavern.ui.characters.pictures.CharacterPicturesScreen
 import com.tiffles.travelingtavern.ui.characters.pictures.looks.CharacterLooksScreen
+import com.tiffles.travelingtavern.ui.chat.visualnovel.ChatBackgroundPicture
 import com.tiffles.travelingtavern.ui.chat.visualnovel.ChatStages
 import com.tiffles.travelingtavern.ui.chat.visualnovel.ChatTypingEffect
 import com.tiffles.travelingtavern.ui.chat.visualnovel.VisualNovelPicture
@@ -193,6 +194,7 @@ fun TravelingTavernNavHost(
                         val isAtRest by webViewModel.isChatAtRest.collectAsStateWithLifecycle()
                         VisualNovelPicture(scene = it, inputBarHeight = inputBarHeight, shellTop = stages.shellTop, isAtRest = isAtRest, isTyping = stages.isTyping)
                     }
+                    stages.current?.background?.let { ChatBackgroundPicture(it.pictureUri, inputBarHeight = inputBarHeight, shellTop = stages.shellTop) }
                     SillyTavernWebView(
                         revealed = pageChrome.revealed,
                         cleanMode = pageChrome.clean,

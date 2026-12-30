@@ -12,6 +12,7 @@ class BackupRulesTest {
         """domain="file" path="datastore/settings.preferences_pb"""",
         """domain="file" path="memory-prompt-copies/"""",
         """domain="file" path="unsaved-character/"""",
+        """domain="file" path="chat-backgrounds/"""",
         """domain="root" path="app_webview/""""
     )
 
@@ -21,7 +22,7 @@ class BackupRulesTest {
     }
 
     @Test
-    fun `the login, private texts and the WebView's cookies stay on the phone`() {
+    fun `the login, private texts, chat backgrounds and the WebView's cookies stay on the phone`() {
         assertEquals(excluded, exclusions("data_extraction_rules.xml", "cloud-backup"))
         assertEquals(excluded, exclusions("data_extraction_rules.xml", "device-transfer"))
         assertEquals(excluded, exclusions("backup_rules.xml", "full-backup-content"))

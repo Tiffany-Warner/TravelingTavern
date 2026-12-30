@@ -113,6 +113,7 @@ import com.tiffles.travelingtavern.ui.chat.visualnovel.ChatStage
 import com.tiffles.travelingtavern.ui.chat.visualnovel.ChatStageEffect
 import com.tiffles.travelingtavern.ui.chat.visualnovel.VisualNovelHost
 import com.tiffles.travelingtavern.ui.chat.visualnovel.VisualNovelViewModel
+import com.tiffles.travelingtavern.ui.chat.visualnovel.backgroundOf
 import com.tiffles.travelingtavern.ui.chat.visualnovel.components.VisualNovelToggle
 import com.tiffles.travelingtavern.ui.chat.visualnovel.isTallEnoughForPicture
 import com.tiffles.travelingtavern.ui.chat.visualnovel.sceneOf
@@ -259,7 +260,8 @@ fun ChatScreen(
     val chatShown = uiState is ChatUiState.Ready
     val visualNovel by visualNovelViewModel.uiState.collectAsStateWithLifecycle()
     val pictureScene = visualNovel.sceneOf(uiState, isPicking = picking != null, isTallEnough = isTallEnoughForPicture())
-    ChatStageEffect(ChatStage(pictureScene, visualNovel.tint, isPicking = picking != null), onStageChange)
+    val stage = ChatStage(pictureScene, visualNovel.tint, isPicking = picking != null, viewModel.characterId, visualNovel.backgroundOf(uiState))
+    ChatStageEffect(stage, onStageChange)
     VisualNovelHost(visualNovel, visualNovelViewModel, chatShown, snackbarHostState, onAddPictures = { onOpenExpressions(viewModel.characterId) })
     LaunchedEffect(chatShown) {
         memoryReviewViewModel.onChatShown(chatShown)
@@ -463,7 +465,8 @@ fun ChatScreen(
         },
         snackbarHostState = snackbarHostState,
         visualNovelOn = visualNovel.settings?.isOn,
-        pictureBase = pictureScene?.base,
+        // The bars for choosing messages are never see-through.
+        pictureBase = stage.base.takeIf { picking == null },
         modifier = modifier
     )
     if (lorebookState.isOpen) {
@@ -644,7 +647,7 @@ private fun ChatBanners(ready: ChatUiState.Ready, waitingReview: WaitingReview?,
 }
 
 /**
- * The screen itself. [visualNovelOn]: null until that is known. [pictureBase]: the character's picture lies behind the chat, dark
+ * The screen itself. [visualNovelOn]: null until that is known. [pictureBase]: a picture lies behind the chat, dark
  * and fading into this color, so the bars are see-through.
  */
 @Composable

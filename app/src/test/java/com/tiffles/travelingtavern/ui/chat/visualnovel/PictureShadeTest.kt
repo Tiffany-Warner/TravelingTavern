@@ -140,4 +140,23 @@ class PictureShadeTest {
             assertTrue(stops.all { it.alpha in 0f..1f })
         }
     }
+
+    @Test
+    fun `over the user's own background text on the bars reaches 4,5 to 1 on a white picture`() {
+        val stops = backgroundShade(height = 915f, barBottom = 88f, inputTop = 780f, dp = 1f)
+        assertEquals("as SillyTavern's background", 0.45f, stops.first { it.y >= 89f }.alpha, 0.001f)
+        listOf(0f, 88f, 780f, 915f).forEach { y ->
+            val alpha = stops.last { it.y <= y }.alpha
+            // White over the dark color over white: the darkness alone tells.
+            assertTrue("at $y", alpha >= 0.78f)
+        }
+        assertEquals(stops.sortedBy { it.y }, stops)
+    }
+
+    @Test
+    fun `a keyboard that leaves no room keeps the background's shade in the screen`() {
+        val stops = backgroundShade(height = 400f, barBottom = 88f, inputTop = -20f, dp = 1f)
+        assertTrue(stops.all { it.y in 0f..400f })
+        assertEquals(0.86f, stops.last().alpha, 0.001f)
+    }
 }

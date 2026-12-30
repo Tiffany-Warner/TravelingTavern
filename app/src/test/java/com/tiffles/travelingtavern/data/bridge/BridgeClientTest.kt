@@ -232,9 +232,11 @@ class BridgeClientTest {
         client.setPageTheme(PageTheme(dark = true, colors = emptyMap()))
         client.setTextScale(1.2)
         client.setVisualNovel(PageVisualNovel(immersion = false, full = false, top = 200, tint = "#252525"))
+        client.setChatBackground(true)
+        client.setChatBackground(true)
 
         coVerify(exactly = 0) { gate.check(any()) }
-        assertTrue(scriptsRun().size == 5)
+        assertEquals("the same again isn't sent", 6, scriptsRun().size)
     }
 
     @Test

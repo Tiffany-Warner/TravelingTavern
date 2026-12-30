@@ -15,6 +15,7 @@ import com.tiffles.travelingtavern.data.media.PictureEncoder
 import com.tiffles.travelingtavern.data.media.PictureShape
 import com.tiffles.travelingtavern.data.voice.PhoneVoiceStore
 import com.tiffles.travelingtavern.data.webview.WebViewHolder
+import com.tiffles.travelingtavern.domain.FakeChatBackgroundRepository
 import com.tiffles.travelingtavern.domain.FakeHiddenChatsRepository
 import com.tiffles.travelingtavern.domain.FakeUnsentTextRepository
 import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
@@ -107,6 +108,7 @@ class CharacterRepositoryImplTest {
 
     private val voices: PhoneVoiceStore = mockk(relaxed = true)
     private val unsentTexts = FakeUnsentTextRepository()
+    private val chatBackgrounds = FakeChatBackgroundRepository()
 
     private fun TestScope.repository() = CharacterRepositoryImpl(
         bridge = bridge,
@@ -119,6 +121,7 @@ class CharacterRepositoryImplTest {
         leaseStore = leaseStore,
         voices = voices,
         unsentTexts = unsentTexts,
+        chatBackgrounds = chatBackgrounds,
         scope = backgroundScope,
     ).also { runCurrent() }
 
@@ -592,16 +595,18 @@ class CharacterRepositoryImplTest {
     }
 
     @Test
-    fun `a deleted chat or character takes its unsent text along, one that stays keeps it`() = runTest(UnconfinedTestDispatcher()) {
+    fun `a deleted chat or character takes its unsent text along, and a character its background, one that stays keeps it`() = runTest(UnconfinedTestDispatcher()) {
         val repository = repository()
         pageReady()
         val ash = ChatRef("Ash.png", "Ash - 1")
         listOf(bobChat, ash).forEach { unsentTexts.keep(it, "Hey") }
+        listOf("Bob.png", "Ash.png").forEach { chatBackgrounds.set(it, "content://$it", PhotoCrop.Full) }
         coEvery { client.deleteChat(any(), any(), any()) } coAnswers { chatResult(firstArg(), ok = false, error = "busy") }
         repository.deleteChat(bobChat)
         coEvery { client.deleteCharacter(any(), any()) } coAnswers { characterError(firstArg(), "busy") }
         repository.deleteCharacter("Ash.png")
         assertEquals(setOf(bobChat, ash), unsentTexts.texts.keys)
+        assertEquals(setOf("Bob.png", "Ash.png"), chatBackgrounds.backgrounds.value!!.keys)
 
         coEvery { client.deleteChat(any(), any(), any()) } coAnswers { chatResult(firstArg(), ok = true) }
         repository.deleteChat(bobChat)
@@ -612,6 +617,7 @@ class CharacterRepositoryImplTest {
         }
         repository.deleteCharacter("Ash.png")
         assertTrue(unsentTexts.texts.isEmpty())
+        assertEquals("the chat's character stays, and so does its background", setOf("Bob.png"), chatBackgrounds.backgrounds.value!!.keys)
     }
 
     @Test

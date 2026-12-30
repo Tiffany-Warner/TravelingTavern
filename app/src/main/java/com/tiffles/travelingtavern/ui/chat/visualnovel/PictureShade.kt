@@ -84,23 +84,44 @@ private fun shadeOf(messages: MessageLook, room: TextRoom, places: PicturePlaces
         if (room == TextRoom.FullScreen) listOf(ShadeStop(0f, dim)) else {
             (if (isTyping) typingTextTop(places) else textTop(places)).let { listOf(ShadeStop(it - TEXT_RAMP_DP * places.dp, 0f), ShadeStop(it, dim)) }
         },
-        listOf(ShadeStop(places.inputTop - INPUT_RAMP_DP * places.dp, 0f), ShadeStop(places.inputTop, INPUT_DIM)),
+        inputBar(places.inputTop, places.dp),
         if (isTyping) listOf(ShadeStop(0f, 0f)) else {
             listOf(ShadeStop(places.pictureBottom * (1 - PICTURE_FADE), 0f), ShadeStop(places.pictureBottom, 1f))
         }
     )
-    return (parts.flatten().map { it.y } + 0f + places.height)
-        .filter { it in 0f..places.height }.distinct().sorted()
-        .map { y -> ShadeStop(y, parts.maxOf { it.alphaAt(y) }) }
+    return darkest(parts, places.height)
 }
 
 /**
- * In Full screen the page has a dark strip right under the bar; the bar is as dark as that strip's upper edge, so no line shows
+ * The one half-clear layer over the user's own background, as dark as the page's over SillyTavern's background, and darker behind the top
+ * bar and the message box. All in pixels from the top of the app shell, [height] tall; [barBottom], [inputTop] and [dp]: see [PicturePlaces].
+ */
+fun backgroundShade(height: Float, barBottom: Float, inputTop: Float, dp: Float): List<ShadeStop> = darkest(
+    listOf(barOverStrip(BACKGROUND_DIM, barBottom), listOf(ShadeStop(0f, BACKGROUND_DIM)), inputBar(inputTop, dp, from = BACKGROUND_DIM)),
+    height
+)
+
+/** At each point the darkest of [parts], from 0 to [height]. */
+private fun darkest(parts: List<List<ShadeStop>>, height: Float): List<ShadeStop> =
+    (parts.flatten().map { it.y } + 0f + height)
+        .filter { it in 0f..height }.distinct().sorted()
+        .map { y -> ShadeStop(y, parts.maxOf { it.alphaAt(y) }) }
+
+/** [from]: how dark it is above. */
+private fun inputBar(inputTop: Float, dp: Float, from: Float = 0f): List<ShadeStop> =
+    listOf(ShadeStop(inputTop - INPUT_RAMP_DP * dp, from), ShadeStop(inputTop, INPUT_DIM))
+
+/**
+ * Where the page has a dark strip right under the bar, the bar is as dark as that strip's upper edge over [dim], so no line shows
  * between them.
  */
+private fun barOverStrip(dim: Float, barBottom: Float): List<ShadeStop> =
+    listOf(ShadeStop(barBottom, 1 - (1 - STRIP) * (1 - dim)), ShadeStop(barBottom + 1, 0f))
+
+/** In Full screen the page has a strip under the bar. */
 private fun topBar(messages: MessageLook, room: TextRoom, dim: Float, places: PicturePlaces): List<ShadeStop> =
     if (room == TextRoom.FullScreen) {
-        listOf(ShadeStop(places.barBottom, 1 - (1 - STRIP) * (1 - dim)), ShadeStop(places.barBottom + 1, 0f))
+        barOverStrip(dim, places.barBottom)
     } else {
         val alpha = if (messages == MessageLook.Boxes) BOXES_BAR else IMMERSION_BAR
         listOf(ShadeStop(places.barBottom, alpha), ShadeStop(places.barBottom + BAR_RAMP_DP * places.dp, 0f))
@@ -123,7 +144,10 @@ private const val BOXES_BAR = 0.7f
 private const val IMMERSION_BAR = 0.76f
 private const val INPUT_DIM = 0.86f
 
-/** The upper edge of the strip in `clean-theme.css` (`.tt-vn-full #sheld::before`). */
+/** What `clean-theme.css` has over SillyTavern's own background (`.tt-has-bg #chat`). */
+private const val BACKGROUND_DIM = 0.45f
+
+/** The upper edge of the strip in `clean-theme.css` (`:is(.tt-vn-full, .tt-own-bg) #sheld::before`). */
 private const val STRIP = 0.62f
 
 private const val BAR_RAMP_DP = 32f

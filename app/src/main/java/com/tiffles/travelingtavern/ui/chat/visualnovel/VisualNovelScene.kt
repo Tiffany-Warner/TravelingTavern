@@ -41,8 +41,23 @@ data class VisualNovelScene(
     val base: Color get() = if (messages == MessageLook.Immersion) tint.toColor() else BackgroundDark
 }
 
-/** What the chat on view asks of the app shell. [scene]: null while it looks as without the mode. [isPicking]: messages are being chosen. */
-data class ChatStage(val scene: VisualNovelScene? = null, val tint: Rgb? = null, val isPicking: Boolean = false)
+/** The user's own picture behind a chat, while the mode is off. [pictureUri]: null while the chat still opens. */
+data class ChatBackgroundScene(val pictureUri: String?)
+
+/**
+ * What the chat with [characterId] on view asks of the app shell. [scene]: null while it looks as without the mode. [background]: the user's
+ * own picture, never together with [scene]. [isPicking]: messages are being chosen.
+ */
+data class ChatStage(
+    val scene: VisualNovelScene? = null,
+    val tint: Rgb? = null,
+    val isPicking: Boolean = false,
+    val characterId: String? = null,
+    val background: ChatBackgroundScene? = null
+) {
+    /** The dark color of what lies behind the chat; null without a picture. */
+    val base: Color? get() = scene?.base ?: BackgroundDark.takeIf { background != null }
+}
 
 /** The chats on view: one, or two for the moment in which one takes the other's place. The newest counts. */
 @Stable
@@ -53,6 +68,10 @@ class ChatStages {
 
     /** The color of the last character seen, for the page while another screen covers it. */
     var tint by mutableStateOf(NeutralTint)
+        private set
+
+    /** The last character seen, for the page while another screen covers it. */
+    var characterId by mutableStateOf<String?>(null)
         private set
 
     /** How far below the window's top edge the shell begins, in pixels: more than 0 while a banner stands over it. */
@@ -78,7 +97,10 @@ class ChatStages {
             at < 0 -> stages += id to stage
             stages[at].second != stage -> stages[at] = id to stage
         }
-        current?.let { tint = it.tint ?: NeutralTint }
+        current?.let {
+            tint = it.tint ?: NeutralTint
+            characterId = it.characterId
+        }
     }
 }
 

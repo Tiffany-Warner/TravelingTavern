@@ -52,7 +52,7 @@ import kotlin.coroutines.resume
  * Every command goes through the lease pre-check ([LeaseGate]) and returns whether it was
  * sent: `false` means it was refused and never reached the page. Exempt, because they touch
  * nothing but the page's DOM or CSS: [followPlace], [setCleanMode],
- * [setPageTheme], [setTextScale] and [setVisualNovel]. [useHere] and [onForeground] are the lease's own hooks and are never gated,
+ * [setPageTheme], [setTextScale], [setVisualNovel] and [setChatBackground]. [useHere] and [onForeground] are the lease's own hooks and are never gated,
  * nor are [interruptReply] (the background reply's Stop), [stopDraft], [importPiece], [cancelImport],
  * [leaveNewChat], [stopCardLorebook], [voiceAudioPiece], [voiceAudioDone], [voiceNotePiece],
  * [cancelVoiceNote], [cancelVoiceText], [cancelVoiceRequest] and [stopVoiceNote], nor
@@ -660,6 +660,13 @@ class BridgeClient @Inject constructor(
         if (pageTheme.visualNovel == look) return@withContext
         pageTheme.visualNovel = look
         holder.webView.evaluateJavascript(BridgeScript.setVisualNovel(look), null)
+    }
+
+    /** Whether the app draws a picture of its own behind the clean layout. Remembered, so it is re-applied after every reload. */
+    suspend fun setChatBackground(on: Boolean) = withContext(Dispatchers.Main) {
+        if (pageTheme.hasChatBackground == on) return@withContext
+        pageTheme.hasChatBackground = on
+        holder.webView.evaluateJavascript(BridgeScript.setChatBackground(on), null)
     }
 
     /**

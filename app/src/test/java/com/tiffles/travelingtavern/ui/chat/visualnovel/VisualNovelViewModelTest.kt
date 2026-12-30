@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.ui.chat.visualnovel
 
 import androidx.lifecycle.SavedStateHandle
+import com.tiffles.travelingtavern.domain.FakeChatBackgroundRepository
 import com.tiffles.travelingtavern.domain.FakeCharacterRepository
 import com.tiffles.travelingtavern.domain.FakeEmotionRepository
 import com.tiffles.travelingtavern.domain.FakeVisualNovelRepository
@@ -77,10 +78,13 @@ class VisualNovelViewModelTest {
         coEvery { expressions.load("Ivy.png", any()) } returns result
     }
 
+    private val backgrounds = FakeChatBackgroundRepository()
+
     private fun TestScope.opened() =
         VisualNovelViewModel(
             SavedStateHandle(mapOf(Routes.FullScreen.Chat.ARG_CHARACTER_ID to "Ivy.png")), characters, repository, portraits, expressions,
-            ShowExpressionUseCase(expressions, emotions, ahead = mockk { coEvery { loadAhead(any()) } returns LoadedAhead.NotOnWifi })
+            ShowExpressionUseCase(expressions, emotions, ahead = mockk { coEvery { loadAhead(any()) } returns LoadedAhead.NotOnWifi }),
+            backgrounds
         )
             .also {
                 it.onChatShown(true)
@@ -90,6 +94,16 @@ class VisualNovelViewModelTest {
     private fun TestScope.tap(viewModel: VisualNovelViewModel) {
         viewModel.toggle()
         advanceUntilIdle()
+    }
+
+    @Test
+    fun `the character's own background is told, not another one's`() = runTest(dispatcher) {
+        backgrounds.set("Bob.png", "content://bob", PhotoCrop.Full)
+        val viewModel = opened()
+        assertNull(viewModel.uiState.value.backgroundUri)
+        backgrounds.set("Ivy.png", "content://ivy", PhotoCrop.Full)
+        advanceUntilIdle()
+        assertEquals("content://ivy", viewModel.uiState.value.backgroundUri)
     }
 
     @Test
