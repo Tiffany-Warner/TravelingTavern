@@ -333,8 +333,8 @@ class BridgeClientCommandsTest {
             app("""requestPresetRules("r","Mine")""") { requestPresetRules("r", "Mine") },
             tap("""setPresetRules("r","Mine",true)""") { setPresetRules("r", "Mine", on = true) },
             app("""requestApiConnection()""") { requestApiConnection() },
-            tap("""connectApi("r",{"api":"openai","source":"custom","type":"t","key":"k","url":"http://u","model":"m"})""") {
-                connectApi("r", ApiConnectInput("openai", "custom", "t", "k", "http://u", "m"))
+            tap("""connectApi("r",{"api":"openai","source":"custom","type":"t","key":"k","url":"http://u","model":"m","unencrypted":true})""") {
+                connectApi("r", ApiConnectInput("openai", "custom", "t", "k", "http://u", "m", unencrypted = true))
             },
             tap("""connectModel("r")""") { connectModel("r") },
             app("""requestApiModels("r")""") { requestApiModels("r") },

@@ -910,7 +910,7 @@ sealed interface BridgeMessage {
 
     /**
      * The answer to `connectApi`, tagged [requestId]. [outcome] `connected`, `notConnected`,
-     * `keyFailed`, `failed`, `unsupported` or `noContext`, kept as sent; [connected] is SillyTavern's
+     * `keyFailed`, `askUnencrypted`, `failed`, `unsupported` or `noContext`, kept as sent; [connected] is SillyTavern's
      * status once its check finished. Never carries the key.
      */
     @Serializable

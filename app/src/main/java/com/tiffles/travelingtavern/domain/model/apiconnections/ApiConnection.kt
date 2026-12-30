@@ -84,7 +84,8 @@ data class ConnectionProfile(val id: String, val name: String)
 
 /**
  * What Connect asks SillyTavern to do. [source] is set for Chat Completion, [type] for
- * Text Completion. Blank [key] / [url] / [model] mean "keep SillyTavern's". [toString] never
+ * Text Completion. Blank [key] / [url] / [model] mean "keep SillyTavern's". [unencrypted]: the user
+ * said yes to [ApiConnectOutcome.AsksUnencrypted]. [toString] never
  * shows the key, so it can't end up in a log or a test report.
  */
 class ApiConnectRequest(
@@ -93,7 +94,8 @@ class ApiConnectRequest(
     val type: String? = null,
     val key: String? = null,
     val url: String? = null,
-    val model: String? = null
+    val model: String? = null,
+    val unencrypted: Boolean = false
 ) {
     override fun toString(): String =
         "ApiConnectRequest(api=$api, source=$source, type=$type, key=${if (key.isNullOrBlank()) "none" else "***"}, " +
@@ -109,6 +111,12 @@ enum class ApiConnectOutcome {
 
     /** The key couldn't be saved; nothing else changed. */
     KeyFailed,
+
+    /**
+     * Nothing was done: a key would go to an http:// address, which SillyTavern (from 1.20 on, once a
+     * Custom profile was picked) does only after the user says yes.
+     */
+    AsksUnencrypted,
 
     /**
      * SillyTavern refused a step, or no answer came in time. Also the page's rare `unsupported`

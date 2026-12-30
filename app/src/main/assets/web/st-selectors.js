@@ -1879,14 +1879,18 @@
             autoConnectCheckbox: '#auto-connect-checkbox',
             autoConnectEvent: 'input',
             /**
-             * The statuses SillyTavern sets for a check it skips: Custom whenever its check fails, OpenAI and
-             * Text Completion Generic / Text Generation WebUI with Bypass status check on. The second one is
-             * new in 1.20: Custom with a provider from its own list (openai.js getStatusOpen). Compared through SillyTavern's own `translate`, so any UI
-             * language matches.
+             * The statuses SillyTavern sets for a check it skips (openai.js getStatusOpen): Custom whenever its check
+             * fails, OpenAI and Text Completion Generic / Text Generation WebUI with Bypass status check on. The second
+             * one is new in 1.20: Custom with a provider from its own list. The third: sources without a check, such as
+             * Claude or Z.AI. The fourth: Custom with an address that isn't one. Compared through SillyTavern's own
+             * `translate`, so any UI language matches.
              */
             i18nModulePath: '/scripts/i18n.js',
             translate: 'translate',
-            bypassedStatuses: Object.freeze(['Status check bypassed', 'Not checked; use Test Message']),
+            bypassedStatuses: Object.freeze([
+                'Status check bypassed', 'Not checked; use Test Message', 'Key saved; press "Test Message" to verify.',
+                'Invalid endpoint URL. Requests may fail.',
+            ]),
             secretsModulePath: '/scripts/secrets.js',
             /** secrets.js exports: SECRET_KEYS (name → key) and secret_state (live binding). */
             secretKeys: 'SECRET_KEYS',
@@ -1960,10 +1964,28 @@
              */
             commands: Object.freeze({ api: 'api', apiUrl: 'api-url', model: 'model' }),
             /**
+             * New in 1.20: chatCompletionSettings' `state`.`active` is there once a Custom profile or provider was picked.
+             * Its `credential` (`{ mode, key?, id? }`) then names the one key a request takes, and a changed address takes
+             * it away. openai.js `bind` (key, id) ties another one to the current address; before one goes to an http://
+             * address it asks in a pop-up, and it changes nothing when the answer is no. Read in 1.20.1's openai.js,
+             * custom-providers.js and src/custom-auth.js. Keys captured from an older profile are SillyTavern's Custom ones.
+             */
+            tiedKey: Object.freeze({
+                modulePath: '/scripts/openai.js',
+                bind: 'bindCustomCredential',
+                state: 'custom_provider_state',
+                active: 'active',
+                credential: 'credential',
+                key: 'key',
+                id: 'id',
+            }),
+            /**
              * getContext(): SillyTavern's raw generation ({ prompt, responseLength }) for both Chat and
              * Text Completion; resolves to the reply text or throws. Test Message uses it.
              */
             generateRaw: 'generateRaw',
+            /** What it throws when the model answered without any text (script.js). */
+            emptyAnswer: 'No message generated',
             /** getContext(): name → { selected (main_api), source?, type?, button? } (`setupConnectAPIMap`). */
             connectApiMap: 'CONNECT_API_MAP',
             connectMapSelected: 'selected',

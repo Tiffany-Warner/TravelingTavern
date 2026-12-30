@@ -477,7 +477,13 @@ function makeSillyTavern(clock, server, events, dom) {
                 await events.emit('MESSAGE_DELETED', chat.length);
             },
             getChatCompletionModel: () => '',
-            generateRaw: async () => { await server.post('/api/generate', { type: 'raw' }); return st.model.answer; },
+            // A model that thinks first (`thinks`: with how many tokens) has none left for its answer, and SillyTavern throws for an empty one.
+            async generateRaw({ responseLength }) {
+                await server.post('/api/generate', { type: 'raw' });
+                const text = responseLength > (st.model.thinks || 0) ? st.model.answer.trim() : '';
+                if (!text) throw new Error(st.model.emptyIsError ? 'Google AI Studio Candidate text empty' : 'No message generated');
+                return text;
+            },
             // The same shape as SillyTavern's: a card's entries, by their ids.
             convertCharacterBook: (book) => ({ entries: Object.fromEntries(book.entries.map((entry) => [entry.id, { uid: entry.id, key: entry.keys, content: entry.content }])) }),
         }),

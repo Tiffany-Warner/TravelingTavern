@@ -167,11 +167,19 @@ test('Connect presses the button once, and not while SillyTavern is connected or
 test('Test Message asks once, also when it fails', async () => {
     const app = await openKai();
     assert.deepEqual(await app.ask('testMessage', []), { ok: true });
-    app.st.model.answer = '  ';
-    assert.deepEqual(await app.ask('testMessage', []), { ok: false });
     app.server.down['/api/generate'] = 0;
     assert.deepEqual(await app.ask('testMessage', [], 60000), { ok: false });
-    assert.equal(app.server.replies, 3);
+    assert.equal(app.server.replies, 2);
+});
+
+test('Test Message counts a model that thinks before it writes as one that answered', async () => {
+    const app = await openKai();
+    Object.assign(app.st.model, { thinks: 400, emptyIsError: true });
+    assert.deepEqual(await app.ask('testMessage', []), { ok: true }, 'there is room for the thoughts');
+    Object.assign(app.st.model, { thinks: 100000, emptyIsError: false });
+    assert.deepEqual(await app.ask('testMessage', []), { ok: true }, 'only thoughts are an answer too');
+    app.st.model.emptyIsError = true;
+    assert.deepEqual(await app.ask('testMessage', []), { ok: false }, 'an error stays an error');
 });
 
 test('opening the app, a chat or another chat asks the model for nothing', async () => {

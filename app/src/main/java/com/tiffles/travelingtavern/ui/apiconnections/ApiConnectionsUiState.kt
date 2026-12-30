@@ -68,6 +68,8 @@ sealed interface ApiConnectionsUiState {
         val profileSheet: Boolean = false,
         val nameDialog: ProfileNameDialog? = null,
         val confirmDeleteProfile: Boolean = false,
+        /** Connect waits for the user's yes to a key that goes to an http:// address. */
+        val confirmUnencrypted: Boolean = false,
         val profileBusy: Boolean = false
     ) : ApiConnectionsUiState {
 

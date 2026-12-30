@@ -1453,6 +1453,8 @@
     <string name="api_model_server_connect_first">Connect to see the loaded model</string>
     <string name="api_auto_connect">Auto-connect when SillyTavern starts</string>
     <string name="api_connect">Connect</string>
+    <string name="api_unencrypted_title">Send your key without encryption?</string>
+    <string name="api_unencrypted_message">The server address starts with http://, so others on the same network could read your key. That is fine for your own computer or a network you trust.</string>
     <string name="api_full_note">Samplers, templates and prompts are in full SillyTavern.</string>
     <string name="api_error_check_key">Couldn\'t connect. Check the key and try again.</string>
     <string name="api_error_unreachable">Couldn\'t reach %1$s. Is it running?</string>

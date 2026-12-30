@@ -133,6 +133,7 @@
     - Kokoro's requests carry that key too, so Kokoro may only be on the user's own computer or network
     - OpenRouter and Google AI Studio make pictures with the same key the chats use, written the way API connections writes it; the key's info sheet says so
     - These requests go straight to a service, without a key or login: OpenRouter's public lists of speech models and of picture models (from the page) and ElevenLabs' free voice samples (from the phone)
+- From SillyTavern 1.20 on, a picked Custom profile ties the connection to one key and its address (`tiedKey` in `st-selectors.js`). Connect then ties the new key, or the old one to a new address. SillyTavern asks in a pop-up before a tied key goes to an `http://` address: the app asks that itself first, before anything is saved, and answers the pop-up only after the user's yes
 - Cleartext HTTP allowed app-wide (tailnet `http://`), documented in `network_security_config.xml`
 - A server on the phone's own network (`192.168.x.x`, `mypc.local`) needs `ACCESS_LOCAL_NETWORK` from Android 17 on; the WebView needs it too. It is asked for on Connect, only for such an address, never for a Tailscale one. Refused or missing, the app says so with Allow access (`PageError.LocalNetworkBlocked`)
 

@@ -467,4 +467,48 @@ class ApiConnectionsViewModelTest {
         runCurrent()
         assertEquals(listOf(true), repository.autoConnectCalls)
     }
+
+    @Test
+    fun `the error of a failed Connect stays when the key field is emptied, until something is typed`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.typeKey("sk-1")
+        repository.connectAnswer = CompletableDeferred(ApiConnectOutcome.KeyFailed)
+        vm.connect()
+        runCurrent()
+
+        // The screen hears of the emptied field only now.
+        vm.onKeyChanged(false)
+        runCurrent()
+        assertEquals(ApiConnectionsError.KeySaveFailed, vm.content().error)
+
+        vm.typeKey("s")
+        runCurrent()
+        assertNull(vm.content().error)
+    }
+
+    @Test
+    fun `before a key goes out without encryption the user is asked, and the typed key stays for the answer`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.typeKey("sk-1")
+        repository.connectAnswer = CompletableDeferred(ApiConnectOutcome.AsksUnencrypted)
+        vm.connect()
+        runCurrent()
+        assertTrue(vm.content().confirmUnencrypted)
+        assertEquals("sk-1", vm.keyField.text.toString())
+
+        vm.dismissUnencrypted()
+        runCurrent()
+        vm.connectUnencrypted()
+        assertEquals("no yes, no request", 1, repository.connectRequests.size)
+
+        vm.connect()
+        runCurrent()
+        repository.connectAnswer = CompletableDeferred(ApiConnectOutcome.Connected)
+        vm.connectUnencrypted()
+        runCurrent()
+        val (key, unencrypted) = repository.connectRequests.last().let { it.key to it.unencrypted }
+        assertEquals("sk-1" to true, key to unencrypted)
+        assertFalse(vm.content().confirmUnencrypted)
+        assertEquals("", vm.keyField.text.toString())
+    }
 }

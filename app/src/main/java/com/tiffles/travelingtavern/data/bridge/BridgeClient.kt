@@ -1319,7 +1319,8 @@ data class CharacterInput(val fields: Map<String, String> = emptyMap(), val pict
 
 /**
  * What Connect on API connections sends. Blank [key], [url] and [model] are left out, so SillyTavern keeps
- * what it has (a blank key would delete the saved one). [toString] never shows the key.
+ * what it has (a blank key would delete the saved one). [unencrypted]: the user said that a key may go to an
+ * http:// address. [toString] never shows the key.
  */
 class ApiConnectInput(
     val api: String,
@@ -1327,7 +1328,8 @@ class ApiConnectInput(
     val type: String?,
     val key: String?,
     val url: String?,
-    val model: String?
+    val model: String?,
+    val unencrypted: Boolean = false
 ) {
     fun toJson(): JsonObject = buildJsonObject {
         put("api", JsonPrimitive(api))
@@ -1336,6 +1338,7 @@ class ApiConnectInput(
         key?.takeIf { it.isNotBlank() }?.let { put("key", JsonPrimitive(it)) }
         url?.takeIf { it.isNotBlank() }?.let { put("url", JsonPrimitive(it)) }
         model?.takeIf { it.isNotBlank() }?.let { put("model", JsonPrimitive(it)) }
+        if (unencrypted) put("unencrypted", JsonPrimitive(true))
     }
 
     override fun toString(): String =

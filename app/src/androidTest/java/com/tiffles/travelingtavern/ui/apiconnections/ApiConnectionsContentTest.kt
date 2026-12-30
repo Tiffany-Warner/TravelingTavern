@@ -12,6 +12,9 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -43,6 +46,7 @@ class ApiConnectionsContentTest {
         InstrumentationRegistry.getInstrumentation().targetContext.getString(id, *args)
 
     private var connects = 0
+    private val answers = mutableListOf<String>()
     private var discards = 0
     private var keepEditing = 0
     private var retries = 0
@@ -58,6 +62,8 @@ class ApiConnectionsContentTest {
                     actions = ApiConnectionsActions(
                         onRetry = { retries++ },
                         onConnect = { connects++ },
+                        onConnectUnencrypted = { answers += "yes" },
+                        onDismissUnencrypted = { answers += "no" },
                         onToggleKeyVisible = { keyToggles++ },
                         onOpenFullSillyTavern = { fullOpens++ },
                         onDiscard = { discards++ },
@@ -70,6 +76,16 @@ class ApiConnectionsContentTest {
 
     private fun openRouter(connected: Boolean = false) =
         previewContent(previewConnection(source = "openrouter", connected = connected))
+
+    @Test
+    fun aKeyWithoutEncryptionIsAskedAboutFirst() {
+        show(openRouter().copy(confirmUnencrypted = true))
+
+        composeRule.onNodeWithText(string(R.string.api_unencrypted_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.lorebook_cancel)).performClick()
+        composeRule.onNode(hasText(string(R.string.api_connect)) and hasAnyAncestor(isDialog())).performClick()
+        assertEquals(listOf("no", "yes"), answers)
+    }
 
     @Test
     fun notCheckedStatusAddsTheTestMessageHint() {

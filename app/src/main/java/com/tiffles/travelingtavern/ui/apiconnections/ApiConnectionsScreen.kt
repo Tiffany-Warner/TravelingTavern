@@ -66,6 +66,7 @@ import com.tiffles.travelingtavern.ui.apiconnections.components.ProfileSheet
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteDialog
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
 import com.tiffles.travelingtavern.ui.components.SwitchRow
+import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDialog
 import com.tiffles.travelingtavern.ui.components.dialogs.DiscardChangesDialog
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
@@ -119,6 +120,8 @@ fun ApiConnectionsScreen(
             onModelChange = viewModel::setModel,
             onAutoConnectChange = viewModel::setAutoConnect,
             onConnect = viewModel::connect,
+            onConnectUnencrypted = viewModel::connectUnencrypted,
+            onDismissUnencrypted = viewModel::dismissUnencrypted,
             onToggleKeyVisible = viewModel::toggleKeyVisible,
             onTestMessage = viewModel::testMessage,
             onOpenModels = viewModel::openModels,
@@ -154,6 +157,8 @@ data class ApiConnectionsActions(
     val onModelChange: (String) -> Unit = {},
     val onAutoConnectChange: (Boolean) -> Unit = {},
     val onConnect: () -> Unit = {},
+    val onConnectUnencrypted: () -> Unit = {},
+    val onDismissUnencrypted: () -> Unit = {},
     val onToggleKeyVisible: () -> Unit = {},
     val onTestMessage: () -> Unit = {},
     val onOpenModels: () -> Unit = {},
@@ -211,7 +216,7 @@ fun ApiConnectionsContent(
     (uiState as? ApiConnectionsUiState.Content)?.let { ContentDialogs(it, actions) }
 }
 
-/** The discard dialog and the profile sheet and dialogs, over the form. */
+/** The discard dialog, Connect's question and the profile sheet and dialogs, over the form. */
 @Composable
 private fun ContentDialogs(content: ApiConnectionsUiState.Content, actions: ApiConnectionsActions) {
     if (content.showDiscard) {
@@ -219,6 +224,15 @@ private fun ContentDialogs(content: ApiConnectionsUiState.Content, actions: ApiC
             title = stringResource(R.string.discard_changes_title),
             onDiscard = actions.onDiscard,
             onKeepEditing = actions.onKeepEditing
+        )
+    }
+    if (content.confirmUnencrypted) {
+        ConfirmDialog(
+            title = stringResource(R.string.api_unencrypted_title),
+            message = stringResource(R.string.api_unencrypted_message),
+            confirmLabel = stringResource(R.string.api_connect),
+            onConfirm = actions.onConnectUnencrypted,
+            onDismiss = actions.onDismissUnencrypted
         )
     }
     if (content.profileSheet) {

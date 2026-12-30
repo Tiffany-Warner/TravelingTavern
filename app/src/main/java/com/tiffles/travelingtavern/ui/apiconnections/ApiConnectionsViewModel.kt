@@ -45,6 +45,7 @@ internal data class ApiLocalState(
     val profileSheet: Boolean = false,
     val nameDialog: ProfileNameDialog? = null,
     val confirmDeleteProfile: Boolean = false,
+    val confirmUnencrypted: Boolean = false,
     val profileBusy: Boolean = false
 )
 
@@ -64,7 +65,7 @@ sealed interface ApiConnectionsEvent {
 /**
  * API connections: SillyTavern's connection, set up through its own code. The typed key
  * lives only in [keyField] (not in the UI state, not saved anywhere) and is cleared after every
- * Connect, whatever the outcome.
+ * Connect, whatever the outcome, unless Connect asked something first and sent nothing.
  */
 @HiltViewModel
 class ApiConnectionsViewModel @Inject constructor(
@@ -104,9 +105,12 @@ class ApiConnectionsViewModel @Inject constructor(
 
     fun setModel(value: String) = edit { it.copy(model = value) }
 
-    /** The key field changed: only whether it has text reaches the state. An empty field masks again. */
+    /**
+     * The key field changed: only whether it has text reaches the state. An empty field masks again, and keeps
+     * the error: Connect empties the field itself.
+     */
     fun onKeyChanged(typed: Boolean) =
-        local.update { it.copy(keyTyped = typed, keyVisible = it.keyVisible && typed, error = null) }
+        local.update { it.copy(keyTyped = typed, keyVisible = it.keyVisible && typed, error = if (typed) null else it.error) }
 
     /** The eye: shows or masks what's typed. Nothing to show without a typed key (a saved key never is). */
     fun toggleKeyVisible() = local.update { if (it.keyTyped) it.copy(keyVisible = !it.keyVisible) else it }
@@ -114,16 +118,28 @@ class ApiConnectionsViewModel @Inject constructor(
     /** Masks the key again: the screen left view (another screen, the app in the background). */
     fun hideKey() = local.update { it.copy(keyVisible = false) }
 
-    fun connect() {
+    fun connect() = connect(unencrypted = false)
+
+    /** The user said yes: the key may go to an http:// address. */
+    fun connectUnencrypted() {
+        if (content()?.confirmUnencrypted != true) return
+        dismissUnencrypted()
+        connect(unencrypted = true)
+    }
+
+    fun dismissUnencrypted() = local.update { it.copy(confirmUnencrypted = false) }
+
+    private fun connect(unencrypted: Boolean) {
         val content = content()?.takeIf { it.canConnect } ?: return
         val setup = content.setup ?: return
-        val request = connectRequest(content, setup, keyField.text.toString())
+        val request = connectRequest(content, setup, keyField.text.toString(), unencrypted)
         local.update { it.copy(connecting = true, error = null) }
         viewModelScope.launch {
-            val outcome = try {
-                repository.connect(request)
+            var outcome: ApiConnectOutcome? = null
+            try {
+                outcome = repository.connect(request)
             } finally {
-                clearKey()
+                if (outcome != ApiConnectOutcome.AsksUnencrypted) clearKey()
             }
             local.update { it.afterConnect(outcome, content, setup) }
         }
@@ -300,13 +316,14 @@ class ApiConnectionsViewModel @Inject constructor(
 }
 
 /** What Connect sends: the key only when typed, the address and a typed model only when they changed. */
-internal fun connectRequest(content: ApiConnectionsUiState.Content, setup: ApiSetup, key: String) = ApiConnectRequest(
+internal fun connectRequest(content: ApiConnectionsUiState.Content, setup: ApiSetup, key: String, unencrypted: Boolean) = ApiConnectRequest(
     api = content.api?.id.orEmpty(),
     source = setup.id.takeIf { content.isChat },
     type = setup.id.takeIf { !content.isChat },
     key = key.takeIf { it.isNotBlank() },
     url = content.address.takeIf { setup.hasAddress && it.isNotBlank() && it != setup.address },
-    model = content.model.takeIf { setup.modelKind == ModelKind.Text && it.isNotBlank() && it != setup.model.orEmpty() }
+    model = content.model.takeIf { setup.modelKind == ModelKind.Text && it.isNotBlank() && it != setup.model.orEmpty() },
+    unencrypted = unencrypted
 )
 
 /** After Connect: success drops the edits (SillyTavern has them now); a failure keeps them and shows why. */
@@ -317,6 +334,7 @@ internal fun ApiLocalState.afterConnect(
 ): ApiLocalState = when (outcome) {
     ApiConnectOutcome.Connected -> copy(connecting = false, edits = ApiEdits(), error = null)
     ApiConnectOutcome.Refused -> copy(connecting = false)
+    ApiConnectOutcome.AsksUnencrypted -> copy(connecting = false, confirmUnencrypted = true)
     ApiConnectOutcome.KeyFailed -> copy(connecting = false, error = ApiConnectionsError.KeySaveFailed)
     ApiConnectOutcome.NotConnected, ApiConnectOutcome.Failed -> copy(
         connecting = false,
@@ -369,6 +387,7 @@ private fun content(connection: ApiConnection, generating: Boolean, local: ApiLo
         profileSheet = local.profileSheet,
         nameDialog = local.nameDialog,
         confirmDeleteProfile = local.confirmDeleteProfile,
+        confirmUnencrypted = local.confirmUnencrypted,
         profileBusy = local.profileBusy
     )
 }

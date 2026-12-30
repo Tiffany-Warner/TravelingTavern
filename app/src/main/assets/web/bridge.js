@@ -4884,12 +4884,32 @@
         return typeof value === 'string' ? value.trim() : '';
     }
 
-    /** Step 1: adds [key] as the active key. Never called empty: writeSecret DELETES the key then. */
-    async function writeKey(target, key) {
-        if (!key || !target.rule.secret) return true;
-        const secrets = await secretsApi();
-        const id = await secrets[A.writeSecret](secrets[A.secretKeys][target.rule.secret], key);
-        return !!id;
+    /** Step 1: adds [key] as the active key and returns its id, null when that failed. Never called empty: writeSecret DELETES the key then. */
+    async function writeKey(secrets, target, key) {
+        return await secrets[A.writeSecret](secrets[A.secretKeys][target.rule.secret], key) || null;
+    }
+
+    /** What SillyTavern 1.20 ties [target]'s requests to: a credential, or null when it takes the active key. */
+    function tiedCredential(ctx, target) {
+        const state = target.rule === A.chatSources.custom ? (ctx[A.chatSettings] || {})[A.tiedKey.state] : null;
+        const active = state ? state[A.tiedKey.active] : null;
+        return active ? active[A.tiedKey.credential] || {} : null;
+    }
+
+    /** Whether a key for [address] goes out without encryption, which SillyTavern asks about before it ties one. */
+    function isUnencrypted(address) {
+        return /^\s*http:/i.test(address || '');
+    }
+
+    /** Step 3: ties key [id] of the kind [key] to the address there is now. [unencrypted]: the user has said yes to that, so SillyTavern's pop-up about it is answered. */
+    async function tieKey(key, id, unencrypted) {
+        const modules = await Promise.all([import(new URL(A.tiedKey.modulePath, location.href).href), popupModule()]);
+        const popups = modules[1][S.popups.popup][S.popups.util][S.popups.list];
+        const before = popups.slice();
+        const tied = modules[0][A.tiedKey.bind](key, id);
+        const question = popups.find(function (popup) { return before.indexOf(popup) < 0; });
+        if (question && unencrypted) question[S.popups.pressOk]();
+        await tied;
     }
 
     /** Step 2: the server address, through SillyTavern's `/api-url` without its auto-connect. */
@@ -4900,7 +4920,7 @@
         return !!result;
     }
 
-    /** Step 3: a free-text model, typed into SillyTavern's own field (its handler saves it). */
+    /** Step 4: a free-text model, typed into SillyTavern's own field (its handler saves it). */
     function writeTextModel(target, model) {
         if (!model || modelKind(target.rule.model) !== 'text') return;
         jq()(document.getElementById(target.rule.model)).val(model).trigger(A.modelInputEvent);
@@ -4910,15 +4930,28 @@
      * Connect: key, address and model first, stopping at the first failure, then SillyTavern's
      * own `/api` when the API, source or type changes (it presses Connect), else its Connect button;
      * then waits for that check to finish. The request is never logged or sent back.
-     * Outcome: `connected`, `notConnected`, `keyFailed`, `failed`, `unsupported` or `noContext`.
+     * Outcome: `connected`, `notConnected`, `keyFailed`, `failed`, `unsupported`, `noContext`, or
+     * `askUnencrypted`: nothing was done, as the user has to say first that a key may go to an http://
+     * address (`unencrypted` in the request).
      */
     async function connectApi(request) {
         const ctx = context();
         if (!ctx) return { outcome: 'noContext', connected: false };
         const target = connectTarget(ctx, request || {});
         if (!target) return { outcome: 'unsupported', connected: false };
-        if (!await writeKey(target, trimmed(request.key))) return { outcome: 'keyFailed', connected: false };
-        if (!await writeAddress(ctx, target, trimmed(request.url))) return { outcome: 'failed', connected: false };
+        const secrets = await secretsApi();
+        const key = target.rule.secret ? trimmed(request.key) : '';
+        const address = trimmed(request.url);
+        const tied = tiedCredential(ctx, target);
+        const oldId = tied && address ? tied[A.tiedKey.id] : null;
+        const unencrypted = isUnencrypted(address || (ctx[A.chatSettings] || {})[A.customUrlField]);
+        if (tied && (key || oldId) && unencrypted && request.unencrypted !== true) return { outcome: 'askUnencrypted', connected: false };
+        const newId = key ? await writeKey(secrets, target, key) : null;
+        if (key && !newId) return { outcome: 'keyFailed', connected: false };
+        const secret = secrets[A.secretKeys][target.rule.secret];
+        const kind = newId ? secret : (tied && tied[A.tiedKey.key]) || secret;
+        if (!await writeAddress(ctx, target, address)) return { outcome: 'failed', connected: false };
+        if (tied && (newId || oldId)) await tieKey(kind, newId || oldId, unencrypted);
         writeTextModel(target, trimmed(request.model));
         const button = document.querySelector(M.connectButtons[target.api]);
         const attempt = waitForAttempt(button);
@@ -4969,18 +5002,23 @@
 
     /** The prompt and length of Test Message: a short message, as SillyTavern's own test sends "Hi". */
     const TEST_MESSAGE_PROMPT = 'Hi';
-    const TEST_MESSAGE_LENGTH = 16;
+    /** Only a limit. A model that thinks first needs room for that before it writes anything. */
+    const TEST_MESSAGE_LENGTH = 1024;
 
     /**
      * Test Message: one short generation through SillyTavern's `generateRaw`, only ever on
-     * the user's tap. True when the model answered with any text. The answer itself is never
-     * posted or logged.
+     * the user's tap. True when the model answered, also with nothing but thoughts. The answer itself
+     * is never posted or logged.
      */
     async function testMessage() {
         const ctx = context();
         if (!ctx) return false;
-        const answer = await ctx[A.generateRaw]({ prompt: TEST_MESSAGE_PROMPT, responseLength: TEST_MESSAGE_LENGTH });
-        return typeof answer === 'string' && answer.trim().length > 0;
+        try {
+            await ctx[A.generateRaw]({ prompt: TEST_MESSAGE_PROMPT, responseLength: TEST_MESSAGE_LENGTH });
+        } catch (e) {
+            if (!e || e.message !== A.emptyAnswer) throw e;
+        }
+        return true;
     }
 
     // ---- Connection profiles: SillyTavern's Connection Manager. Select, create and save use its

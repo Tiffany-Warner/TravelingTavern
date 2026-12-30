@@ -56,7 +56,7 @@ class ApiConnectionRepositoryImpl @Inject constructor(
     }
 
     override suspend fun connect(request: ApiConnectRequest): ApiConnectOutcome {
-        val input = ApiConnectInput(request.api, request.source, request.type, request.key, request.url, request.model)
+        val input = ApiConnectInput(request.api, request.source, request.type, request.key, request.url, request.model, request.unencrypted)
         return when (val reply = request(CONNECT_TIMEOUT) { client.connectApi(it, input) }) {
             BridgeReply.TimedOut -> ApiConnectOutcome.Failed
             is BridgeReply.Answered -> when ((reply.message as? BridgeMessage.ApiConnectResult)?.outcome) {
@@ -64,6 +64,7 @@ class ApiConnectionRepositoryImpl @Inject constructor(
                 OUTCOME_CONNECTED -> ApiConnectOutcome.Connected
                 OUTCOME_NOT_CONNECTED -> ApiConnectOutcome.NotConnected
                 OUTCOME_KEY_FAILED -> ApiConnectOutcome.KeyFailed
+                OUTCOME_ASK_UNENCRYPTED -> ApiConnectOutcome.AsksUnencrypted
                 else -> ApiConnectOutcome.Failed
             }
         }
@@ -145,6 +146,7 @@ class ApiConnectionRepositoryImpl @Inject constructor(
         private const val OUTCOME_CONNECTED = "connected"
         private const val OUTCOME_NOT_CONNECTED = "notConnected"
         private const val OUTCOME_KEY_FAILED = "keyFailed"
+        private const val OUTCOME_ASK_UNENCRYPTED = "askUnencrypted"
         val REFRESH_TIMEOUT = 15.seconds
 
         /** Connect (and selecting a profile, which applies it): SillyTavern's own check waits up to 15 s. */
