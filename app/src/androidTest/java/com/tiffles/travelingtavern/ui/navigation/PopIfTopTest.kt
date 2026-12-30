@@ -75,6 +75,31 @@ class PopIfTopTest {
         }
     }
 
+    @Test
+    fun aSecondBackFromTheChatIsIgnored() {
+        composeRule.setContent {
+            navController = TestNavHostController(InstrumentationRegistry.getInstrumentation().targetContext)
+                .apply { navigatorProvider.addNavigator(ComposeNavigator()) }
+            NavHost(navController = navController, startDestination = Routes.Tab.CHATS) {
+                navigation(route = Routes.Tab.CHATS, startDestination = LIST) {
+                    composable(LIST) {}
+                    composable(DETAIL) {}
+                }
+                composable(Routes.FullScreen.Chat.ROUTE) {}
+            }
+        }
+        onMain {
+            navController.navigate(DETAIL)
+            navController.navigate(Routes.FullScreen.Chat.create("Ash.png"))
+        }
+        val chat = checkNotNull(navController.currentBackStackEntry)
+
+        onMain { navController.leaveChat(chat) }
+        onMain { navController.leaveChat(chat) }
+
+        assertEquals(DETAIL, navController.currentDestination?.route)
+    }
+
     private companion object {
         const val LIST = "list"
         const val DETAIL = "detail"

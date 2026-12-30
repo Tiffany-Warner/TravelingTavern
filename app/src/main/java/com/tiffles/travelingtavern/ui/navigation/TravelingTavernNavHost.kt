@@ -300,9 +300,12 @@ private fun NavHostController.openCreatedCharacterChat(characterId: String, form
 
 /**
  * Back from Chat. Opened from a list: back to it. Opened by a deep link (nothing under it but
- * the start destination, or a fresh task): the Chats tab.
+ * the start destination, or a fresh task): the Chats tab. Only while [entry] is the top of the back
+ * stack: a second tap while the chat is leaving does nothing.
  */
-private fun NavHostController.leaveChat() {
+@VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
+internal fun NavHostController.leaveChat(entry: NavBackStackEntry) {
+    if (currentBackStackEntry?.id != entry.id) return
     val previous = previousBackStackEntry?.destination
     if (previous?.topLevelTab() != null) {
         popBackStack()
@@ -409,7 +412,7 @@ private fun NavGraphBuilder.fullScreenDestinations(
             .getStateFlow(Routes.FullScreen.MAKE_PICTURE, false)
             .collectAsStateWithLifecycle()
         ChatScreen(
-            onBack = { navController.leaveChat() },
+            onBack = { navController.leaveChat(entry) },
             onInputBarHeightChange = onInputBarHeightChange,
             onStageChange = { stages.set(entry.id, it) },
             onOpenPersonas = { navController.navigate(Routes.FullScreen.Personas.create(inChat = true)) },
@@ -558,9 +561,9 @@ private fun NavGraphBuilder.fullScreenDestinations(
         MemoryEditorScreen(onBack = { navController.popIfTop(entry) })
     }
     // Not covering either: below its top bar, full SillyTavern shows the full page (clean mode off).
-    composable(Routes.FullScreen.FULL_SILLYTAVERN) { FullSillyTavernScreen(onBack = { navController.popBackStack() }) }
-    coveringComposable(Routes.FullScreen.LICENSES) { LicensesScreen(onBack = { navController.popBackStack() }) }
-    coveringComposable(Routes.FullScreen.PROTECTION) { ProtectionScreen(onBack = { navController.popBackStack() }) }
+    composable(Routes.FullScreen.FULL_SILLYTAVERN) { entry -> FullSillyTavernScreen(onBack = { navController.popIfTop(entry) }) }
+    coveringComposable(Routes.FullScreen.LICENSES) { entry -> LicensesScreen(onBack = { navController.popIfTop(entry) }) }
+    coveringComposable(Routes.FullScreen.PROTECTION) { entry -> ProtectionScreen(onBack = { navController.popIfTop(entry) }) }
     coveringComposable(Routes.FullScreen.MEMORY_BOOKS_SETTINGS) { entry ->
         MemoryBooksSettingsScreen(
             onBack = { navController.popIfTop(entry) },
@@ -978,7 +981,7 @@ internal fun NavHostController.popIfTop(entry: NavBackStackEntry) {
 internal fun NavHostController.leaveDeletedCharacter(entry: NavBackStackEntry) {
     if (currentBackStackEntry?.id != entry.id) return
     popBackStack()
-    if (currentDestination?.route == Routes.FullScreen.Chat.ROUTE) leaveChat()
+    currentBackStackEntry?.takeIf { it.destination.route == Routes.FullScreen.Chat.ROUTE }?.let(::leaveChat)
 }
 
 /** The profile editor's mode as its route spells it. */
