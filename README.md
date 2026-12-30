@@ -82,7 +82,7 @@ Enough about me. Let's talk about what TravelingTavern does and what's still pla
 
 | | Feature | What it does |
 |:-:|---|---|
-| ✅ | **Chats** | Your recent conversations, newest first, with avatars and previews. Long press to hide a chat (app only) or delete it, and its lorebook too if you like (only when nothing else uses it) |
+| ✅ | **Chats** | Your recent conversations, newest first, with avatars and previews. Long press to give a chat a name or hide it (both only in the app), or to delete it, and its lorebook too if you like (only when nothing else uses it) |
 | ✅ | **Chat** | Message cards over the chat's background. Regenerate, Continue and swipes under the latest message; tap any message to copy, edit, branch, hide or delete. The wand in the message box writes a message as you. Coming back to the app leaves you where you were reading. Pick the text size in **⋮ → Chat display** |
 | ✅ | **Visual novel mode** | Tap the smiley in a chat, and the character's picture fills the screen behind it. Add pictures for their emotions in **Edit character → ⋮ → Expressions**, one by one or from a ZIP file, and their expression changes with the mood of each reply. SillyTavern works out the mood on your computer, so it costs nothing (the first time, it downloads about 70 MB). Pick how it looks in **⋮ → Chat display** |
 | ✅ | **Characters** | Your library as a portrait grid, with search. Tap **+** to create or import a character; long press to edit or delete one |
@@ -105,6 +105,7 @@ Enough about me. Let's talk about what TravelingTavern does and what's still pla
 | ✅ | **Lighter chat saving** | Long chats are compressed when they save, so sending a message is faster on slow mobile data. Nothing to set up |
 | ✅ | **More than one server** | Switch between SillyTavern servers anytime in **Settings → Server** |
 | ✅ | **Appearance** | Light, dark or the same as your phone, in **Settings → Appearance** |
+| 🔜 | **Group chats** | Chat with several characters at once |
 | 🔜 | **Vibes** | Pick how a chat feels (gentle, cozy, gritty…) without knowing what a model or preset is |
 | 🔜 | **Proactive messages and reminders** | Characters reach out when the app is closed |
 | 🔜 | **Voice calls** | Hands-free calls with your characters |
