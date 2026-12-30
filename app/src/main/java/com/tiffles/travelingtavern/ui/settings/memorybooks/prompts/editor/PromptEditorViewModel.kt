@@ -13,10 +13,10 @@ import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsRepository
 import com.tiffles.travelingtavern.ui.navigation.Routes
+import com.tiffles.travelingtavern.ui.settings.memorybooks.failure
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.PromptAction
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.PromptConfirm
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.confirmFor
-import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.failure
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.promptActions
 import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.thatCanUsePrompts
 import dagger.hilt.android.lifecycle.HiltViewModel

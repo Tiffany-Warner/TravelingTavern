@@ -10,7 +10,7 @@ import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsRepository
 import com.tiffles.travelingtavern.ui.navigation.Routes
-import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.failure
+import com.tiffles.travelingtavern.ui.settings.memorybooks.failure
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow

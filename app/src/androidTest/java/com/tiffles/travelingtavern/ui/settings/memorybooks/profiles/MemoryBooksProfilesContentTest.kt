@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksProfile
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileRef
 import com.tiffles.travelingtavern.ui.settings.memorybooks.previewSetup
@@ -36,6 +37,7 @@ class MemoryBooksProfilesContentTest {
     private val deleteAsked = mutableListOf<MemoryBooksProfile>()
     private var confirmed = 0
     private var retries = 0
+    private var pageRetries = 0
 
     private fun show(state: ProfilesUiState) = composeRule.setContent {
         TravelingTavernTheme {
@@ -43,6 +45,7 @@ class MemoryBooksProfilesContentTest {
                 uiState = state,
                 actions = ProfilesActions(
                     onRetry = { retries++ },
+                    onRetryPage = { pageRetries++ },
                     onOpen = { opened += it },
                     onNew = { newFrom += it },
                     onDuplicate = { duplicated += it },
@@ -102,6 +105,15 @@ class MemoryBooksProfilesContentTest {
         composeRule.onNodeWithText(text(R.string.mb_profiles_delete_message)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.mb_profiles_delete_confirm)).performClick()
         assertEquals(1, confirmed)
+    }
+
+    @Test
+    fun anErrorPageShowsTheServerBanner_RetryReloadsThePage() {
+        show(ProfilesUiState.ServerError(PageError.Unreachable))
+        composeRule.onNodeWithText(text(R.string.banner_unreachable)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.webview_retry)).performClick()
+        assertEquals(1, pageRetries)
+        assertEquals(0, retries)
     }
 
     @Test

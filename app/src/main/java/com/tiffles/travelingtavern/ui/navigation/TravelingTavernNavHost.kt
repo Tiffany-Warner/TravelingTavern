@@ -573,7 +573,8 @@ private fun NavGraphBuilder.fullScreenDestinations(
         MemoryBooksProfilesScreen(
             onBack = { navController.popIfTop(entry) },
             onOpenEditor = { mode, profile -> navController.navigate(Routes.FullScreen.MemoryBooksProfile.create(mode.route, profile.index, profile.key)) },
-            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) }
+            onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) },
+            onOpenServerSettings = { navController.navigate(Routes.FullScreen.CONNECT) }
         )
     }
     coveringComposable(

@@ -39,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksProfile
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileRef
+import com.tiffles.travelingtavern.ui.components.ConnectionBanner
 import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.components.InlineBanner
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteDialog
@@ -51,6 +52,7 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 data class ProfilesActions(
     val onBack: () -> Unit = {},
     val onRetry: () -> Unit = {},
+    val onRetryPage: () -> Unit = {},
     val onOpen: (ProfileRef) -> Unit = {},
     val onNew: (source: ProfileRef) -> Unit = {},
     val onDuplicate: (ProfileRef) -> Unit = {},
@@ -58,7 +60,8 @@ data class ProfilesActions(
     val onDelete: (MemoryBooksProfile) -> Unit = {},
     val onConfirmDelete: () -> Unit = {},
     val onCancelDelete: () -> Unit = {},
-    val onOpenFullSillyTavern: () -> Unit = {}
+    val onOpenFullSillyTavern: () -> Unit = {},
+    val onOpenServerSettings: () -> Unit = {}
 )
 
 /** Settings → Memory Books → Profiles. Opening one, New profile and Duplicate open the profile editor. */
@@ -67,6 +70,7 @@ fun MemoryBooksProfilesScreen(
     onBack: () -> Unit,
     onOpenEditor: (mode: ProfileEditorMode, profile: ProfileRef) -> Unit,
     onOpenFullSillyTavern: () -> Unit,
+    onOpenServerSettings: () -> Unit,
     viewModel: MemoryBooksProfilesViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -78,6 +82,7 @@ fun MemoryBooksProfilesScreen(
         actions = ProfilesActions(
             onBack = onBack,
             onRetry = viewModel::retry,
+            onRetryPage = viewModel::retryPage,
             onOpen = { onOpenEditor(ProfileEditorMode.Edit, it) },
             onNew = { onOpenEditor(ProfileEditorMode.New, it) },
             onDuplicate = { onOpenEditor(ProfileEditorMode.Duplicate, it) },
@@ -85,7 +90,8 @@ fun MemoryBooksProfilesScreen(
             onDelete = viewModel::requestDelete,
             onConfirmDelete = viewModel::delete,
             onCancelDelete = viewModel::cancelDelete,
-            onOpenFullSillyTavern = onOpenFullSillyTavern
+            onOpenFullSillyTavern = onOpenFullSillyTavern,
+            onOpenServerSettings = onOpenServerSettings
         ),
         snackbar = snackbar
     )
@@ -127,6 +133,13 @@ fun MemoryBooksProfilesContent(
         Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
             when (uiState) {
                 ProfilesUiState.Loading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                is ProfilesUiState.ServerError -> ConnectionBanner(
+                    error = uiState.error,
+                    onRetry = actions.onRetryPage,
+                    onOpenServerSettings = actions.onOpenServerSettings,
+                    onOpenFullSillyTavern = actions.onOpenFullSillyTavern,
+                    modifier = Modifier.padding(16.dp)
+                )
                 ProfilesUiState.LoadFailed -> InlineBanner(
                     modifier = Modifier.padding(16.dp),
                     actions = { TextButton(onClick = actions.onRetry) { Text(stringResource(R.string.mb_settings_retry)) } }

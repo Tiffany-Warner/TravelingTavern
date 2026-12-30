@@ -3,14 +3,12 @@ package com.tiffles.travelingtavern.ui.settings.memorybooks
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.model.PageError
-import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSettingChange
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSettings
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSetup
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsRepository
 import com.tiffles.travelingtavern.domain.repository.PageRepository
-import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.PageSide
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -78,11 +76,11 @@ class MemoryBooksSettingsViewModel @Inject constructor(
             repository.latestSidePrompts,
             combine(repository.promptReload, memoryBooks.availability, page.pageState, ::PageSide)
         ) { on, current, prompts, sides, side ->
+            val gate = side.gate(on)
             when {
-                side.page is PageState.Error -> MemoryBooksSettingsUiState.ServerError(side.page.error)
-                // A page reload drops Memory Books for a moment; it isn't off.
-                !on && side.mayComeBack -> MemoryBooksSettingsUiState.Loading
-                !on -> MemoryBooksSettingsUiState.Off
+                gate is PageGate.ServerError -> MemoryBooksSettingsUiState.ServerError(gate.error)
+                gate == PageGate.Loading -> MemoryBooksSettingsUiState.Loading
+                gate == PageGate.Off -> MemoryBooksSettingsUiState.Off
                 current is MemoryBooksSettingsUiState.Ready -> current.copy(
                     promptCount = prompts?.prompts?.size,
                     sidePromptsOn = sides?.prompts?.count { it.canSwitch && it.enabled }

@@ -2,6 +2,11 @@ package com.tiffles.travelingtavern.ui.settings.memorybooks.profiles
 
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksSettingsRepository
+import com.tiffles.travelingtavern.domain.FakePageRepository
+import com.tiffles.travelingtavern.domain.model.PageError
+import com.tiffles.travelingtavern.domain.model.PageState
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksAvailability
+import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -24,6 +29,7 @@ class MemoryBooksProfilesViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val memoryBooks = FakeMemoryBooksRepository()
     private val repository = FakeMemoryBooksSettingsRepository()
+    private val page = FakePageRepository()
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -31,7 +37,7 @@ class MemoryBooksProfilesViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel() = MemoryBooksProfilesViewModel(repository, memoryBooks)
+    private fun viewModel() = MemoryBooksProfilesViewModel(repository, memoryBooks, page)
 
     private fun MemoryBooksProfilesViewModel.ready() = uiState.value as ProfilesUiState.Ready
 
@@ -108,6 +114,46 @@ class MemoryBooksProfilesViewModelTest {
         memoryBooks.available.value = false
         advanceUntilIdle()
         assertEquals(ProfilesUiState.Off, vm.uiState.value)
+    }
+
+    @Test
+    fun `a page that hasn't said yet whether Memory Books is on shows Loading, not Off`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        memoryBooks.available.value = false
+        memoryBooks.availability.value = MemoryBooksAvailability.Checking
+        advanceUntilIdle()
+        assertEquals(ProfilesUiState.Loading, vm.uiState.value)
+        memoryBooks.availability.value = MemoryBooksAvailability.Off
+        advanceUntilIdle()
+        assertEquals(ProfilesUiState.Off, vm.uiState.value)
+    }
+
+    @Test
+    fun `the page reload after a prompt save shows Loading, then the profiles as SillyTavern has them`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        repository.promptReload.value = PromptReload.Reloading
+        memoryBooks.available.value = false
+        advanceUntilIdle()
+        assertEquals(ProfilesUiState.Loading, vm.uiState.value)
+
+        repository.failReads = true
+        memoryBooks.available.value = true
+        advanceUntilIdle()
+        assertEquals(ProfilesUiState.LoadFailed, vm.uiState.value)
+    }
+
+    @Test
+    fun `an error page shows the server error with Retry instead of Off`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        memoryBooks.available.value = false
+        page.pageState.value = PageState.Error(PageError.Unreachable)
+        advanceUntilIdle()
+        assertEquals(ProfilesUiState.ServerError(PageError.Unreachable), vm.uiState.value)
+        vm.retryPage()
+        assertEquals(1, page.retryCalls)
     }
 
     @Test

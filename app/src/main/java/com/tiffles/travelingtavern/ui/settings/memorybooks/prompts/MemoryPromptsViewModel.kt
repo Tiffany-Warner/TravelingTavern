@@ -3,19 +3,19 @@ package com.tiffles.travelingtavern.ui.settings.memorybooks.prompts
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.model.PageError
-import com.tiffles.travelingtavern.domain.model.PageState
-import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksAvailability
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksProfile
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPrompt
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPromptList
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileFields
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptResetNotice
-import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
 import com.tiffles.travelingtavern.domain.repository.PageRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsRepository
+import com.tiffles.travelingtavern.ui.settings.memorybooks.PageGate
+import com.tiffles.travelingtavern.ui.settings.memorybooks.PageSide
+import com.tiffles.travelingtavern.ui.settings.memorybooks.failure
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -119,11 +119,11 @@ class MemoryPromptsViewModel @Inject constructor(
 
     val uiState: StateFlow<PromptsUiState> =
         combine(memoryBooks.available, repository.latestPrompts, local.combine(repository.promptReset, ::Pair), profiles, combine(reload, memoryBooks.availability, page.pageState, ::PageSide)) { on, list, (state, reset), editable, side ->
+            val gate = side.gate(on)
             when {
-                side.page is PageState.Error -> PromptsUiState.ServerError(side.page.error)
-                // A page reload (after a save or any other) drops Memory Books for a moment; it isn't off.
-                !on && side.mayComeBack -> PromptsUiState.Loading
-                !on -> PromptsUiState.Off
+                gate is PageGate.ServerError -> PromptsUiState.ServerError(gate.error)
+                gate == PageGate.Loading -> PromptsUiState.Loading
+                gate == PageGate.Off -> PromptsUiState.Off
                 state.load == Load.Failed -> PromptsUiState.LoadFailed
                 state.load == Load.Unreadable -> PromptsUiState.Unreadable
                 state.load == Load.Loading || list == null -> PromptsUiState.Loading
@@ -225,14 +225,3 @@ class MemoryPromptsViewModel @Inject constructor(
         }
     }
 }
-
-/** What the page side of a Memory Books settings list depends on: a prompt reload, Memory Books' report, the page's load state. */
-internal data class PageSide(val reloading: PromptReload, val availability: MemoryBooksAvailability, val page: PageState) {
-    /** Memory Books isn't there yet but may be in a moment: the page is reloading, or hasn't said (a bounded wait). */
-    val mayComeBack: Boolean get() = reloading.reloadingPage() || availability == MemoryBooksAvailability.Checking
-}
-
-internal fun Result<*>.failure(): MemoryBooksFailure? = (exceptionOrNull() as? MemoryBooksException)?.failure
-
-private fun PromptReload.reloadingPage(): Boolean =
-    this == PromptReload.Reloading || this == PromptReload.NextLoad

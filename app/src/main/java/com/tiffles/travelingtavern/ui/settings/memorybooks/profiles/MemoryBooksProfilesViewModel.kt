@@ -2,11 +2,15 @@ package com.tiffles.travelingtavern.ui.settings.memorybooks.profiles
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tiffles.travelingtavern.domain.model.PageError
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksProfile
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksSetup
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileRules
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsRepository
+import com.tiffles.travelingtavern.domain.repository.PageRepository
+import com.tiffles.travelingtavern.ui.settings.memorybooks.PageGate
+import com.tiffles.travelingtavern.ui.settings.memorybooks.PageSide
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -14,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -25,6 +30,9 @@ enum class ProfileAction { MakeDefault, Duplicate, Delete }
 
 sealed interface ProfilesUiState {
     data object Loading : ProfilesUiState
+
+    /** The SillyTavern page is on an error page (unreachable, login failed…): the usual banner with Retry. */
+    data class ServerError(val error: PageError) : ProfilesUiState
 
     /** Memory Books is off or not installed. */
     data object Off : ProfilesUiState
@@ -66,7 +74,8 @@ internal val MemoryBooksProfile.canOpen: Boolean get() = key.isNotEmpty()
 @HiltViewModel
 class MemoryBooksProfilesViewModel @Inject constructor(
     private val repository: MemoryBooksSettingsRepository,
-    memoryBooks: MemoryBooksRepository
+    memoryBooks: MemoryBooksRepository,
+    private val page: PageRepository
 ) : ViewModel() {
 
     private data class Local(
@@ -84,9 +93,12 @@ class MemoryBooksProfilesViewModel @Inject constructor(
     val actionFailed: Flow<Unit> = _actionFailed.receiveAsFlow()
 
     val uiState: StateFlow<ProfilesUiState> =
-        combine(memoryBooks.available, repository.latest, local, promptNames) { on, setup, state, names ->
+        combine(memoryBooks.available, repository.latest, local, promptNames, combine(repository.promptReload, memoryBooks.availability, page.pageState, ::PageSide)) { on, setup, state, names, side ->
+            val gate = side.gate(on)
             when {
-                !on -> ProfilesUiState.Off
+                gate is PageGate.ServerError -> ProfilesUiState.ServerError(gate.error)
+                gate == PageGate.Loading -> ProfilesUiState.Loading
+                gate == PageGate.Off -> ProfilesUiState.Off
                 state.failed -> ProfilesUiState.LoadFailed
                 setup == null || state.loading -> ProfilesUiState.Loading
                 else -> ProfilesUiState.Ready(setup, names, state.confirmDelete, state.working)
@@ -94,10 +106,14 @@ class MemoryBooksProfilesViewModel @Inject constructor(
         }.stateIn(viewModelScope, SharingStarted.Eagerly, ProfilesUiState.Loading)
 
     init {
-        load()
+        // Read on open and again each time Memory Books comes back (a page reload may bring changes).
+        viewModelScope.launch { memoryBooks.available.filter { it }.collect { load() } }
     }
 
     fun retry() = load()
+
+    /** Reloads the SillyTavern page from the error banner. */
+    fun retryPage() = page.retry()
 
     private fun load() {
         local.update { it.copy(loading = true, failed = false) }

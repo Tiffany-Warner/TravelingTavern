@@ -3,7 +3,6 @@ package com.tiffles.travelingtavern.ui.settings.memorybooks.sideprompts
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.model.PageError
-import com.tiffles.travelingtavern.domain.model.PageState
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptReload
 import com.tiffles.travelingtavern.domain.model.memorybooks.PromptResetNotice
 import com.tiffles.travelingtavern.domain.model.memorybooks.SidePrompt
@@ -12,8 +11,9 @@ import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
 import com.tiffles.travelingtavern.domain.repository.PageRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsRepository
-import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.PageSide
-import com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.failure
+import com.tiffles.travelingtavern.ui.settings.memorybooks.PageGate
+import com.tiffles.travelingtavern.ui.settings.memorybooks.PageSide
+import com.tiffles.travelingtavern.ui.settings.memorybooks.failure
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -98,11 +98,11 @@ class SidePromptsViewModel @Inject constructor(
 
     val uiState: StateFlow<SidePromptsUiState> =
         combine(memoryBooks.available, repository.latestSidePrompts, local, repository.sidePromptReset, combine(reload, memoryBooks.availability, page.pageState, ::PageSide)) { on, list, state, reset, side ->
+            val gate = side.gate(on)
             when {
-                side.page is PageState.Error -> SidePromptsUiState.ServerError(side.page.error)
-                // A page reload (after a save or any other) drops Memory Books for a moment; it isn't off.
-                !on && side.mayComeBack -> SidePromptsUiState.Loading
-                !on -> SidePromptsUiState.Off
+                gate is PageGate.ServerError -> SidePromptsUiState.ServerError(gate.error)
+                gate == PageGate.Loading -> SidePromptsUiState.Loading
+                gate == PageGate.Off -> SidePromptsUiState.Off
                 state.load == Load.Failed -> SidePromptsUiState.LoadFailed
                 state.load == Load.Unreadable -> SidePromptsUiState.Unreadable
                 state.load == Load.Loading || list == null -> SidePromptsUiState.Loading
