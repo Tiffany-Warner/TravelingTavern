@@ -1,4 +1,4 @@
-// Looking at a Memory Book leaves SillyTavern's own copy of the lorebook as it is.
+// Looking at a Memory Book leaves SillyTavern's own copy of the lorebook as it is, and a memory is only made of the open chat.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -32,4 +32,16 @@ test('a lorebook that is gone has no memories, and one that can\'t be read says 
     assert.equal((await app.ask('requestMemories', ['Gone'])).error, 'notFound');
     app.server.down['/api/worldinfo/get'] = 500;
     assert.equal((await app.ask('requestMemories', ['Memories'])).error, 'failed');
+});
+
+test('without a chat open no memory is asked for', async () => {
+    const app = await openWithBook();
+    let asked = 0;
+    ['nextmemory', 'scenememory'].forEach((name) => { app.st.commands[name] = { callback: async () => { asked++; } }; });
+    assert.equal((await app.ask('makeMemory', [null, null])).error, 'loading');
+    assert.equal(asked, 0);
+    await app.open('Kai.png', 'Kai - 1');
+    app.call('makeMemory', null, null);
+    await app.wait(1000);
+    assert.equal(asked, 1);
 });

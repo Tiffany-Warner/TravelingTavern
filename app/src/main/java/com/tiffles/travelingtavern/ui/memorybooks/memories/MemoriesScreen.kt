@@ -50,6 +50,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
@@ -118,6 +120,8 @@ fun MemoriesScreen(
             snackbar.showSnackbar(message)
         }
     }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.onShown() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.onHidden() }
     MemoriesContent(
         uiState = uiState,
         actions = MemoriesActions(

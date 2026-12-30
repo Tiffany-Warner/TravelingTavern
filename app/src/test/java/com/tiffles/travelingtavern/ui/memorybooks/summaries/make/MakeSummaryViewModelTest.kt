@@ -1,10 +1,12 @@
 package com.tiffles.travelingtavern.ui.memorybooks.summaries.make
 
 import androidx.lifecycle.SavedStateHandle
+import com.tiffles.travelingtavern.domain.FakeCharacterRepository
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksSettingsRepository
 import com.tiffles.travelingtavern.domain.FakeSummariesRepository
 import com.tiffles.travelingtavern.domain.memoryJob
+import com.tiffles.travelingtavern.domain.model.chats.OpenChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobState
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
@@ -42,7 +44,12 @@ class MakeSummaryViewModelTest {
     private val memoryBooks = FakeMemoryBooksRepository()
     private val settings = FakeMemoryBooksSettingsRepository()
     private val generating = MutableStateFlow(false)
-    private val chat: ChatSessionRepository = mockk { every { generating } returns this@MakeSummaryViewModelTest.generating }
+    private val pageChat = MutableStateFlow<OpenChat?>(OpenChat("Mara.png", "Mara - 1"))
+    private val characters = FakeCharacterRepository()
+    private val chat: ChatSessionRepository = mockk {
+        every { generating } returns this@MakeSummaryViewModelTest.generating
+        every { pageChat } returns this@MakeSummaryViewModelTest.pageChat
+    }
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -52,10 +59,24 @@ class MakeSummaryViewModelTest {
 
     private fun viewModel() = MakeSummaryViewModel(
         SavedStateHandle(mapOf(Routes.FullScreen.MakeSummary.ARG_CHARACTER_ID to "Mara.png", Routes.FullScreen.MakeSummary.ARG_CHAT_FILE to "Mara - 1")),
-        summaries, memoryBooks, settings, chat
+        summaries, memoryBooks, settings, characters, chat
     )
 
     private fun MakeSummaryViewModel.ready() = uiState.value as MakeSummaryUiState.Ready
+
+    @Test
+    fun `a page that was loaded again has its chat opened once, and the sources are read then`() = runTest(dispatcher) {
+        pageChat.value = null
+        summaries.sources = null
+        val vm = viewModel()
+        assertEquals(MakeSummaryUiState.Failed, vm.uiState.value)
+
+        summaries.sources = summarySources(emptyList())
+        pageChat.value = OpenChat(null, null)
+
+        assertEquals(listOf<String?>("Mara - 1"), characters.requestedChatFiles)
+        assertEquals(SummaryKind.Arc, vm.ready().selected)
+    }
 
     @Test
     fun `Arc and Chapter always show, and it opens on Arc`() = runTest(dispatcher) {

@@ -9,10 +9,12 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryRun
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryRunState
+import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
 import com.tiffles.travelingtavern.domain.repository.SummariesRepository
 import com.tiffles.travelingtavern.domain.repository.isChatLoading
+import com.tiffles.travelingtavern.ui.memorybooks.OwnChat
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.merge
@@ -88,6 +90,7 @@ class MemoriesViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val memoryBooks: MemoryBooksRepository,
     private val summaries: SummariesRepository,
+    characters: CharacterRepository,
     chat: ChatSessionRepository
 ) : ViewModel() {
 
@@ -98,6 +101,7 @@ class MemoriesViewModel @Inject constructor(
     private val loaded = MutableStateFlow<Loaded?>(null)
     private val selectedKind = MutableStateFlow<MemoryKind?>(null)
     private val maker = MemoryMaker(memoryBooks, summaries, chat, characterId, chatFile)
+    private val ownChat = OwnChat(characters, chat, characterId, chatFile, viewModelScope) { load(showLoading = loaded.value !is Loaded.Book) }
 
     val uiState: StateFlow<MemoriesUiState> =
         combine(loaded, selectedKind, maker.activity) { result, kind, now ->
@@ -134,7 +138,17 @@ class MemoriesViewModel @Inject constructor(
         }
     }
 
-    fun retry() = load(showLoading = true)
+    fun retry() {
+        viewModelScope.launch { if (ownChat.isOpenOrReopen()) load(showLoading = true) else loaded.value = null }
+    }
+
+    /** The screen is on view, maybe again: the page may have been loaded again meanwhile. */
+    fun onShown() {
+        ownChat.onShown()
+        if (loaded.value == Loaded.Failed) retry()
+    }
+
+    fun onHidden() = ownChat.onHidden()
 
     /** Reads again without the loading state, e.g. after the chat's lorebook sheet closed. */
     fun refresh() = load(showLoading = false)
@@ -151,6 +165,11 @@ class MemoriesViewModel @Inject constructor(
         val state = uiState.value as? MemoriesUiState.Ready ?: return
         if (!state.make.enabled) return
         viewModelScope.launch {
+            // Memory Books makes it of whichever chat is open.
+            if (!ownChat.isOpenOrReopen()) {
+                _events.send(MemoriesEvent.ChatLoading)
+                return@launch
+            }
             val result = maker.make(state.book)
             if (result.isFailure) _events.send(if (result.isChatLoading()) MemoriesEvent.ChatLoading else MemoriesEvent.MakeFailed)
         }

@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.ui.memorybooks.memories
 
 import androidx.lifecycle.SavedStateHandle
+import com.tiffles.travelingtavern.domain.FakeCharacterRepository
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
 import com.tiffles.travelingtavern.domain.FakeSummariesRepository
 import com.tiffles.travelingtavern.domain.model.chats.OpenChat
@@ -42,6 +43,7 @@ import org.junit.Before
 import org.junit.Test
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.CompletableDeferred
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MemoriesViewModelTest {
@@ -50,7 +52,12 @@ class MemoriesViewModelTest {
     private val repository = FakeMemoryBooksRepository()
     private val summaries = FakeSummariesRepository()
     private val generating = MutableStateFlow(false)
-    private val chat: ChatSessionRepository = mockk { every { generating } returns this@MemoriesViewModelTest.generating }
+    private val pageChat = MutableStateFlow<OpenChat?>(OpenChat("Mara.png", "Mara - 1"))
+    private val characters = FakeCharacterRepository()
+    private val chat: ChatSessionRepository = mockk {
+        every { generating } returns this@MemoriesViewModelTest.generating
+        every { pageChat } returns this@MemoriesViewModelTest.pageChat
+    }
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -62,6 +69,7 @@ class MemoriesViewModelTest {
         SavedStateHandle(mapOf(Routes.FullScreen.Memories.ARG_CHARACTER_ID to "Mara.png", Routes.FullScreen.Memories.ARG_CHAT_FILE to "Mara - 1")),
         repository,
         summaries,
+        characters,
         chat
     )
 
@@ -121,6 +129,48 @@ class MemoriesViewModelTest {
 
         vm.selectKind(MemoryKind.Clip)
         assertEquals(listOf(9), (vm.uiState.value as MemoriesUiState.Ready).cards.map { it.uid })
+    }
+
+    @Test
+    fun `a page that was loaded again has its chat opened once, and the memories are read then`() = runTest(dispatcher) {
+        repository.bookFailure = MemoryBooksFailure.Failed
+        pageChat.value = null
+        val vm = viewModel()
+        assertEquals(MemoriesUiState.Failed, vm.uiState.value)
+
+        repository.bookFailure = null
+        repository.book = book(listOf(memory(1, 1)))
+        pageChat.value = OpenChat(null, null)
+
+        assertEquals(listOf<String?>("Mara - 1"), characters.requestedChatFiles)
+        assertEquals("Harbor", (vm.uiState.value as MemoriesUiState.Ready).bookName)
+    }
+
+    @Test
+    fun `behind another screen the chat isn't opened, and it is once this one shows again`() = runTest(dispatcher) {
+        repository.book = book(listOf(memory(1, 1)))
+        val vm = viewModel()
+        vm.onHidden()
+        pageChat.value = OpenChat("Pip.png", "Pip - 1")
+        pageChat.value = OpenChat(null, null)
+        assertEquals(emptyList<String?>(), characters.requestedChatFiles)
+
+        vm.onShown()
+        assertEquals(listOf<String?>("Mara - 1"), characters.requestedChatFiles)
+    }
+
+    @Test
+    fun `Make a memory without its chat open makes none, and opens the chat`() = runTest(dispatcher) {
+        repository.book = book(listOf(memory(1, 1)))
+        characters.openGate = CompletableDeferred()
+        val vm = viewModel()
+        pageChat.value = OpenChat(null, null)
+
+        vm.makeMemory()
+
+        assertEquals(emptyList<Pair<Int?, Int?>>(), repository.made)
+        assertEquals(MemoriesEvent.ChatLoading, vm.events.first())
+        assertEquals(listOf<String?>("Mara - 1"), characters.requestedChatFiles)
     }
 
     @Test

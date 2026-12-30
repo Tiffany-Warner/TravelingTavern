@@ -34,6 +34,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryTitle
@@ -85,6 +87,8 @@ fun MakeSummaryScreen(onBack: () -> Unit, onStarted: () -> Unit, viewModel: Make
             snackbar.showSnackbar(resources.getString(message))
         }
     }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.onShown() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.onHidden() }
     MakeSummaryContent(
         uiState = uiState,
         actions = MakeSummaryActions(

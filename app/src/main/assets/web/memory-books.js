@@ -974,8 +974,8 @@
          * or throws at once. After an ok, `memoryCommandOver` follows (see [commandOver]).
          */
         function makeMemory(requestId, start, end) {
-            // Memory Books saves the range in the chat; the app gives up before a slow chat is there again.
-            if (kit.chatIncomplete()) {
+            // Memory Books saves the range in the chat; the app gives up before a slow chat is there again. After a reload none may be open.
+            if (kit.chatIncomplete() || !kit.openChat()) {
                 kit.post('memoryJobResult', { requestId: requestId, ok: false, error: 'loading' });
                 return;
             }

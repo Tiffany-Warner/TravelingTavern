@@ -10,12 +10,14 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryRequest
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryRunState
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummarySource
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummarySources
+import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsRepository
 import com.tiffles.travelingtavern.domain.repository.SummariesRepository
+import com.tiffles.travelingtavern.ui.memorybooks.OwnChat
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -125,6 +127,7 @@ class MakeSummaryViewModel @Inject constructor(
     private val summaries: SummariesRepository,
     private val memoryBooks: MemoryBooksRepository,
     private val settings: MemoryBooksSettingsRepository,
+    characters: CharacterRepository,
     chat: ChatSessionRepository
 ) : ViewModel() {
 
@@ -133,6 +136,7 @@ class MakeSummaryViewModel @Inject constructor(
 
     private val loaded = MutableStateFlow<Loaded>(Loaded.Loading)
     private val choice = MutableStateFlow(Choice())
+    private val ownChat = OwnChat(characters, chat, characterId, chatFile, viewModelScope) { load(showLoading = loaded.value !is Loaded.Found) }
 
     /** What is in the way of a start right now, before looking at the entries. */
     private val inTheWay: Flow<MakeSummaryBlock?> =
@@ -170,7 +174,17 @@ class MakeSummaryViewModel @Inject constructor(
         }
     }
 
-    fun retry() = load(showLoading = true)
+    fun retry() {
+        viewModelScope.launch { if (ownChat.isOpenOrReopen()) load(showLoading = true) else loaded.value = Loaded.Loading }
+    }
+
+    /** The screen is on view, maybe again: the page may have been loaded again meanwhile. */
+    fun onShown() {
+        ownChat.onShown()
+        if (loaded.value == Loaded.Failed) retry()
+    }
+
+    fun onHidden() = ownChat.onHidden()
 
     fun selectKind(kind: SummaryKind) = choice.update { it.copy(kind = kind) }
 
