@@ -584,7 +584,7 @@ class CreateCharacterContentTest {
         composeRule.onNodeWithText(string(R.string.character_example_add)).performClick()
         assertEquals(listOf("{{user}}: \n{{char}}: "), lastForm?.exampleChats)
 
-        composeRule.onNodeWithText(string(R.string.character_list_done)).performClick()
+        composeRule.onNodeWithText(string(R.string.form_done)).performClick()
         assertEquals(1, backs)
     }
 
