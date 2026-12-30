@@ -209,6 +209,9 @@
     /** SillyTavern's read of its character list, while it runs. It empties the list first and fills it when all of it arrived. */
     let charactersRead = null;
 
+    /** How long opening a chat, or saving to a new character, waits at most for SillyTavern's character list. */
+    const LIST_READ_WAIT_MS = 15000;
+
     /** Has SillyTavern read its character list from the server. Never throws. */
     function readCharacters(ctx) {
         if (!charactersRead) {
@@ -217,6 +220,22 @@
                 .finally(function () { charactersRead = null; });
         }
         return charactersRead;
+    }
+
+    /**
+     * Has SillyTavern's list have character [id], for one made meanwhile: waits for a read that runs, or for the reply that is
+     * written or saved (see sendCharacters), and then reads the list once if it isn't there. Ends after LIST_READ_WAIT_MS at the latest.
+     */
+    async function learnCharacter(id) {
+        const until = performance.now() + LIST_READ_WAIT_MS;
+        const isListed = function () { return characterIndex(context(), id) >= 0; };
+        while (charactersRead || (!isListed() && (isReplyRunning(context()) || replyStarting()))) {
+            if (performance.now() >= until) return;
+            await delay(SWITCH_POLL_MS);
+        }
+        if (isListed()) return;
+        await Promise.race([readCharacters(context()), delay(until - performance.now())]);
+        sendCharacters(false);
     }
 
     /**
@@ -520,8 +539,7 @@
     async function savePicture(wi, name, wanted) {
         // A lorebook deleted elsewhere must not come back: SillyTavern reads a missing file as empty.
         await wi[W.module.updateList]();
-        evict(wi, [name]);
-        const data = await loadForEdit(wi, name);
+        const data = await readLorebookFresh(name);
         if (!data) return { result: 'notFound', oldPhoto: null };
         const oldPhoto = photoPathOf(data);
         if (!writePicture(data, wanted)) return { result: 'failed', oldPhoto: oldPhoto };
@@ -553,6 +571,44 @@
     function evict(wi, names) {
         const cache = wi[W.module.cache];
         names.forEach(function (name) { if (cache && cache.has(name)) cache.delete(name); });
+    }
+
+    /** How long a lorebook that differs from the server's is taken for one that is still being saved. */
+    const LOREBOOK_SAVE_WAIT_MS = 8000;
+    const LOREBOOK_SAVE_POLL_MS = 1000;
+
+    /**
+     * Drops the page's copy of lorebook [name] once the server has the same. One that differs is most likely on its way there
+     * (Memory Books, SillyTavern's editor), and reading the server's then would lose that change. After LOREBOOK_SAVE_WAIT_MS
+     * it is dropped all the same, with false. Throws when the server's can't be read.
+     */
+    async function evictSaved(wi, name) {
+        const cache = wi[W.module.cache];
+        const until = performance.now() + LOREBOOK_SAVE_WAIT_MS;
+        while (cache && cache.has(name)) {
+            const own = JSON.stringify(cache.get(name));
+            const isSaved = JSON.stringify(await savedLorebook(context(), name)) === own;
+            if (!isSaved && performance.now() < until) {
+                await delay(LOREBOOK_SAVE_POLL_MS);
+                continue;
+            }
+            evict(wi, [name]);
+            return isSaved;
+        }
+        return true;
+    }
+
+    /** The app's last change to a lorebook: the next one waits for it, or it would be made to the lorebook from before. */
+    let lastLorebookChange = Promise.resolve();
+
+    /** How long it waits: on a dead connection the one before may never end. [evictSaved] then still sees what isn't saved. */
+    const LOREBOOK_CHANGE_WAIT_MS = 10000;
+
+    /** Runs [change] after the ones before it. */
+    function changeLorebook(change) {
+        const mine = Promise.race([lastLorebookChange, delay(LOREBOOK_CHANGE_WAIT_MS)]).then(change);
+        lastLorebookChange = mine.catch(function () {});
+        return mine;
     }
 
     /**
@@ -604,7 +660,10 @@
             const wi = await worldInfo();
             if (fromServer) await wi[W.module.updateList]();
             const names = lorebookNames(wi);
-            if (fromServer) evict(wi, names);
+            if (fromServer) {
+                // One that can't be read shows as such below.
+                await Promise.all(names.map(function (name) { return evictSaved(wi, name).catch(function () { evict(wi, [name]); }); }));
+            }
             const global = wi[W.module.globalSelected] || [];
             const links = lorebookLinks(ctx, wi);
             const loaded = await Promise.all(names.map(function (name) {
@@ -671,9 +730,9 @@
             });
     }
 
-    async function loadForEdit(wi, name) {
-        if (lorebookNames(wi).indexOf(name) < 0) return null;
-        return wi[W.module.load](name);
+    /** [answer] for an [action] that changes a lorebook. */
+    function answerChange(requestId, action) {
+        answer(requestId, function () { return changeLorebook(action); });
     }
 
     /**
@@ -959,14 +1018,14 @@
         /** Posts `lorebookEntries` for [name], read fresh from the server. */
         requestLorebook: function (requestId, name) {
             answer(requestId, async function () {
-                const wi = await worldInfo();
-                evict(wi, [name]);
-                const data = await loadForEdit(wi, name);
+                const data = await readLorebook(name);
                 if (!data) {
                     postResult(requestId, false, { error: 'notFound' });
                     return;
                 }
                 post('lorebookEntries', { requestId: requestId, entries: sortedEntries(data).map(toEntry) });
+                // Replies read the page's copy, so that one becomes the server's too.
+                await evictSaved(await worldInfo(), name).catch(function () {});
             });
         },
 
@@ -1215,7 +1274,7 @@
          * [loaded]: the entry as the app read it, or null. `changed`, with nothing written, when the server's is another one by now.
          */
         saveLorebookEntry: function (requestId, name, entry, loaded) {
-            answer(requestId, async function () {
+            answerChange(requestId, async function () {
                 const wi = await worldInfo();
                 const data = await readLorebookFresh(name);
                 const isNew = entry.uid === null || entry.uid === undefined;
@@ -1241,7 +1300,7 @@
 
         /** [loaded] and `changed` as in saveLorebookEntry. */
         deleteLorebookEntry: function (requestId, name, uid, loaded) {
-            answer(requestId, async function () {
+            answerChange(requestId, async function () {
                 const wi = await worldInfo();
                 const data = await readLorebookFresh(name);
                 const target = data ? data[W.entries][uid] : null;
@@ -1261,12 +1320,11 @@
          * `ok` only once a fresh re-read shows them gone (SillyTavern's save doesn't report failures).
          */
         clearLorebookEntries: function (requestId, name, uids) {
-            answer(requestId, async function () {
+            answerChange(requestId, async function () {
                 const wi = await worldInfo();
                 // A lorebook deleted elsewhere must not come back: SillyTavern reads a missing file as empty.
                 await wi[W.module.updateList]();
-                evict(wi, [name]);
-                const data = await loadForEdit(wi, name);
+                const data = await readLorebookFresh(name);
                 if (!data) {
                     postResult(requestId, false, { error: 'notFound' });
                     return;
@@ -1296,7 +1354,7 @@
                     return;
                 }
                 const wi = await worldInfo();
-                const saved = await savePicture(wi, name, wanted);
+                const saved = await changeLorebook(function () { return savePicture(wi, name, wanted); });
                 const ok = saved.result === 'ok';
                 postResult(requestId, ok, ok ? {} : { error: saved.result === 'notFound' ? 'notFound' : 'failed' });
                 sendLorebooks(false);
@@ -1322,7 +1380,7 @@
                     return;
                 }
                 const path = await uploadPhoto(ctx, dataUrl);
-                const saved = await savePicture(wi, name, { type: 'image', path: path });
+                const saved = await changeLorebook(function () { return savePicture(wi, name, { type: 'image', path: path }); });
                 const ok = saved.result === 'ok';
                 postResult(requestId, ok, ok ? {} : { error: saved.result === 'notFound' ? 'notFound' : 'failed' });
                 sendLorebooks(false);
@@ -1757,7 +1815,7 @@
                 const ctx = context();
                 const id = await sendNewCharacter(ctx, f);
                 const isPictureSaved = typeof f.picture !== 'string' || !f.picture || await uploadPortrait(ctx, id, f.picture);
-                await Promise.race([sendCharacters(true), delay(CREATED_LIST_WAIT_MS)]);
+                await Promise.race([learnCharacter(id), delay(CREATED_LIST_WAIT_MS)]);
                 post('characterResult', { requestId: requestId, ok: true, avatar: id, pictureSaved: isPictureSaved });
             })
             .catch(function (e) {
@@ -2109,6 +2167,7 @@
             .then(async function () {
                 if (typeof id !== 'string' || !id) throw new Error('No character');
                 if (!Array.isArray(greetings)) throw new Error('No list');
+                await learnCharacter(id);
                 const ctx = context();
                 await prepareCard(ctx, id, {});
                 const body = {};
@@ -3923,9 +3982,6 @@
         });
     }
 
-    /** How long opening a chat waits at most for SillyTavern's character list. */
-    const LIST_READ_WAIT_MS = 15000;
-
     /**
      * Opens [id]'s chat ([chatFile] if it exists), re-reading it if [reload] and nothing loaded it.
      * Starts once a chat load or re-read already running has ended, so it never overlaps one; fails
@@ -3937,10 +3993,8 @@
         await whenChatLoaded();
         // A newer open arrived during the wait: only it goes on, so no extra chat load.
         if (mine !== openSerial) throw Object.assign(new Error('Replaced by a newer open'), { superseded: true });
-        if (charactersRead) {
-            await Promise.race([charactersRead, delay(LIST_READ_WAIT_MS)]);
-            if (mine !== openSerial) throw Object.assign(new Error('Replaced by a newer open'), { superseded: true });
-        }
+        await learnCharacter(id);
+        if (mine !== openSerial) throw Object.assign(new Error('Replaced by a newer open'), { superseded: true });
         if (chatRereading() && chatIncomplete(context())) throw new Error('The open chat is still being read again');
         let loaded = false;
         if (currentCharacterId(context()) !== id) {
@@ -5268,12 +5322,16 @@
     // chatPlace is what chat-place.js lets bridge.js use: whether the chat is as saved, and the message being read.
     // onPlaceKept() runs after keepReadingPlace.
 
-    /** Lorebook [name]'s data, read fresh from the server; null when there is no such lorebook. Throws when it can't be read. */
+    /**
+     * Lorebook [name]'s data to be changed, read fresh from the server; null when there is no such lorebook. Throws when it
+     * can't be read, or when the page still had something else after a while: a try after that takes the server's.
+     */
     async function readLorebookFresh(name) {
         const wi = await worldInfo();
-        evict(wi, [name]);
-        const data = await loadForEdit(wi, name);
-        if (!data && lorebookNames(wi).indexOf(name) >= 0) throw new Error('Lorebook not read');
+        if (lorebookNames(wi).indexOf(name) < 0) return null;
+        if (!await evictSaved(wi, name)) throw new Error('Lorebook still being saved');
+        const data = await wi[W.module.load](name);
+        if (!data) throw new Error('Lorebook not read');
         return data;
     }
 

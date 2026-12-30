@@ -26,6 +26,13 @@ function twoBooks(server, st) {
 }
 const openBooks = (setUp) => openSillyTavern({ setUp(server, st) { twoBooks(server, st); if (setUp) setUp(server, st); } });
 
+/** SillyTavern's own copy of lorebook [name], which it reads from the server when it has none. */
+async function load(app, name) {
+    const read = app.st.module.loadWorldInfo(name);
+    await app.wait(100);
+    return read;
+}
+
 // -- Lorebooks
 
 test('a new lorebook is empty, and the app gets the name SillyTavern saved it under', async () => {
@@ -133,7 +140,11 @@ test('an entry changed on the server since the app read it is neither saved over
     const app = await openBooks();
     const loaded = (await app.ask('requestLorebook', ['Isles'])).entries.find((entry) => entry.uid === 0);
     const mine = { ...loaded, content: 'Mine.' };
-    app.server.books.Isles.entries[0].content = 'Changed on the desktop.';
+    const other = await load(app, 'Isles');
+    other.entries[0].content = 'Changed by an extension.';
+    app.st.module.saveWorldInfo('Isles', other, true);
+    await app.wait(100);
+    app.server.requests.length = 0;
     assert.deepEqual(await app.ask('saveLorebookEntry', ['Isles', mine, loaded]), { ok: false, error: 'changed' });
     assert.deepEqual(await app.ask('deleteLorebookEntry', ['Isles', 0, loaded]), { ok: false, error: 'changed' });
     assert.equal(app.server.asked(EDIT).length, 0);
@@ -166,6 +177,63 @@ test('an entry the server refused, or gave no answer for, is not reported as sav
         delete app.server.down[EDIT];
         assert.deepEqual(await app.ask('saveLorebookEntry', ['Isles', entry]), { ok: true, uid: 2 });
         assert.deepEqual(Object.values(app.server.books.Isles.entries).map((one) => one.comment), ['The cove', 'The reef', 'Fog']);
+    }
+});
+
+test('an entry is saved or deleted only once what the page still saves in that lorebook is on the server', async () => {
+    for (const change of [['saveLorebookEntry', ['Isles', { uid: 0, title: 'The cove', keys: [], content: 'Mine.', enabled: true }, null]], ['deleteLorebookEntry', ['Isles', 0, null]]]) {
+        const app = await openBooks();
+        const more = await load(app, 'Isles');
+        more.entries[2] = { uid: 2, key: [], comment: 'New memory', content: 'New.', disable: false };
+        app.server.slow[EDIT] = 3000;
+        app.st.module.saveWorldInfo('Isles', more, true);
+        assert.equal((await app.ask(change[0], change[1], 15000)).ok, true);
+        assert.equal(app.server.books.Isles.entries[2].content, 'New.');
+        assert.notEqual(app.server.books.Isles.entries[0]?.content, 'Quiet.');
+    }
+});
+
+test('two entries saved right after each other are both kept', async () => {
+    const app = await openBooks();
+    app.server.slow[EDIT] = 3000;
+    const [cove, reef] = [0, 1].map((uid) => ['Isles', { uid, title: 'New', keys: [], content: 'Mine ' + uid, enabled: true }, null]);
+    app.call('saveLorebookEntry', ...cove);
+    app.call('saveLorebookEntry', ...reef);
+    await app.wait(15000);
+    assert.deepEqual([0, 1].map((uid) => app.server.books.Isles.entries[uid].content), ['Mine 0', 'Mine 1']);
+});
+
+test('a save that never ends does not keep the app from saving in another lorebook', async () => {
+    const app = await openBooks();
+    app.server.slow[EDIT] = 10 * 60 * 1000;
+    app.call('saveLorebookEntry', 'Isles', { uid: 0, title: 'New', keys: [], content: 'Mine.', enabled: true }, null);
+    await app.wait(2000);
+    app.server.slow = {};
+    assert.equal((await app.ask('saveLorebookEntry', ['Ports', { uid: null, title: 'New', keys: [], content: 'Mine.', enabled: true }, null], 12000)).ok, true);
+});
+
+test('a copy in the page that never becomes the server\'s stops the first save, and the next one goes by the server', async () => {
+    const app = await openBooks();
+    await load(app, 'Isles');
+    app.server.books.Isles.entries[1].content = 'Changed on the desktop.';
+    const save = ['Isles', { uid: 0, title: 'The cove', keys: [], content: 'Mine.', enabled: true }, null];
+    assert.deepEqual(await app.ask('saveLorebookEntry', save, 12000), FAILED);
+    assert.equal(app.server.asked(EDIT).length, 0);
+    assert.equal((await app.ask('saveLorebookEntry', save)).ok, true);
+    assert.equal(app.server.books.Isles.entries[1].content, 'Changed on the desktop.');
+});
+
+test('reading a lorebook or the list while one is being saved keeps the new copy in the page', async () => {
+    for (const read of [['requestLorebook', 'r1', 'Isles'], ['requestLorebooks']]) {
+        const app = await openBooks();
+        const more = await load(app, 'Isles');
+        more.entries[2] = { uid: 2, key: [], comment: 'New memory', content: 'New.', disable: false };
+        app.server.slow[EDIT] = 3000;
+        app.st.module.saveWorldInfo('Isles', more, true);
+        app.bridge[read[0]](...read.slice(1));
+        await app.wait(1000);
+        assert.equal(Object.keys((await load(app, 'Isles')).entries).length, 3, read[0]);
+        await app.wait(12000);
     }
 });
 

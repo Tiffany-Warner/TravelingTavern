@@ -65,6 +65,27 @@ test("a new character is reported although SillyTavern's list could not be read 
     }
 });
 
+test('a new character made while the last reply is still being saved can be opened, and keeps its other greetings', async () => {
+    const app = await openSillyTavern();
+    await app.open(KAI);
+    app.server.slow['/api/chats/save'] = 6000;
+    app.call('sendMessage', 'Hello');
+    while (app.posted('generationState').at(-1)?.running !== false) await app.wait(100);
+    const { avatar } = await app.ask('createCharacter', [{ name: 'Reed' }], 6000);
+    assert.equal((await app.ask('saveOtherGreetings', [avatar, ['Hi.']], 15000)).ok, true);
+    await app.open(avatar);
+    assert.equal(app.st.characters[app.st.characterId].avatar, avatar);
+    assert.equal(app.server.chats[KAI]['Kai - 1'].at(-1).mes, 'A new reply.');
+});
+
+test('a list that could not be read after a new character is read again when it is needed', async () => {
+    const app = await openSillyTavern();
+    app.server.down[ALL] = 500;
+    const { avatar } = await app.ask('createCharacter', [{ name: 'Reed' }], 6000);
+    app.server.down = {};
+    assert.equal((await app.ask('saveOtherGreetings', [avatar, ['Hi.']], 4000)).ok, true);
+});
+
 test('a new character whose picture did not arrive is reported with that', async () => {
     const app = await openSillyTavern();
     for (const [avatar, status] of [['Reed.png', 500], ['Reed1.png', 0]]) {
