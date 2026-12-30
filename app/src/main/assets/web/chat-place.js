@@ -1,8 +1,8 @@
 // TravelingTavern bridge part that keeps the user's place in a chat. When the app comes back it compares the chat's file on
 // the server with the chat in the page, so that one nobody has changed is left as it is. When the open chat is read again after
 // all, or the whole page was loaded again, the chat goes back to the message that was being read: SillyTavern itself always goes
-// to its end. Injected by the app before bridge.js, which calls the factory below once with its kit. SillyTavern's names come
-// only from window.__ttSelectors.
+// to its end. It also stays there when full SillyTavern opens or closes, where messages are wider or narrower. Injected by the
+// app before bridge.js, which calls the factory below once with its kit. SillyTavern's names come only from window.__ttSelectors.
 //
 // It only reads the chat and scrolls it. A place holds a message's number and send date, never its text.
 (function () {
@@ -122,14 +122,41 @@
                 kit.postError('Older messages not drawn: ' + (e && e.name));
             }
             if (!isWanted()) return release(mine);
-            scrollTo(place, id);
+            keepAt(mine, function () { scrollTo(place, id); }, isWanted);
+        }
+
+        /** Calls [scroll] now and with every frame while SillyTavern may still scroll or the page still changes its size. */
+        function keepAt(mine, scroll, isWanted) {
+            scroll();
             // Counted from the first frame: a page that isn't on the screen has none, and SillyTavern scrolls in one.
             let until = null;
             requestAnimationFrame(function keep() {
                 if (until === null) until = performance.now() + HOLD_MS;
                 if (!isWanted() || performance.now() > until) return release(mine);
-                scrollTo(place, id);
+                scroll();
                 requestAnimationFrame(keep);
+            });
+        }
+
+        /**
+         * Keeps the chat where it stands through [change], which gives all its messages another size: at its end, or at the
+         * message being read. A finger on the chat or a new message ends that.
+         */
+        function keepThrough(change) {
+            const element = chat();
+            const count = messages().length;
+            if (!element || count === 0 || kit.chatBeingRead()) return change();
+            const place = currentPlace();
+            const id = place ? idOf(place) : -1;
+            const file = JSON.stringify(kit.openChat());
+            change();
+            if (place && id < 0) return;
+            const mine = held = { place: place };
+            keepAt(mine, function () {
+                if (place) scrollTo(place, id);
+                else element.scrollTop = element.scrollHeight;
+            }, function () {
+                return held === mine && messages().length === count && JSON.stringify(kit.openChat()) === file;
             });
         }
 
@@ -304,7 +331,7 @@
         return {
             actions: { followPlace: followPlace },
             /** For bridge.js. */
-            chatPlace: { isAsSaved: isAsSaved, current: currentPlace, goTo: goTo },
+            chatPlace: { isAsSaved: isAsSaved, current: currentPlace, goTo: goTo, keepThrough: keepThrough },
             onReady: function () {
                 const element = chat();
                 if (!element) return;

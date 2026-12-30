@@ -5635,7 +5635,12 @@
 
         /** Turns the clean theme (clean-theme.css) on or off. */
         setClean: function (enabled) {
-            document.body.classList.toggle(S.cleanClass, enabled === true);
+            const isClean = enabled === true;
+            const places = parts.map(function (part) { return part.chatPlace; }).find(Boolean);
+            const change = function () { document.body.classList.toggle(S.cleanClass, isClean); };
+            // Every message gets another size, and the browser keeps only the distance from the top.
+            if (places && document.body.classList.contains(S.cleanClass) !== isClean) places.keepThrough(change);
+            else change();
             if (enabled !== true) {
                 parts.forEach(function (part) { if (typeof part.onFullSillyTavern === 'function') part.onFullSillyTavern(); });
             }
