@@ -2,6 +2,7 @@ package com.tiffles.travelingtavern.ui.memorybooks.memories.editor
 
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -179,9 +180,9 @@ private fun EditorDialogs(editing: MemoryEditorUiState.Editing?, actions: Memory
     }
     if (editing?.confirmDelete == true) {
         ConfirmDeleteDialog(
-            title = stringResource(R.string.memory_editor_delete_title),
+            title = stringResource(editing.kind.deleteTitleRes()),
             warning = stringResource(R.string.memory_editor_delete_warning),
-            message = stringResource(R.string.memory_editor_delete_message),
+            message = stringResource(editing.kind.deleteMessageRes()),
             confirmLabel = stringResource(R.string.memory_editor_delete),
             onConfirm = actions.onConfirmDelete,
             onDismiss = actions.onCancelDelete,
@@ -191,11 +192,35 @@ private fun EditorDialogs(editing: MemoryEditorUiState.Editing?, actions: Memory
     editing?.changed?.let { ChangedElsewhereDialog(it, onConfirm = actions.onConfirmChanged, onDismiss = actions.onCancelChanged) }
 }
 
-/** "Edit memory" with its messages under it ("Messages 120–160") when Memory Books recorded them. */
+@StringRes
+private fun MemoryKind.deleteTitleRes(): Int = when (this) {
+    MemoryKind.Memory -> R.string.memory_editor_delete_title
+    MemoryKind.Summary -> R.string.memory_editor_delete_title_summary
+    MemoryKind.Tracker -> R.string.memory_editor_delete_title_tracker
+    MemoryKind.Clip -> R.string.memory_editor_delete_title_clip
+}
+
+/** What stays as it is after the delete, which the user may not expect. */
+@StringRes
+private fun MemoryKind.deleteMessageRes(): Int = when (this) {
+    MemoryKind.Memory -> R.string.memory_editor_delete_message
+    MemoryKind.Summary -> R.string.memory_editor_delete_message_summary
+    MemoryKind.Tracker, MemoryKind.Clip -> R.string.memory_editor_delete_message_other
+}
+
+@StringRes
+private fun MemoryKind.editTitleRes(): Int = when (this) {
+    MemoryKind.Memory -> R.string.memory_editor_title
+    MemoryKind.Summary -> R.string.memory_editor_title_summary
+    MemoryKind.Tracker -> R.string.memory_editor_title_tracker
+    MemoryKind.Clip -> R.string.memory_editor_title_clip
+}
+
+/** "Edit memory", or what kind it is, with its messages under it ("Messages 120–160") when Memory Books recorded them. */
 @Composable
 private fun EditorTitle(editing: MemoryEditorUiState.Editing?) {
     Column {
-        Text(stringResource(R.string.memory_editor_title))
+        Text(stringResource((editing?.kind ?: MemoryKind.Memory).editTitleRes()))
         val first = editing?.firstMessage
         val last = editing?.lastMessage
         if (first != null && last != null) {
@@ -258,6 +283,25 @@ private fun MemoryEditorContentPreview() {
                 kind = MemoryKind.Memory,
                 firstMessage = 120,
                 lastMessage = 160
+            ),
+            actions = MemoryEditorActions(),
+            keywordEvents = previewKeywordEvents
+        )
+    }
+}
+
+@Preview(name = "Memory editor · deleting a summary", showBackground = true)
+@Composable
+private fun MemoryEditorDeleteSummaryPreview() {
+    TravelingTavernTheme {
+        MemoryEditorContent(
+            uiState = MemoryEditorUiState.Editing(
+                form = EntryForm(title = "Harbor City", keywords = emptyList(), content = "Mara came looking for her brother."),
+                title = MemoryTitle("[ARC 001] - ", "Harbor City", "", 1),
+                kind = MemoryKind.Summary,
+                firstMessage = null,
+                lastMessage = null,
+                confirmDelete = true
             ),
             actions = MemoryEditorActions(),
             keywordEvents = previewKeywordEvents

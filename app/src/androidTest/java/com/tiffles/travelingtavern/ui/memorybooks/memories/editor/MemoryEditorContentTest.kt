@@ -1,5 +1,8 @@
 package com.tiffles.travelingtavern.ui.memorybooks.memories.editor
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -75,6 +78,26 @@ class MemoryEditorContentTest {
         composeRule.onNodeWithText(context.getString(R.string.memory_editor_delete)).performClick()
         composeRule.onNodeWithText(context.getString(R.string.lorebook_cancel)).performClick()
         assertEquals(listOf("delete", "cancel"), calls)
+    }
+
+    @Test
+    fun theTitleAndTheDeleteDialogNameTheKind_andASummarySaysThatItsMemoriesStayOff() {
+        var state by mutableStateOf<MemoryEditorUiState>(MemoryEditorUiState.Loading)
+        composeRule.setContent {
+            TravelingTavernTheme {
+                MemoryEditorContent(state, MemoryEditorActions(), KeywordEvents(onType = { line, _ -> line }, onCommit = {}, onRemove = {}, onEdit = {}))
+            }
+        }
+        val texts = mapOf(
+            MemoryKind.Memory to listOf(R.string.memory_editor_title, R.string.memory_editor_delete_title, R.string.memory_editor_delete_message),
+            MemoryKind.Summary to listOf(R.string.memory_editor_title_summary, R.string.memory_editor_delete_title_summary, R.string.memory_editor_delete_message_summary),
+            MemoryKind.Tracker to listOf(R.string.memory_editor_title_tracker, R.string.memory_editor_delete_title_tracker, R.string.memory_editor_delete_message_other),
+            MemoryKind.Clip to listOf(R.string.memory_editor_title_clip, R.string.memory_editor_delete_title_clip, R.string.memory_editor_delete_message_other)
+        )
+        texts.forEach { (kind, shown) ->
+            state = editing.copy(kind = kind, confirmDelete = true)
+            shown.forEach { composeRule.onNodeWithText(context.getString(it)).assertExists() }
+        }
     }
 
     @Test
