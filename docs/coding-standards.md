@@ -97,6 +97,7 @@
 - Exactly one instance, owned by `@Singleton` `data/webview/WebViewHolder`
     - Built on `MutableContextWrapper(appContext)`; swap in Activity context on attach, back on detach (no leaks)
     - Screens attach/detach it; switching screens/tabs never reloads ST
+- What was left open in full SillyTavern never covers the app's chat. Drawers, menus and floating panels are hidden by `clean-theme.css`. Pop-ups (`<dialog>`) take every tap even when hidden, so `left-open.js` closes them for the browser only and shows them again when full SillyTavern opens: SillyTavern gets no answer, and what was typed stays until the page loads again. The app says that a window is still open when text was typed in one. Memory Books' reviews, what the app drives itself, and a question a chat save waits for stay where they are
 - `setWebContentsDebuggingEnabled(BuildConfig.DEBUG)`
 - `WebChromeClient` file chooser/permissions ported from Aegis (ISC): keep its copyright/permission notice in ported files
 

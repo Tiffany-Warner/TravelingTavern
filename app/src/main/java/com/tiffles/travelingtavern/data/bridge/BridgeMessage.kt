@@ -1124,6 +1124,9 @@ sealed interface BridgeMessage {
     @Serializable
     data class PopupWaiting(val waiting: Boolean = false) : BridgeMessage
 
+    /** Full SillyTavern was left with a pop-up open that has unsaved text or may wait for an answer (`left-open.js`). */
+    data object WindowLeftOpen : BridgeMessage
+
     /**
      * The answer to `requestSummarySources`, tagged [requestId]: the open chat's [book] (null: none),
      * the entries a summary can be made from in Memory Books' order, whether the book also holds

@@ -258,7 +258,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.PictureChange, is BridgeMessage.PictureSetUp, is BridgeMessage.PictureOpened, is BridgeMessage.PictureDeleted,
             is BridgeMessage.OwnPicture, is BridgeMessage.Gallery, is BridgeMessage.GalleryDeleted,
             is BridgeMessage.Expressions, is BridgeMessage.ExpressionResult,
-            is BridgeMessage.Emotion, BridgeMessage.EmotionsReady, is BridgeMessage.EmotionsPrepared,
+            BridgeMessage.WindowLeftOpen, is BridgeMessage.Emotion, BridgeMessage.EmotionsReady, is BridgeMessage.EmotionsPrepared,
             is BridgeMessage.RealTime, is BridgeMessage.RealTimeResult,
             is BridgeMessage.PresetResult, is BridgeMessage.PresetNames,
             is BridgeMessage.PresetAdding, is BridgeMessage.PresetRules,
@@ -306,6 +306,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.OwnPicture -> if (ok) "ownPicture ok" else "ownPicture ${error.orEmpty()}"
         is BridgeMessage.PictureState -> "pictureState making=$isMaking describing=$isDescribing ${problem?.error.orEmpty()}"
         BridgeMessage.PictureStopped -> "pictureStopped"
+        BridgeMessage.WindowLeftOpen -> "windowLeftOpen"
         is BridgeMessage.PictureRefused -> "pictureRefused $error"
         is BridgeMessage.PictureDescribe -> "pictureDescribe"
         is BridgeMessage.PictureChange -> "pictureChange"

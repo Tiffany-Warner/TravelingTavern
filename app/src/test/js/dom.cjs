@@ -110,11 +110,15 @@ function makeDom() {
             return this.children.flatMap((child) => (child.matches(selector) ? [child] : []).concat(child.querySelectorAll(selector)));
         }
         querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
-        addEventListener(type, listener) { (this.listeners[type] ||= []).push(listener); }
+        addEventListener(type, listener, options) {
+            const all = (this.listeners[type] ||= []);
+            const added = options && options.once ? (event) => { this.removeEventListener(type, added); listener.call(this, event); } : listener;
+            if (options && options.capture) all.unshift(added); else all.push(added);
+        }
         removeEventListener(type, listener) { this.listeners[type] = (this.listeners[type] || []).filter((one) => one !== listener); }
         dispatchEvent(event) {
             event.target ||= this;
-            (this.listeners[event.type] || []).slice().forEach((listener) => listener.call(this, event));
+            (this.listeners[event.type] || []).slice().forEach((listener) => { if (!event.isStopped) listener.call(this, event); });
             if (event.bubbles && this.parentElement) this.parentElement.dispatchEvent(event);
             return true;
         }
@@ -127,6 +131,7 @@ function makeDom() {
         constructor(type, options) { this.type = type; this.bubbles = !!(options && options.bubbles); }
         preventDefault() {}
         stopPropagation() { this.bubbles = false; }
+        stopImmediatePropagation() { this.bubbles = false; this.isStopped = true; }
     }
 
     const document = new Element('html');

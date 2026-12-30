@@ -106,6 +106,7 @@ object BridgeMessageParser {
             "memoryBooksState" -> decode(obj, BridgeMessage.MemoryBooksState.serializer())
             "memoryBookChanged" -> decode(obj, BridgeMessage.MemoryBookChanged.serializer())
             "memoryBook" -> decode(obj, BridgeMessage.MemoryBook.serializer())
+            "windowLeftOpen" -> BridgeMessage.WindowLeftOpen
             "popupWaiting" -> decode(obj, BridgeMessage.PopupWaiting.serializer())
             "summarySources" -> decode(obj, BridgeMessage.SummarySources.serializer())
             "summaryStarted" -> decode(obj, BridgeMessage.SummaryStarted.serializer())
