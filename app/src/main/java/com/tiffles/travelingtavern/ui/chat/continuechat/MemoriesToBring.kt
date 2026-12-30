@@ -5,8 +5,6 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksAvailabil
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryCommand
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJob
-import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
-import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobState
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreview
 import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
@@ -22,16 +20,12 @@ import com.tiffles.travelingtavern.ui.memorybooks.memories.MemoryAttempt
 import com.tiffles.travelingtavern.ui.memorybooks.memories.MemoryMaker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds

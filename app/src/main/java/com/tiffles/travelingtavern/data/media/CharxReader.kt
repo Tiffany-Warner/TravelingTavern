@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.data.media
 
+import com.tiffles.travelingtavern.data.expressions.ZipEnd
 import com.tiffles.travelingtavern.data.expressions.ZipFiles
 import com.tiffles.travelingtavern.di.CacheFolder
 import java.io.File
@@ -14,14 +15,22 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
+/** The expression pictures a card brings. */
+sealed interface CharxPictures {
+    data object None : CharxPictures
+
+    /** SillyTavern puts them in the folder [name]: the character's name. */
+    data class InFolder(val name: String) : CharxPictures
+
+    /** The app can't look into the file. SillyTavern may still be able to. */
+    data object Unknown : CharxPictures
+}
+
 /** Looks into a character card in CHARX form, a ZIP file that can hold pictures too. */
 fun interface CharxReader {
 
-    /**
-     * The folder SillyTavern puts the expression pictures of the card at [uri] in: the character's name. Null when the
-     * card has none, or can't be read.
-     */
-    suspend fun expressionsFolder(uri: String): String?
+    /** The expression pictures of the card at [uri]. */
+    suspend fun expressions(uri: String): CharxPictures
 }
 
 internal class ZipCharxReader @Inject constructor(
@@ -29,19 +38,21 @@ internal class ZipCharxReader @Inject constructor(
     @param:CacheFolder private val cache: File
 ) : CharxReader {
 
-    override suspend fun expressionsFolder(uri: String): String? {
+    override suspend fun expressions(uri: String): CharxPictures {
         val file = File(cache, "charx-${UUID.randomUUID()}")
         try {
             var text: String? = null
-            zips.walk(
+            val end = zips.walk(
                 uri = uri,
-                target = { _, name -> file.takeIf { name == CARD } },
+                target = { _, name -> file.takeIf { name.endsWith(CARD) && !name.startsWith(NOT_THE_CARD) } },
                 onFile = {
-                    text = withContext(Dispatchers.IO) { file.readText() }
+                    text = withContext(Dispatchers.IO) { if (file.length() > MAX_CARD_BYTES) null else file.readText() }
                     false
                 }
             )
-            return text?.let(::folderIn)
+            // One without a card is refused by SillyTavern itself.
+            return text?.let { card -> folderIn(card)?.let(CharxPictures::InFolder) ?: CharxPictures.None }
+                ?: if (end == ZipEnd.Done) CharxPictures.None else CharxPictures.Unknown
         } finally {
             withContext(NonCancellable + Dispatchers.IO) { file.delete() }
         }
@@ -60,7 +71,10 @@ internal class ZipCharxReader @Inject constructor(
     private fun JsonObject.text(field: String) = (this[field] as? JsonPrimitive)?.contentOrNull
 
     private companion object {
+        /** SillyTavern takes any file whose name ends so, but none of the copies a Mac adds. */
         const val CARD = "card.json"
+        const val NOT_THE_CARD = "__MACOSX"
+        const val MAX_CARD_BYTES = 10L * 1024 * 1024
         val EXPRESSION_TYPES = setOf("emotion", "expression")
         val NOT_IN_FOLDER_NAMES = Regex("""[/?<>\\:*|"\x00-\x1f\x80-\x9f]""")
     }

@@ -219,6 +219,24 @@ class CharacterRepositoryImplTest {
     }
 
     @Test
+    fun `a page that is loaded again before it answered is asked once more, without waiting for the limit`() = runTest {
+        val repository = repository()
+        pageReady()
+        var result: Result<String?>? = null
+        launch { result = repository.openChat("Bob.png") }
+        runCurrent()
+
+        answerOpensWith("Bob - 1")
+        bridge.onPageStarted()
+        advanceTimeBy(3_000)
+        assertNull(result)
+        pageReady()
+        runCurrent()
+
+        assertEquals("Bob - 1", result?.getOrThrow())
+    }
+
+    @Test
     fun `waiting for the page to load doesn't count toward that limit`() = runTest {
         val repository = repository()
         answerOpensWith("Bob - 1")

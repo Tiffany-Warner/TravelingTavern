@@ -15,7 +15,6 @@ import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -50,25 +49,39 @@ class ZipCharxReaderTest {
         }
     }.toByteArray()
 
-    private suspend fun folderOf(card: String) = holds(charx(card)).let { reader.expressionsFolder("content://card") }
+    private suspend fun folderOf(card: String) = holds(charx(card)).let { reader.expressions("content://card") }
+
+    private fun folder(name: String) = CharxPictures.InFolder(name)
 
     @Test
     fun `the folder is the character's name as SillyTavern writes it, only with expression pictures`() = runTest {
         val joy = """{"type":"Emotion","name":"joy","uri":"embeded://assets/joy.png","ext":"png"}"""
         val icon = """{"type":"icon","name":"main","uri":"embeded://assets/joy.png","ext":"png"}"""
-        assertEquals("Mira", folderOf("""{"spec":"chara_card_v3","data":{"name":"Mira","assets":[$icon,$joy]}}"""))
-        assertEquals("AC DC", folderOf("""{"name":"A/C DC?","data":{"assets":[$joy]}}"""))
-        assertNull(folderOf("""{"data":{"name":"Mira","assets":[$icon]}}"""))
-        assertNull(folderOf("""{"data":{"name":"Mira"}}"""))
+        assertEquals(folder("Mira"), folderOf("""{"spec":"chara_card_v3","data":{"name":"Mira","assets":[$icon,$joy]}}"""))
+        assertEquals(folder("AC DC"), folderOf("""{"name":"A/C DC?","data":{"assets":[$joy]}}"""))
+        assertEquals(CharxPictures.None, folderOf("""{"data":{"name":"Mira","assets":[$icon]}}"""))
+        assertEquals(CharxPictures.None, folderOf("""{"data":{"name":"Mira"}}"""))
         assertEquals(0, folder.root.listFiles()?.size)
     }
 
     @Test
-    fun `what is no card says nothing`() = runTest {
-        assertNull(folderOf("not json"))
+    fun `the card is found where SillyTavern finds it`() = runTest {
+        val card = """{"data":{"name":"Mira","assets":[{"type":"emotion"}]}}"""
+        holds(charx(card, name = "Mira/card.json"))
+        assertEquals(folder("Mira"), reader.expressions("content://card"))
+        holds(charx(card, name = "__MACOSX/card.json"))
+        assertEquals(CharxPictures.None, reader.expressions("content://card"))
+    }
+
+    @Test
+    fun `a file without a card has no pictures, and one the app can't look into may have some`() = runTest {
+        assertEquals(CharxPictures.None, folderOf("not json"))
         holds(charx("{}", name = "other.json"))
-        assertNull(reader.expressionsFolder("content://card"))
-        holds("not a zip".toByteArray())
-        assertNull(reader.expressionsFolder("content://card"))
+        assertEquals(CharxPictures.None, reader.expressions("content://card"))
+        // A program that unpacks itself: SillyTavern skips what is in front of the ZIP file.
+        holds("not a zip".toByteArray() + charx("{}"))
+        assertEquals(CharxPictures.Unknown, reader.expressions("content://card"))
+        assertEquals(CharxPictures.Unknown, folderOf(" ".repeat(10 * 1024 * 1024 + 1)))
+        assertEquals(0, folder.root.listFiles()?.size)
     }
 }

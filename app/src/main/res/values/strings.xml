@@ -168,6 +168,7 @@
     <string name="import_card_unreadable">Couldn\'t open that file. Try another one.</string>
     <string name="import_card_nothing_added">SillyTavern didn\'t answer, and nothing was added. Try again.</string>
     <string name="import_card_replaces_expressions">This card comes with expression pictures. You already have some for %1$s, and SillyTavern keeps one picture for each emotion under that name. The ones from the card would replace yours, and you can\'t undo that.</string>
+    <string name="import_card_may_replace_expressions">TravelingTavern couldn\'t look into this file. If it comes with expression pictures, they replace the ones you may already have for a character of that name, and you can\'t undo that.</string>
     <string name="import_card_anyway">Import anyway</string>
     <string name="import_card_saved">%1$s is saved in your characters.</string>
     <string name="import_card_start_chat">Start chat</string>

@@ -66,7 +66,7 @@ class PersonaRepositoryImpl @Inject constructor(
         return if (persona != null) Result.success(persona.toDomain()) else failure(answer)
     }
 
-    override suspend fun create(changes: PersonaChanges): Result<CreatedPersona> = saves.run {
+    override suspend fun create(changes: PersonaChanges): Result<CreatedPersona> = saves.run({ it.isPictureSaved }) {
         val input = changes.toInput().getOrElse { return@run Result.failure(it) }
         val reply = request(WRITE_TIMEOUT) { client.createPersona(it, input) }
         // No answer in time: SillyTavern may still have created it, so a retry could make a second.

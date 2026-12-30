@@ -41,4 +41,17 @@ class LastingSavesImplTest {
         assertEquals(listOf(true, false), ended)
         assertEquals(1, told)
     }
+
+    @Test
+    fun `a save that left something out is told of when its screen is gone, not before`() = runTest(UnconfinedTestDispatcher()) {
+        val saves = LastingSavesImpl(backgroundScope)
+        var told = 0
+        backgroundScope.launch { saves.failedLater.collect { told++ } }
+        assertEquals(Result.success("part"), saves.run({ it == "all" }) { Result.success("part") })
+        assertEquals(0, told)
+        val answer = CompletableDeferred<String>()
+        async { saves.run({ it == "all" }) { Result.success(answer.await()) } }.cancel()
+        answer.complete("part")
+        assertEquals(1, told)
+    }
 }

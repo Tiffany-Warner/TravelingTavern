@@ -88,9 +88,10 @@ private fun ChoosingContent(canImport: Boolean, events: AddCharacterEvents) {
 }
 
 @Composable
-private fun ReplacesExpressions(name: String, canImport: Boolean, events: AddCharacterEvents) {
+private fun ReplacesExpressions(name: String?, canImport: Boolean, events: AddCharacterEvents) {
     Text(
-        stringResource(R.string.import_card_replaces_expressions, name),
+        if (name == null) stringResource(R.string.import_card_may_replace_expressions)
+        else stringResource(R.string.import_card_replaces_expressions, name),
         style = MaterialTheme.typography.bodyLarge,
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
     )
@@ -130,6 +131,10 @@ private fun ImportingPreview() = SheetPreview(AddCharacterState(AddCharacterStep
 @Preview(name = "Replaces expression pictures", showBackground = true)
 @Composable
 private fun ReplacesExpressionsPreview() = SheetPreview(AddCharacterState(AddCharacterStep.ReplacesExpressions("content://card", "Mira")))
+
+@Preview(name = "May replace expression pictures", showBackground = true)
+@Composable
+private fun MayReplaceExpressionsPreview() = SheetPreview(AddCharacterState(AddCharacterStep.ReplacesExpressions("content://card", null)))
 
 @Preview(name = "Failed · light", showBackground = true)
 @Preview(name = "Failed · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)

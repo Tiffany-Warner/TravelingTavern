@@ -8,7 +8,7 @@ class FakeLastingSaves : LastingSaves {
     override val failedLater = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     var saves = 0
 
-    override suspend fun <T> run(save: suspend () -> Result<T>): Result<T> {
+    override suspend fun <T> run(isWhole: (T) -> Boolean, save: suspend () -> Result<T>): Result<T> {
         saves++
         return save()
     }

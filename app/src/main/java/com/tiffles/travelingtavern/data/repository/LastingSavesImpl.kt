@@ -19,12 +19,12 @@ class LastingSavesImpl @Inject constructor(@param:ApplicationScope private val s
     private val _failedLater = Channel<Unit>(Channel.BUFFERED)
     override val failedLater: Flow<Unit> = _failedLater.receiveAsFlow()
 
-    override suspend fun <T> run(save: suspend () -> Result<T>): Result<T> {
+    override suspend fun <T> run(isWhole: (T) -> Boolean, save: suspend () -> Result<T>): Result<T> {
         val saving = scope.async { save() }
         try {
             return saving.await()
         } catch (e: CancellationException) {
-            scope.launch { if (saving.await().isFailure) _failedLater.send(Unit) }
+            scope.launch { if (!saving.await().fold(isWhole) { false }) _failedLater.send(Unit) }
             throw e
         }
     }

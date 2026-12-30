@@ -8,9 +8,9 @@ sealed interface CardImportResult {
 
     /**
      * Nothing was sent yet: the card brings expression pictures for a character called [name], and SillyTavern has some under
-     * that name already, which they would replace.
+     * that name already, which they would replace. Null when the app couldn't look into the file, so that this may be so.
      */
-    data class ReplacesExpressions(val name: String) : CardImportResult
+    data class ReplacesExpressions(val name: String?) : CardImportResult
 
     data class Failed(val failure: CardImportFailure) : CardImportResult
 }

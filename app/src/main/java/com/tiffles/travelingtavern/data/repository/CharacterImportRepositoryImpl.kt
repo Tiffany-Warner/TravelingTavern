@@ -6,6 +6,7 @@ import com.tiffles.travelingtavern.data.bridge.BridgeMessage
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.data.media.CardFileReader
+import com.tiffles.travelingtavern.data.media.CharxPictures
 import com.tiffles.travelingtavern.data.media.CharxReader
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.di.ApplicationScope
@@ -73,9 +74,13 @@ class CharacterImportRepositoryImpl @Inject constructor(
         return one.withLock { import(uri, type) }
     }
 
-    /** What keeps the card at [uri] from being sent: SillyTavern has expression pictures under its name, or can't say. Else null. */
+    /** What keeps the card at [uri] from being sent: SillyTavern has expression pictures under its name, or nobody can say. Else null. */
     private suspend fun replacedExpressions(uri: String): CardImportResult? {
-        val name = charx.expressionsFolder(uri) ?: return null
+        val name = when (val pictures = charx.expressions(uri)) {
+            CharxPictures.None -> return null
+            CharxPictures.Unknown -> return CardImportResult.ReplacesExpressions(name = null)
+            is CharxPictures.InFolder -> pictures.name
+        }
         val requestId = newRequestId()
         val answer = withTimeoutOrNull(READ_LIMIT) {
             bridge.isReady.first { it }

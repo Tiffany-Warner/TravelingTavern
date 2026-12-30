@@ -98,6 +98,16 @@ class AddCharacterSheetTest {
     }
 
     @Test
+    fun aFileTheAppCannotLookIntoSaysSo_andCanBeImported() {
+        show(AddCharacterStep.ReplacesExpressions("content://card", null))
+
+        composeRule.onNodeWithText(string(R.string.import_card_may_replace_expressions)).assertIsDisplayed()
+        tap(R.string.import_card_anyway)
+
+        assertEquals(listOf("anyway"), taps)
+    }
+
+    @Test
     fun everyFailureHasItsTextAndTwoWaysOn() {
         val texts = mapOf(
             CardImportFailure.WrongType to R.string.import_card_wrong_type,

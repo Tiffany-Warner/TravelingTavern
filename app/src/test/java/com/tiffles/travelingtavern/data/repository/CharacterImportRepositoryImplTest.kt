@@ -5,6 +5,7 @@ import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.media.CardFile
 import com.tiffles.travelingtavern.data.media.CardFileReader
+import com.tiffles.travelingtavern.data.media.CharxPictures
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.domain.model.characters.cardimport.CardFileRules
 import com.tiffles.travelingtavern.domain.model.characters.cardimport.CardImportFailure
@@ -43,10 +44,10 @@ class CharacterImportRepositoryImplTest {
     private val client: BridgeClient = mockk(relaxed = true)
     private val files = FakeFiles()
     private val scope = TestScope(UnconfinedTestDispatcher())
-    private val repository = CharacterImportRepositoryImpl(bridge, client, lease, files, { expressionsFolder }, scope.backgroundScope)
+    private val repository = CharacterImportRepositoryImpl(bridge, client, lease, files, { pictures }, scope.backgroundScope)
 
     /** The folder of the expression pictures in the picked card; null for none. */
-    private var expressionsFolder: String? = null
+    private var pictures: CharxPictures = CharxPictures.None
 
     /** The characters on the server; null while they can't be read. */
     private var characters: List<String>? = listOf("Ash.png")
@@ -464,7 +465,7 @@ class CharacterImportRepositoryImplTest {
     @Test
     fun `a card with expression pictures is sent only when none are replaced, or the user said so`() = scope.runTest {
         files.file = CardFile("Mira.charx", 4)
-        expressionsFolder = "Mira"
+        pictures = CharxPictures.InFolder("Mira")
         var listed = """"ok":true,"files":[{"path":"/characters/Mira/joy.png"}]"""
         coEvery { client.requestExpressionsNamed(any(), "Mira") } answers { post("expressions", firstArg(), listed); true }
 
@@ -478,5 +479,14 @@ class CharacterImportRepositoryImplTest {
         assertEquals(CardImportResult.Imported("Wren.png"), repository.importCard("content://card", replaceExpressions = true))
         coVerify(exactly = 3) { client.requestExpressionsNamed(any(), any()) }
         sends(2)
+    }
+
+    @Test
+    fun `a card nobody can look into is sent only after the user said so`() = scope.runTest {
+        files.file = CardFile("Mira.charx", 4)
+        pictures = CharxPictures.Unknown
+        assertEquals(CardImportResult.ReplacesExpressions(null), importing().await())
+        sends(0)
+        assertEquals(CardImportResult.Imported("Wren.png"), repository.importCard("content://card", replaceExpressions = true))
     }
 }

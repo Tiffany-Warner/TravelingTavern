@@ -53,6 +53,7 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.channelFlow
 
 /** [CharacterRepository] backed by the JS bridge inside the shared WebView. */
 @Singleton
@@ -326,24 +327,18 @@ class CharacterRepositoryImpl @Inject constructor(
     /**
      * Waits at most [PAGE_READY_TIMEOUT] for the page to be ready (a page that loaded but
      * whose bridge never reports ready would otherwise keep Chat on its cover for good). The wait
-     * for `chatOpened` is then capped at [OPEN_CHAT_TIMEOUT]. Anything but this request's own
+     * for `chatOpened` is then capped at [OPEN_CHAT_TIMEOUT]. A page that was loaded again meanwhile never answers what the one
+     * before it was asked, so the new one is asked once more. Anything but this request's own
      * `chatOpened` is a [ChatNotOpenedException]: Chat then checks which character the page shows
      * before revealing it.
      */
     override suspend fun openChat(characterId: String, chatFile: String?, leaveUnsaved: Boolean): Result<String?> {
-        if (withTimeoutOrNull(PAGE_READY_TIMEOUT) { bridge.isReady.first { it } } == null) {
-            Log.w(TAG, "Page not ready within $PAGE_READY_TIMEOUT; chat not opened")
-            return Result.failure(PageNotReadyException())
-        }
-        val requestId = UUID.randomUUID().toString()
+        if (!isPageReady()) return Result.failure(PageNotReadyException())
         val reload = chatStale
         chatStale = false
-        val reply = withTimeoutOrNull(OPEN_CHAT_TIMEOUT) {
-            BridgeReply.Answered(
-                bridge.messages.sendAndAwait({ client.selectCharacter(requestId, characterId, chatFile, reload, leaveUnsaved) }) {
-                    it.isChatOpened(requestId) || it.isErrorFrom(SOURCE_SELECT_CHARACTER) || it.isErrorFrom(SOURCE_UNSAVED_CHAT)
-                }
-            )
+        val reply = requestOpen(characterId, chatFile, reload, leaveUnsaved) ?: run {
+            if (!isPageReady()) return Result.failure(PageNotReadyException())
+            requestOpen(characterId, chatFile, reload, leaveUnsaved)
         } ?: BridgeReply.TimedOut
         val answer = (reply as? BridgeReply.Answered)?.message
         val opened = answer as? BridgeMessage.ChatOpened
@@ -413,6 +408,33 @@ class CharacterRepositoryImpl @Inject constructor(
     private fun BridgeMessage.isChatOpened(requestId: String) =
         this is BridgeMessage.ChatOpened && this.requestId == requestId
 
+    private suspend fun isPageReady(): Boolean {
+        val isReady = withTimeoutOrNull(PAGE_READY_TIMEOUT) { bridge.isReady.first { it } } != null
+        if (!isReady) Log.w(TAG, "Page not ready within $PAGE_READY_TIMEOUT; chat not opened")
+        return isReady
+    }
+
+    /** Asks the page to open a chat. Null when the page went away before it answered. */
+    private suspend fun requestOpen(characterId: String, chatFile: String?, reload: Boolean, leaveUnsaved: Boolean): BridgeReply? {
+        val requestId = UUID.randomUUID().toString()
+        val replies = channelFlow {
+            launch {
+                bridge.isReady.first { !it }
+                send(null)
+            }
+            send(
+                BridgeReply.Answered(
+                    bridge.messages.sendAndAwait({ client.selectCharacter(requestId, characterId, chatFile, reload, leaveUnsaved) }) {
+                        it.isChatOpened(requestId) || it.isErrorFrom(SOURCE_SELECT_CHARACTER) || it.isErrorFrom(SOURCE_UNSAVED_CHAT)
+                    }
+                )
+            )
+        }
+        var reply: BridgeReply? = BridgeReply.TimedOut
+        withTimeoutOrNull(OPEN_CHAT_TIMEOUT) { reply = replies.first() }
+        return reply
+    }
+
     /**
      * Only the waited-for command's own error ends a wait, told apart by the error's [source].
      * Any other error (a persona sync, a lorebook list) is left to the timeout.
@@ -430,8 +452,11 @@ class CharacterRepositoryImpl @Inject constructor(
          */
         private val RETURN_CHECK_LIMIT = 45.seconds
 
-        /** Longer than the page's own limits (3 s to switch, 15 s to load the chat) and the lease check before them (10 s). */
-        val OPEN_CHAT_TIMEOUT = 30.seconds
+        /**
+         * Longer than the page's own limits (3 s to switch, 15 s to load the chat, 55 s to save the one before once more) and the
+         * lease check before them (10 s): only the page's answer tells that a chat isn't saved.
+         */
+        val OPEN_CHAT_TIMEOUT = 85.seconds
 
         /** How long opening a chat waits for the page to be ready: the page load watchdog's bound. */
         val PAGE_READY_TIMEOUT = Watchdog.LOAD_TIMEOUT

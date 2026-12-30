@@ -187,7 +187,8 @@ class ChatSessionRepositoryImpl @Inject constructor(
 
     internal companion object {
         val ACTION_TIMEOUT = 10.seconds
-        val NEW_CHAT_TIMEOUT = 15.seconds
+        /** Longer than the page takes at most to save the open chat once more (55 s) before it makes the new one. */
+        val NEW_CHAT_TIMEOUT = 70.seconds
         private const val ERROR_STALE = "stale"
         private const val ERROR_BUSY = "busy"
         private const val ERROR_LOADING = "loading"

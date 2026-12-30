@@ -95,7 +95,7 @@ class ApiConnectionRepositoryImpl @Inject constructor(
     }
 
     override suspend fun testMessage(): TestMessageOutcome =
-        when (val reply = request(CONNECT_TIMEOUT) { client.testMessage(it) }) {
+        when (val reply = request(TEST_MESSAGE_TIMEOUT) { client.testMessage(it) }) {
             BridgeReply.TimedOut -> TestMessageOutcome.NoAnswer
             is BridgeReply.Answered -> when ((reply.message as? BridgeMessage.ApiResult)?.ok) {
                 true -> TestMessageOutcome.Answered
@@ -151,6 +151,9 @@ class ApiConnectionRepositoryImpl @Inject constructor(
 
         /** Connect (and selecting a profile, which applies it): SillyTavern's own check waits up to 15 s. */
         val CONNECT_TIMEOUT = 20.seconds
+
+        /** For a whole answer, also of a slow model that thinks first. */
+        val TEST_MESSAGE_TIMEOUT = 60.seconds
         val ACTION_TIMEOUT = 10.seconds
     }
 }
