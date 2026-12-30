@@ -94,11 +94,10 @@ class ChatContentTest {
         }
     }
 
-    private fun message(isUser: Boolean, isLatest: Boolean) = TappedMessage(
+    private fun message(isUser: Boolean) = TappedMessage(
         messageId = 3,
         sendDate = "2026-11-19T15:04:00.000Z",
         senderName = if (isUser) "User" else "Bob",
-        isLatest = isLatest,
         isHidden = false
     )
 
@@ -179,8 +178,8 @@ class ChatContentTest {
     // -- Message actions
 
     @Test
-    fun latestCharacterMessageSheetHasNoRegenerateOrContinue() {
-        show(ChatUiState.Ready(bob, sheet = sheet(message(isUser = false, isLatest = true))))
+    fun characterMessageSheetHasNoRegenerateOrContinue() {
+        show(ChatUiState.Ready(bob, sheet = sheet(message(isUser = false))))
         assertNoRegenerateOrContinue()
         composeRule.onNodeWithText("Sent by Bob").assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.chat_action_branch)).performClick()
@@ -188,13 +187,8 @@ class ChatContentTest {
     }
 
     @Test
-    fun userAndOlderMessageSheetsHaveNoRegenerateOrContinue() {
-        show(ChatUiState.Ready(bob, sheet = sheet(message(isUser = true, isLatest = true))))
-        assertNoRegenerateOrContinue()
-        composeRule.onNodeWithText(string(R.string.chat_action_copy)).assertIsDisplayed()
-
-        show(ChatUiState.Ready(bob, sheet = sheet(message(isUser = false, isLatest = false))))
-        composeRule.waitForIdle()
+    fun userMessageSheetHasNoRegenerateOrContinue() {
+        show(ChatUiState.Ready(bob, sheet = sheet(message(isUser = true))))
         assertNoRegenerateOrContinue()
         composeRule.onNodeWithText(string(R.string.chat_action_copy)).assertIsDisplayed()
     }
@@ -206,7 +200,7 @@ class ChatContentTest {
 
     @Test
     fun whileGeneratingOnlyCopyCanBeTapped() {
-        val sheet = sheet(message(isUser = false, isLatest = false)) { it == MessageAction.Copy }
+        val sheet = sheet(message(isUser = false)) { it == MessageAction.Copy }
         show(ChatUiState.Ready(bob, generating = true, sheet = sheet))
         composeRule.onNodeWithText(string(R.string.chat_action_edit)).performClick()
         composeRule.onNodeWithText(string(R.string.chat_action_copy)).performClick()
@@ -215,7 +209,7 @@ class ChatContentTest {
 
     @Test
     fun deleteConfirmationCallsBackOnlyWhenConfirmed() {
-        show(ChatUiState.Ready(bob, confirmation = ChatConfirmation.DeleteMessage(message(isUser = false, isLatest = true))))
+        show(ChatUiState.Ready(bob, confirmation = ChatConfirmation.DeleteMessage(message(isUser = false))))
         composeRule.onNodeWithText(string(R.string.chat_delete_message_title)).assertIsDisplayed()
         assertEquals(emptyList<String>(), calls)
         composeRule.onNodeWithText(string(R.string.chat_action_delete)).performClick()

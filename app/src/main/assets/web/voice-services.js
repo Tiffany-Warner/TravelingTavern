@@ -582,13 +582,10 @@
         }
 
         function withVoice(holder, service, voice) {
-            const own = Object.assign({}, isObject(holder) ? holder : {});
-            if (voice) own[service] = voice;
-            else delete own[service];
-            return own;
+            return Object.assign({}, isObject(holder) ? holder : {}, { [service]: voice });
         }
 
-        /** Saves [voice] for [characterId], or for everyone when that is null; null [voice]: none of their own. Null once it is saved, else why not. */
+        /** Saves [voice] for [characterId], or for everyone when that is null. Null once it is saved, else why not. */
         function chooseVoice(characterId, voice) {
             const service = options.inUse();
             if (NAMES.indexOf(service) < 0) return Promise.resolve('failed');

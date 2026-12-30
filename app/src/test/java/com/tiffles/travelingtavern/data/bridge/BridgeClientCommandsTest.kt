@@ -207,7 +207,7 @@ class BridgeClientCommandsTest {
             tap("""setVoiceService("r","phone")""") { setVoiceService("r", VoiceService.ThisPhone) },
             tap("""setVoiceService("r","none")""") { setVoiceService("r", VoiceService.None) },
             tap("""chooseServiceVoice("r","kai.png","amber")""") { chooseServiceVoice("r", "kai.png", "amber") },
-            tap("""chooseServiceVoice("r",null,null)""") { chooseServiceVoice("r", null, null) },
+            tap("""chooseServiceVoice("r",null,"amber")""") { chooseServiceVoice("r", null, "amber") },
             tap("""setAnswersInVoice("r","kai.png",true)""") { setAnswersInVoice("r", "kai.png", isOn = true) },
             tap("""connectVoiceService("r",{"service":"elevenlabs","key":"k","quality":"natural"})""") { connectVoiceService("r", VoiceService.ElevenLabs, FORM, "k") },
             tap("""connectVoiceService("r",{"service":"kokoro","key":"","address":"http://kokoro"})""") { connectVoiceService("r", VoiceService.Kokoro, FORM, "") },
@@ -284,7 +284,7 @@ class BridgeClientCommandsTest {
         )
 
         val LOREBOOKS = listOf(
-            tap("""requestLorebooks(true)""") { requestLorebooks(fromServer = true) },
+            tap("""requestLorebooks()""") { requestLorebooks() },
             tap("""requestLorebook("r","Harbor")""") { requestLorebook("r", "Harbor") },
             tap("""createLorebook("r","Harbor")""") { createLorebook("r", "Harbor") },
             tap("""deleteLorebook("r","Harbor")""") { deleteLorebook("r", "Harbor") },

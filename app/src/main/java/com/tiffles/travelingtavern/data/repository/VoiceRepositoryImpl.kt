@@ -141,7 +141,7 @@ class VoiceRepositoryImpl @Inject constructor(
     override suspend fun setAnswersInVoice(characterId: String, isOn: Boolean): VoiceServiceChange =
         change { client.setAnswersInVoice(it, characterId, isOn) }
 
-    private suspend fun choose(characterId: String?, voiceId: String?, onPhone: suspend () -> Unit): VoiceServiceChange = when {
+    private suspend fun choose(characterId: String?, voiceId: String, onPhone: suspend () -> Unit): VoiceServiceChange = when {
         settings.value?.setup?.service?.isOutsidePhone == true -> change { client.chooseServiceVoice(it, characterId, voiceId) }
         trying("Voice not saved") { onPhone() }.isSuccess -> VoiceServiceChange.Saved
         else -> VoiceServiceChange.Failed

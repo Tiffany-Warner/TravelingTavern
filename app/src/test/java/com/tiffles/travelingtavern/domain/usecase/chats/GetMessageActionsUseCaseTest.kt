@@ -19,15 +19,13 @@ class GetMessageActionsUseCaseTest {
         listOf(
             tappedMessage(),
             tappedMessage(isUser = true),
-            tappedMessage(id = 0),
-            tappedMessage(isLatest = false),
-            tappedMessage(isUser = true, isLatest = false)
+            tappedMessage(id = 0)
         ).forEach { message -> assertEquals(everyAction, getActions(message)) }
     }
 
     @Test
     fun `a hidden message offers Show instead of Hide`() {
-        val hidden = getActions(tappedMessage(isLatest = false, isHidden = true))
+        val hidden = getActions(tappedMessage(isHidden = true))
         assertTrue(MessageAction.Show in hidden)
         assertFalse(MessageAction.Hide in hidden)
         assertFalse(MessageAction.Regenerate in getActions(tappedMessage(isHidden = true)))

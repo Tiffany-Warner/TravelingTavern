@@ -410,13 +410,13 @@ class LorebookRepositoryImplTest {
 
     @Test
     fun `a refresh asks the server and ends with the list, or after 15 seconds`() = runTest {
-        coEvery { client.requestLorebooks(any()) } coAnswers { answer("""{"v":1,"type":"lorebooks","items":[]}""") }
+        coEvery { client.requestLorebooks() } coAnswers { answer("""{"v":1,"type":"lorebooks","items":[]}""") }
         repository.refresh()
         assertEquals(0L, currentTime)
 
-        coEvery { client.requestLorebooks(any()) } returns true
+        coEvery { client.requestLorebooks() } returns true
         repository.refresh()
         assertEquals(15_000L, currentTime)
-        coVerify(exactly = 2) { client.requestLorebooks(fromServer = true) }
+        coVerify(exactly = 2) { client.requestLorebooks() }
     }
 }

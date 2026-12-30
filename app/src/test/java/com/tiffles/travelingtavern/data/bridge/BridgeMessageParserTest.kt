@@ -129,14 +129,6 @@ class BridgeMessageParserTest {
     }
 
     @Test
-    fun `message received`() {
-        assertEquals(
-            BridgeMessage.MessageReceived(characterId = "Bob.png", messageId = 14),
-            parse("""{"v":1,"type":"messageReceived","characterId":"Bob.png","messageId":14}""")
-        )
-    }
-
-    @Test
     fun `error with and without a source`() {
         assertEquals(
             BridgeMessage.Error(message = "Unknown character", source = null),
@@ -197,8 +189,6 @@ class BridgeMessageParserTest {
     fun `missing or wrongly typed required fields are dropped`() {
         assertNull(parse("""{"v":1,"type":"characters"}"""))
         assertNull(parse("""{"v":1,"type":"characters","items":[{"id":"Bob.png"}]}"""))
-        assertNull(parse("""{"v":1,"type":"messageReceived","characterId":"Bob.png"}"""))
-        assertNull(parse("""{"v":1,"type":"messageReceived","messageId":"fourteen"}"""))
         assertNull(parse("""{"v":1,"type":"error"}"""))
     }
 
@@ -254,7 +244,7 @@ class BridgeMessageParserTest {
     @Test
     fun `lorebook entries`() {
         val raw = """
-            {"v":1,"type":"lorebookEntries","requestId":"lb1","name":"Eldoria","entries":[
+            {"v":1,"type":"lorebookEntries","requestId":"lb1","entries":[
               {"uid":0,"title":"eldoria","keys":["eldoria","wood"],"content":"A forest","enabled":true},
               {"uid":3,"title":"","keys":[],"content":"","enabled":false,"memory":true}
             ]}
@@ -695,19 +685,19 @@ class BridgeMessageParserTest {
         assertEquals(
             BridgeMessage.MessageTapped(
                 messageId = 4, sendDate = "2026-11-19T15:04:00.000Z", name = "Seraphina",
-                isLatest = true, isHidden = false
+                isHidden = false
             ),
             parse(
                 """{"v":1,"type":"messageTapped","messageId":4,"sendDate":"2026-11-19T15:04:00.000Z","name":"Seraphina",
-                "isLatest":true,"isHidden":false,"canRegenerate":true,"canContinue":true}"""
+                "isHidden":false}"""
             )
         )
         assertEquals(
-            BridgeMessage.MessageTapped(messageId = 0, sendDate = "", isLatest = false),
-            parse("""{"v":1,"type":"messageTapped","messageId":0,"sendDate":"","isLatest":false}""")
+            BridgeMessage.MessageTapped(messageId = 0, sendDate = ""),
+            parse("""{"v":1,"type":"messageTapped","messageId":0,"sendDate":""}""")
         )
-        assertNull(parse("""{"v":1,"type":"messageTapped","sendDate":"x","isLatest":false}"""))
-        assertNull(parse("""{"v":1,"type":"messageTapped","messageId":"four","sendDate":"x","isLatest":false}"""))
+        assertNull(parse("""{"v":1,"type":"messageTapped","sendDate":"x"}"""))
+        assertNull(parse("""{"v":1,"type":"messageTapped","messageId":"four","sendDate":"x"}"""))
     }
 
     @Test

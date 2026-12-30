@@ -167,12 +167,10 @@ class FakeChatSessionRepository : ChatSessionRepository {
 fun tappedMessage(
     id: Int = 3,
     isUser: Boolean = false,
-    isLatest: Boolean = true,
     isHidden: Boolean = false
 ) = TappedMessage(
     messageId = id,
     sendDate = "2026-11-19T15:0$id:00.000Z",
     senderName = if (isUser) "User" else "Tide Pods",
-    isLatest = isLatest,
     isHidden = isHidden
 )

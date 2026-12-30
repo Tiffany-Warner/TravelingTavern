@@ -189,7 +189,7 @@ test('a picture does not bring back a lorebook that was deleted elsewhere', asyn
 test('the app sees which lorebooks there are and what each is tied to', async () => {
     const app = await openBooks((server, st) => { cardWith('Ports')(server); st.globalBooks = ['Ports']; });
     app.server.books['Made elsewhere'] = { entries: {} };
-    app.bridge.requestLorebooks(true);
+    app.bridge.requestLorebooks();
     await app.wait(1000);
     const none = { entryCount: 0, global: false, characterIds: [], primaryCharacterIds: [], personaNames: [], picture: null };
     assert.deepEqual(app.posted('lorebooks').at(-1).items, [

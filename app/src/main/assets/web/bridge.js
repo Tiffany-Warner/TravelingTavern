@@ -922,8 +922,8 @@
     }
 
     const lorebookActions = {
-        requestLorebooks: function (fromServer) {
-            sendLorebooks(fromServer === true);
+        requestLorebooks: function () {
+            sendLorebooks(true);
         },
 
         /** Posts `lorebookEntries` for [name], read fresh from the server. */
@@ -936,7 +936,7 @@
                     postResult(requestId, false, { error: 'notFound' });
                     return;
                 }
-                post('lorebookEntries', { requestId: requestId, name: name, entries: sortedEntries(data).map(toEntry) });
+                post('lorebookEntries', { requestId: requestId, entries: sortedEntries(data).map(toEntry) });
             });
         },
 
@@ -2161,16 +2161,6 @@
         check();
     }
 
-    function onMessageReceived(messageId) {
-        const ctx = context();
-        const message = (ctx[S.context.chat] || [])[messageId];
-        if (!message || message[S.message.isUser] || message[S.message.isSystem]) return;
-        post('messageReceived', {
-            characterId: message[S.message.originalAvatar] || currentCharacterId(ctx),
-            messageId: Number(messageId),
-        });
-    }
-
     function listen(ctx) {
         const events = ctx[S.context.eventSource];
         watchAnnouncements(ctx);
@@ -2186,7 +2176,6 @@
             post('chatChanged', { characterId: appState.characterId, chatFile: appState.chatFile });
             refreshChatDecorations();
         });
-        events.on(eventName(ctx, S.events.messageReceived), onMessageReceived);
         S.events.charactersChanged.forEach(function (key) {
             const name = eventName(ctx, key);
             if (name) events.on(name, scheduleCharacters);
@@ -3066,13 +3055,11 @@
     }
 
     function describeTappedMessage(ctx, id, message) {
-        const isLatest = id === chatOf(ctx).length - 1;
         const isHidden = !!message[S.message.isSystem];
         return {
             messageId: id,
             sendDate: sendDateOf(message),
             name: String(message[S.message.name] || ''),
-            isLatest: isLatest,
             isHidden: isHidden,
             isPicture: isPicture(message),
         };

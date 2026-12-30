@@ -343,8 +343,8 @@ class BridgeClient @Inject constructor(
     suspend fun setVoiceService(requestId: String, service: VoiceService) =
         run(BridgeScript.call("setVoiceService", JsonPrimitive(requestId), JsonPrimitive(service.wireName())))
 
-    /** Saves the voice service in use's [voice] for [characterId]; null: for everyone. Null [voice]: none of their own. Answered by `voiceSettingsResult`. */
-    suspend fun chooseServiceVoice(requestId: String, characterId: String?, voice: String?) =
+    /** Saves the voice service in use's [voice] for [characterId]; null: for everyone. Answered by `voiceSettingsResult`. */
+    suspend fun chooseServiceVoice(requestId: String, characterId: String?, voice: String) =
         run(BridgeScript.call("chooseServiceVoice", JsonPrimitive(requestId), JsonPrimitive(characterId), JsonPrimitive(voice)))
 
     /** Saves whether [characterId] answers the user's voice notes with one. Answered by `voiceSettingsResult`. */
@@ -672,9 +672,9 @@ class BridgeClient @Inject constructor(
     suspend fun uninstallExtension(requestId: String, body: JsonObject) =
         run(BridgeScript.call("uninstallExtension", JsonPrimitive(requestId), body))
 
-    /** Asks for a fresh `lorebooks` message; [fromServer] re-reads everything from the server first. */
-    suspend fun requestLorebooks(fromServer: Boolean) =
-        run(BridgeScript.call("requestLorebooks", JsonPrimitive(fromServer)))
+    /** Asks for a fresh `lorebooks` message, with everything read again from the server first. */
+    suspend fun requestLorebooks() =
+        run(BridgeScript.call("requestLorebooks"))
 
     /** Asks for `lorebookEntries` of [name] (or a failed `lorebookResult`), tagged [requestId]. */
     suspend fun requestLorebook(requestId: String, name: String) =

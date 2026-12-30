@@ -60,7 +60,7 @@ class LorebookRepositoryImpl @Inject constructor(
     override suspend fun refresh() {
         withTimeoutOrNull(REFRESH_TIMEOUT) {
             bridge.isReady.first { it }
-            bridge.messages.sendAndAwait({ client.requestLorebooks(fromServer = true) }) { it is BridgeMessage.Lorebooks || it is BridgeMessage.Error }
+            bridge.messages.sendAndAwait({ client.requestLorebooks() }) { it is BridgeMessage.Lorebooks || it is BridgeMessage.Error }
         }
     }
 

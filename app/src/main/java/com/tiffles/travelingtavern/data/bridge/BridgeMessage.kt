@@ -72,7 +72,6 @@ sealed interface BridgeMessage {
         val messageId: Int,
         val sendDate: String,
         val name: String = "",
-        val isLatest: Boolean,
         val isHidden: Boolean = false,
         val isPicture: Boolean = false
     ) : BridgeMessage
@@ -106,9 +105,6 @@ sealed interface BridgeMessage {
     @Serializable
     data class ImpersonateReady(val text: String, val characterId: String? = null, val chatFile: String? = null) : BridgeMessage
 
-    @Serializable
-    data class MessageReceived(val characterId: String? = null, val messageId: Int) : BridgeMessage
-
     /** Every lorebook (World Info) with its entry count and links. */
     @Serializable
     data class Lorebooks(val items: List<LorebookDto>) : BridgeMessage
@@ -117,7 +113,6 @@ sealed interface BridgeMessage {
     @Serializable
     data class LorebookEntries(
         val requestId: String,
-        val name: String,
         val entries: List<LorebookEntryDto>
     ) : BridgeMessage
 

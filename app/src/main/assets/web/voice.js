@@ -214,7 +214,7 @@
             answerChange(requestId, hearing.choose(name, key));
         }
 
-        /** Saves [voice] of the service in use for [characterId]; null: for everyone. Null [voice]: none of their own. Answered like [setVoiceService]. */
+        /** Saves [voice] of the service in use for [characterId]; null: for everyone. Answered like [setVoiceService]. */
         function chooseServiceVoice(requestId, characterId, voice) {
             answerChange(requestId, services.chooseVoice(characterId, voice));
         }

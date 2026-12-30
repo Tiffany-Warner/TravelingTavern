@@ -142,7 +142,7 @@ private const val DISABLED_ALPHA = 0.38f
 @Preview(name = "Actions · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun MessageActionsPreview() {
-    val message = TappedMessage(4, "2026-11-19T15:04:00.000Z", "Seraphina", isLatest = true, isHidden = false)
+    val message = TappedMessage(4, "2026-11-19T15:04:00.000Z", "Seraphina", isHidden = false)
     val actions = listOf(MessageAction.Copy, MessageAction.Edit, MessageAction.Branch, MessageAction.Hide, MessageAction.Delete)
     TravelingTavernTheme {
         MessageActionsContent(sheet = MessageSheet(message, actions, actions.toSet()), onAction = {})
@@ -152,7 +152,7 @@ private fun MessageActionsPreview() {
 @Preview(name = "Actions · generating", showBackground = true)
 @Composable
 private fun MessageActionsGeneratingPreview() {
-    val message = TappedMessage(2, "2026-11-19T15:00:00.000Z", "You", isLatest = false, isHidden = false)
+    val message = TappedMessage(2, "2026-11-19T15:00:00.000Z", "You", isHidden = false)
     val actions = listOf(MessageAction.Copy, MessageAction.Edit, MessageAction.Branch, MessageAction.Hide, MessageAction.Delete)
     TravelingTavernTheme {
         MessageActionsContent(sheet = MessageSheet(message, actions, setOf(MessageAction.Copy)), onAction = {})

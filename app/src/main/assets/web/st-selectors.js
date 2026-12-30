@@ -1586,7 +1586,6 @@
                     reject: 'input[type="radio"][value="reject"]',
                     source: 'details .marginBot10',
                     sourceTitle: 'strong',
-                    sourceExcerpt: '.fontsize90p',
                     unclear: '.info-block.warning',
                     count: '.info-block',
                     retry: '.popup-controls [data-result="1004"]',

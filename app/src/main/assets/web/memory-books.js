@@ -454,7 +454,7 @@
                 keywords: splitKeywords(card.keywords.value),
                 keep: !choices || card.accept.checked === true,
                 sources: card.sources.map(function (source) {
-                    return { title: textOf(source.querySelector(SV.sourceTitle)), excerpt: textOf(source.querySelector(SV.sourceExcerpt)) };
+                    return { title: textOf(source.querySelector(SV.sourceTitle)) };
                 }),
             };
         }
