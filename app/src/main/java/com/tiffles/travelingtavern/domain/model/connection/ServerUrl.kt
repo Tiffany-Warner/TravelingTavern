@@ -25,3 +25,10 @@ fun normalizeServerUrl(input: String): String? {
     val port = if (uri.port == -1) "" else ":${uri.port}"
     return "$scheme://${host.lowercase()}$port"
 }
+
+/** Whether [movedTo] is [baseUrl]'s own host at another scheme or port, and no less protected than it: https never becomes http. */
+fun isSameHost(baseUrl: String, movedTo: String): Boolean {
+    val from = URI(baseUrl)
+    val to = URI(movedTo)
+    return from.host.equals(to.host, ignoreCase = true) && (from.scheme == "http" || to.scheme == "https")
+}

@@ -10,6 +10,15 @@ sealed class ConnectionResult {
     data object AuthRequired : ConnectionResult()
     data object AuthFailed : ConnectionResult()
     data object NotSillyTavern : ConnectionResult()
+
+    /** A 403: SillyTavern's answer to a phone that isn't on its whitelist. */
+    data object Refused : ConnectionResult()
+
+    /** A 5xx, most often from a proxy with nothing behind it. */
+    data class ServerError(val code: Int) : ConnectionResult()
+
+    /** The address redirects to the server at [baseUrl] (scheme, host and port), which wasn't tested. */
+    data class Moved(val baseUrl: String) : ConnectionResult()
     data object InvalidUrl : ConnectionResult()
 
     /**

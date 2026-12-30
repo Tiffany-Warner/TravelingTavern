@@ -15,6 +15,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
+import okhttp3.HttpUrl
 
 /**
  * `GET {baseUrl}/` with a 10 s timeout. SillyTavern is recognized by its page title,
@@ -39,14 +40,16 @@ class OkHttpConnectionTester @Inject constructor(
             // A fresh jar per test: no cookie outlives it or reaches the WebView.
             val testClient = client.newBuilder().cookieJar(SessionCookieJar()).build()
             try {
-                testClient.newCall(request).execute().use { response -> classify(response, hasCredentials) }
+                testClient.newCall(request).execute().use { response ->
+                    movedTo(url, response) ?: classify(response, hasCredentials)
+                }
             } catch (e: IOException) {
                 Log.d(TAG, "Connection test failed: ${e.javaClass.simpleName}")
                 ConnectionResult.Unreachable
             }
         }
 
-    private fun buildRequest(url: okhttp3.HttpUrl, username: String?, password: String?): Request {
+    private fun buildRequest(url: HttpUrl, username: String?, password: String?): Request {
         val builder = Request.Builder()
             .url(url.newBuilder().encodedPath("/").build())
             // Only the login typed on Connect, never the saved one the shared client would add.
@@ -55,6 +58,16 @@ class OkHttpConnectionTester @Inject constructor(
             builder.header("Authorization", Credentials.basic(username, password, Charsets.UTF_8))
         }
         return builder.build()
+    }
+
+    /**
+     * The answer came from another server than the one asked: the page would leave the app's server too, and
+     * no login was sent there. SillyTavern's own redirect to its sign-in page stays on the same one.
+     */
+    private fun movedTo(asked: HttpUrl, response: Response): ConnectionResult.Moved? {
+        val answered = response.request.url
+        val isSame = answered.scheme == asked.scheme && answered.host == asked.host && answered.port == asked.port
+        return if (isSame) null else ConnectionResult.Moved(answered.resolve("/").toString().removeSuffix("/"))
     }
 
     private fun classify(response: Response, hasCredentials: Boolean): ConnectionResult = when {
@@ -67,6 +80,10 @@ class OkHttpConnectionTester @Inject constructor(
         // SillyTavern's basic auth answers 429 to every login from an address after too many
         // failed ones (5 a minute by default), before it checks the password.
         response.code == HTTP_TOO_MANY_REQUESTS -> ConnectionResult.TooManyAttempts
+
+        response.code == HttpURLConnection.HTTP_FORBIDDEN -> ConnectionResult.Refused
+
+        response.code >= HttpURLConnection.HTTP_INTERNAL_ERROR -> ConnectionResult.ServerError(response.code)
 
         else -> ConnectionResult.NotSillyTavern
     }

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.model.connection.ConnectionResult
 import com.tiffles.travelingtavern.domain.model.connection.PasswordUpdate
 import com.tiffles.travelingtavern.domain.model.connection.ServerConfig
+import com.tiffles.travelingtavern.domain.model.connection.isSameHost
 import com.tiffles.travelingtavern.domain.model.connection.normalizeServerUrl
 import com.tiffles.travelingtavern.domain.repository.LocalNetworkAccess
 import com.tiffles.travelingtavern.domain.repository.ServerConfigRepository
@@ -124,9 +125,11 @@ class ConnectViewModel @Inject constructor(
 
     /**
      * Tests the entered server and, if it is SillyTavern and the login works, saves it and
-     * emits [ConnectEvent.Saved]. On failure the inputs stay as they are.
+     * emits [ConnectEvent.Saved]. On failure the inputs stay as they are. When the address only leads to
+     * another scheme or port of the same host (http to https), that address goes in the field and is
+     * tested and saved in its place, once ([mayMove]): the app shows pages of the saved address only.
      */
-    private suspend fun tryServer(state: ConnectUiState) {
+    private suspend fun tryServer(state: ConnectUiState, mayMove: Boolean = true) {
         val username = state.username.takeIf { state.loginEnabled }
         val password = state.password.takeIf { state.loginEnabled }
         val result = testConnection(
@@ -139,6 +142,10 @@ class ConnectViewModel @Inject constructor(
         when {
             baseUrl == null -> onFailed(ConnectionResult.InvalidUrl)
             result is ConnectionResult.Success -> save(state, baseUrl)
+            result is ConnectionResult.Moved && mayMove && isSameHost(baseUrl, movedTo = result.baseUrl) -> {
+                _uiState.update { it.copy(url = result.baseUrl) }
+                tryServer(state.copy(url = result.baseUrl), mayMove = false)
+            }
             result is ConnectionResult.Unreachable && isLocalNetworkMissing(state.url) -> onFailed(ConnectionResult.LocalNetworkBlocked)
             else -> onFailed(result)
         }

@@ -270,7 +270,7 @@ private fun ConnectError(result: ConnectionResult, onAllowed: () -> Unit) {
         contentColor = MaterialTheme.colorScheme.onErrorContainer
     ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Text(text = stringResource(result.messageRes()), style = MaterialTheme.typography.bodyMedium)
+            Text(text = result.message(), style = MaterialTheme.typography.bodyMedium)
             if (result is ConnectionResult.LocalNetworkBlocked) {
                 TextButton(
                     onClick = rememberLocalNetworkRequest(onAllowed),
@@ -284,15 +284,19 @@ private fun ConnectError(result: ConnectionResult, onAllowed: () -> Unit) {
     }
 }
 
-private fun ConnectionResult.messageRes(): Int = when (this) {
+@Composable
+private fun ConnectionResult.message(): String = when (this) {
     // Success never shows: it saves and leaves the screen.
-    ConnectionResult.Success, ConnectionResult.Unreachable -> R.string.connect_result_unreachable
-    ConnectionResult.LocalNetworkBlocked -> R.string.local_network_blocked
-    ConnectionResult.AuthRequired -> R.string.connect_result_auth_required
-    ConnectionResult.AuthFailed -> R.string.connect_result_auth_failed
-    ConnectionResult.NotSillyTavern -> R.string.connect_result_not_sillytavern
-    ConnectionResult.InvalidUrl -> R.string.connect_result_invalid_url
-    ConnectionResult.TooManyAttempts -> R.string.connect_result_too_many_attempts
+    ConnectionResult.Success, ConnectionResult.Unreachable -> stringResource(R.string.connect_result_unreachable)
+    ConnectionResult.LocalNetworkBlocked -> stringResource(R.string.local_network_blocked)
+    ConnectionResult.AuthRequired -> stringResource(R.string.connect_result_auth_required)
+    ConnectionResult.AuthFailed -> stringResource(R.string.connect_result_auth_failed)
+    ConnectionResult.NotSillyTavern -> stringResource(R.string.connect_result_not_sillytavern)
+    ConnectionResult.Refused -> stringResource(R.string.connect_result_refused)
+    is ConnectionResult.ServerError -> stringResource(R.string.connect_result_server_error, code)
+    is ConnectionResult.Moved -> stringResource(R.string.connect_result_moved, baseUrl)
+    ConnectionResult.InvalidUrl -> stringResource(R.string.connect_result_invalid_url)
+    ConnectionResult.TooManyAttempts -> stringResource(R.string.connect_result_too_many_attempts)
 }
 
 /** The full-width Connect button, or a spinner with "Connecting…" below it while connecting. */

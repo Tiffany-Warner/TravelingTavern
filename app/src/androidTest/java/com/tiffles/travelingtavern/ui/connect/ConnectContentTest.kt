@@ -1,5 +1,8 @@
 package com.tiffles.travelingtavern.ui.connect
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -72,6 +75,28 @@ class ConnectContentTest {
 
         composeRule.onNodeWithText(string(R.string.connect_result_unreachable)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.connect_action)).assertIsDisplayed()
+    }
+
+    @Test
+    fun aServerThatAnswersOtherwiseSaysWhat() {
+        var status by mutableStateOf<ConnectStatus>(ConnectStatus.Idle)
+        composeRule.setContent {
+            TravelingTavernTheme {
+                ConnectContent(
+                    uiState = ConnectUiState(url = "192.0.2.1:8000", status = status),
+                    onUrlChange = {}, onLoginEnabledChange = {}, onUsernameChange = {}, onPasswordChange = {}, onConnect = {}
+                )
+            }
+        }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        listOf(
+            ConnectionResult.Refused to context.getString(R.string.connect_result_refused),
+            ConnectionResult.ServerError(502) to context.getString(R.string.connect_result_server_error, 502),
+            ConnectionResult.Moved("https://other.example") to context.getString(R.string.connect_result_moved, "https://other.example")
+        ).forEach { (result, text) ->
+            status = ConnectStatus.Failed(result)
+            composeRule.onNodeWithText(text).assertIsDisplayed()
+        }
     }
 
     @Test

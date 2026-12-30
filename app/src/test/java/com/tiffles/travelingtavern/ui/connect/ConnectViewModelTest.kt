@@ -333,4 +333,59 @@ class ConnectViewModelTest {
 
         coVerify(exactly = 0) { testConnection(any(), any(), any(), any()) }
     }
+
+    @Test
+    fun `an address that leads to https on the same host is tested and saved as that`() = runTest {
+        val events = collectEvents()
+        viewModel.onUrlChange("tavern.example")
+        viewModel.onLoginEnabledChange(true)
+        viewModel.onUsernameChange("user")
+        viewModel.onPasswordChange("pass")
+        coEvery { testConnection("tavern.example", "user", "pass") } returns ConnectionResult.Moved("https://tavern.example")
+        coEvery { testConnection("https://tavern.example", "user", "pass") } returns ConnectionResult.Success
+
+        viewModel.connect()
+
+        assertEquals(listOf(ConnectEvent.Saved), events)
+        assertEquals("https://tavern.example", viewModel.uiState.value.url)
+        coVerify(exactly = 1) { repository.save(any(), any(), any()) }
+        coVerify { repository.save("https://tavern.example", "user", PasswordUpdate.Replace("pass")) }
+    }
+
+    @Test
+    fun `an address that leads to another host, or from https to http, is only named`() = runTest {
+        listOf("http://tavern.example" to "https://other.example", "https://tavern.example" to "http://tavern.example").forEach { (typed, target) ->
+            viewModel.onUrlChange(typed)
+            coEvery { testConnection(typed, null, null) } returns ConnectionResult.Moved(target)
+
+            viewModel.connect()
+
+            assertEquals(ConnectStatus.Failed(ConnectionResult.Moved(target)), viewModel.uiState.value.status)
+            assertEquals(typed, viewModel.uiState.value.url)
+        }
+        coVerify(exactly = 0) { repository.save(any(), any(), any()) }
+    }
+
+    @Test
+    fun `an address that keeps leading elsewhere is followed once`() = runTest {
+        viewModel.onUrlChange("tavern.example")
+        coEvery { testConnection("tavern.example", null, null) } returns ConnectionResult.Moved("https://tavern.example")
+        coEvery { testConnection("https://tavern.example", null, null) } returns ConnectionResult.Moved("https://tavern.example:8443")
+
+        viewModel.connect()
+
+        assertEquals(ConnectStatus.Failed(ConnectionResult.Moved("https://tavern.example:8443")), viewModel.uiState.value.status)
+    }
+
+    @Test
+    fun `the saved password doesn't follow an address that moved`() = runTest {
+        openWithSaved(ServerConfig(baseUrl = "http://tavern.example", username = "user", hasPassword = true))
+        coEvery { testConnection("http://tavern.example", "user", "", true) } returns ConnectionResult.Moved("https://tavern.example")
+        coEvery { testConnection("https://tavern.example", "user", "", false) } returns ConnectionResult.AuthRequired
+
+        viewModel.connect()
+
+        assertEquals(ConnectStatus.Failed(ConnectionResult.AuthRequired), viewModel.uiState.value.status)
+        assertTrue(viewModel.uiState.value.savedPasswordNeedsRetyping)
+    }
 }
