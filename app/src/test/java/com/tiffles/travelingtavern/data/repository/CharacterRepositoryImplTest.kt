@@ -587,9 +587,10 @@ class CharacterRepositoryImplTest {
     private val ash = NewCharacter(CharacterCard(name = "Ash", description = "A ranger.", firstMessage = "Hello there."))
 
     /** Delivers a characterResult; true, as a sent command returns. */
-    private fun characterResult(requestId: String, ok: Boolean, avatar: String? = null, pictureSaved: Boolean = true): Boolean {
+    private fun characterResult(requestId: String, ok: Boolean, avatar: String? = null, pictureSaved: Boolean = true, error: String? = null): Boolean {
         val avatarField = avatar?.let { ""","avatar":"$it"""" }.orEmpty()
-        bridge.onRawMessage("""{"v":1,"type":"characterResult","requestId":"$requestId","ok":$ok$avatarField,"pictureSaved":$pictureSaved}""")
+        val errorField = error?.let { ""","error":"$it"""" }.orEmpty()
+        bridge.onRawMessage("""{"v":1,"type":"characterResult","requestId":"$requestId","ok":$ok$avatarField$errorField,"pictureSaved":$pictureSaved}""")
         return true
     }
 
@@ -708,6 +709,20 @@ class CharacterRepositoryImplTest {
         characters("Bob.png" to "Bob")
         encodedPictures["content://picked/1"] = "data:image/jpeg;base64,AAAA"
         assertEquals(Result.success(CreatedCharacter("Who.png", isPictureSaved = false)), repository.createCharacter(who.copy(pictureUri = "content://picked/1")))
+    }
+
+    @Test
+    fun `a connection lost during the create is looked into like no answer, not reported as failed`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        pageReady()
+        characters("Bob.png" to "Bob")
+        coEvery { client.createCharacter(any(), any()) } coAnswers { characterResult(firstArg(), ok = false, error = "noAnswer") }
+
+        coEvery { client.requestCharacters(fromServer = true) } coAnswers { characters("Bob.png" to "Bob") }
+        assertEquals(CreateCharacterFailure.MaybeSaved, repository.createCharacter(ash).failure())
+
+        coEvery { client.requestCharacters(fromServer = true) } coAnswers { characters("Bob.png" to "Bob", "Ash.png" to "Ash") }
+        assertEquals(Result.success(CreatedCharacter("Ash.png")), repository.createCharacter(ash))
     }
 
     @Test

@@ -77,7 +77,7 @@ class BridgeClient @Inject constructor(
         run(BridgeScript.call("requestCharacters", JsonPrimitive(fromServer)))
 
     /**
-     * Creates a character from [fields] with SillyTavern's own `/char-create`, without selecting
+     * Creates a character from [fields] as SillyTavern's own `/char-create` does, without selecting
      * it. Answered by `characterResult` tagged [requestId].
      */
     suspend fun createCharacter(requestId: String, fields: CharacterInput) =

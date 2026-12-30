@@ -1742,8 +1742,8 @@
         }),
 
         /**
-         * The app's name for each text field of a card → its argument in both `/char-create` and
-         * `/char-update`. All take text: `tags` separated by commas, `depthPromptDepth` a whole
+         * The app's name for each text field of a card → its argument in `/char-update`. All take
+         * text: `tags` separated by commas, `depthPromptDepth` a whole
          * number, `depthPromptRole` `system`, `user` or `assistant`. Verified on 1.19.1 (source and
          * a live page).
          */
@@ -1766,26 +1766,42 @@
         }),
 
         /**
-         * Create a character: SillyTavern's own `/char-create` callback, called directly
-         * (SlashCommandParser.commands[name].callback(args, '')) so `{{char}}`, quotes and pipes
-         * stay as typed. Verified against 1.19.1 source (`createCharacterCallback` in
-         * `slash-commands.js`). Returns the new avatar key, or '' on failure.
+         * Create a character: the request SillyTavern's own `/char-create` makes, which answers with the new avatar
+         * key as plain text. Not the command itself: it reads the whole character list after that, and when only
+         * that fails it says that nothing was created. Verified in the source of 1.19.1 and 1.20.1
+         * (`createCharacterCallback` in `slash-commands.js`, `/create` in `src/endpoints/characters.js`).
          */
         characterCreate: Object.freeze({
-            command: 'char-create',
-            args: Object.freeze({
-                /** A `data:image/…` URL (resolveAvatarData). */
-                avatar: 'avatar',
-                /** 'false': no crop popup in the hidden page. */
-                avatarPromptResize: 'avatarPromptResize',
-                /** 'false': the new character isn't selected. */
-                select: 'select',
+            path: '/api/characters/create',
+            /** The app's name for each text field → its name in the request. The server fills in what is missing. */
+            fields: Object.freeze({
+                name: 'ch_name',
+                description: 'description',
+                firstMessage: 'first_mes',
+                personality: 'personality',
+                scenario: 'scenario',
+                reminder: 'depth_prompt_prompt',
+                reminderDepth: 'depth_prompt_depth',
+                reminderFrom: 'depth_prompt_role',
+                startInstructions: 'system_prompt',
+                endInstructions: 'post_history_instructions',
+                notes: 'creator_notes',
+                tags: 'tags',
+                madeBy: 'creator',
+                version: 'character_version',
+                exampleChats: 'mes_example',
             }),
+            /** Fields of the picture's upload, a form ([characterUpdate].avatarUploadPath). */
+            picture: 'avatar',
+            pictureOf: 'avatar_url',
+            /** Option of getRequestHeaders: the browser sets the form's own content type. */
+            withoutContentType: 'omitContentType',
         }),
 
         /**
-         * Edit a character: SillyTavern's own `/char-update` callback, called directly like
-         * `/char-create`. It merges only the given fields into the card on the server
+         * Edit a character: SillyTavern's own `/char-update` callback, called directly
+         * (SlashCommandParser.commands[name].callback(args, '')) so `{{char}}`, quotes and pipes stay as typed.
+         * It merges only the given fields into the card on the server
          * (`/api/characters/merge-attributes`), then uploads the picture, re-reads the card and
          * emits CHARACTER_EDITED. Returns the avatar key, or '' on failure. `char` finds the open
          * character by name or key first, then any character by key. Verified on 1.19.1 (source and

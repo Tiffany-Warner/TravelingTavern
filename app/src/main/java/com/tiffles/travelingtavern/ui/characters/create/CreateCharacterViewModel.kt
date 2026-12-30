@@ -439,14 +439,15 @@ class CreateCharacterViewModel @Inject constructor(
     /**
      * Back: from Draft with AI or a list to the form. From the form it asks first when something would be thrown away.
      * While saving there is nothing to discard (it is on its way to SillyTavern), so it just leaves;
-     * while loading nothing was typed yet. Back never waits (no lockout).
+     * while loading nothing was typed yet. After an unanswered save it leaves too, and the text stays kept
+     * on the phone: the message sends the user to Characters to check. Back never waits (no lockout).
      */
     fun back() {
         if (drafter.back()) return
         val state = _uiState.value
         when {
             state.openList != null -> _uiState.update { it.copy(openList = null) }
-            state.hasInput && !state.isSaving -> _uiState.update { it.copy(showDiscard = true) }
+            state.hasInput && !state.isSaving && state.error != CreateCharacterError.MaybeSaved -> _uiState.update { it.copy(showDiscard = true) }
             else -> _events.trySend(CreateCharacterEvent.Close)
         }
     }

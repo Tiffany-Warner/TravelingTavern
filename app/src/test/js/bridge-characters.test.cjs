@@ -6,6 +6,8 @@ const { openSillyTavern } = require('./sillytavern.cjs');
 
 const KAI = 'Kai.png';
 const HARBOR = 'Harbor.png';
+const CREATE = '/api/characters/create';
+const ALL = '/api/characters/all';
 const FAILED = { ok: false, error: 'failed' };
 const PICTURE = 'data:image/png;base64,AAAA';
 
@@ -31,36 +33,75 @@ function watchCommand(app, name) {
     return calls;
 }
 
-test('a new character is saved as typed, without a pop-up in the hidden page, and is not opened', async () => {
+test('a new character is saved as typed, and is not opened', async () => {
     const app = await openSillyTavern();
-    const calls = watchCommand(app, 'char-create');
     const typed = 'Says "hi" | {{char}}\nand waves';
-    assert.deepEqual(await app.ask('createCharacter', [{ name: 'Reed', description: typed, picture: PICTURE }]), { ok: true, avatar: 'Reed.png', pictureSaved: true });
-    assert.deepEqual({ ...calls[0] }, { name: 'Reed', description: typed, firstMessage: '', select: 'false', avatar: PICTURE, avatarPromptResize: 'false' });
-    assert.equal(calls.length, 1);
-    assert.equal(app.server.cards['Reed.png'].description, typed);
+    const fields = { name: ' Reed ', description: typed, reminderDepth: '2', notes: 'Mine', picture: PICTURE };
+    assert.deepEqual(await app.ask('createCharacter', [fields]), { ok: true, avatar: 'Reed.png', pictureSaved: true });
+    assert.deepEqual(app.server.asked(CREATE).map((request) => request.body), [{ ch_name: 'Reed', description: typed, depth_prompt_depth: '2', creator_notes: 'Mine' }]);
+    assert.equal(app.server.asked('/api/characters/edit-avatar')[0].body.avatar_url, 'Reed.png');
+    assert.ok(app.st.characters.some((card) => card.avatar === 'Reed.png'));
     assert.equal(app.st.characterId, undefined);
 });
 
 test('a character that was not created is not reported as one, and not asked for twice', async () => {
     const app = await openSillyTavern();
     for (const fields of [{ name: ' ' }, {}, null]) assert.deepEqual(await app.ask('createCharacter', [fields]), FAILED);
-    for (const status of [500, 0]) {
+    for (const [status, error] of [[500, 'failed'], [0, 'noAnswer']]) {
         app.server.requests.length = 0;
-        app.server.down['/api/characters/create'] = status;
-        assert.deepEqual(await app.ask('createCharacter', [{ name: 'Reed' }]), FAILED);
-        assert.equal(app.server.asked('/api/characters/create').length, 1);
+        app.server.down[CREATE] = status;
+        assert.deepEqual(await app.ask('createCharacter', [{ name: 'Reed' }]), { ok: false, error });
+        assert.equal(app.server.asked(CREATE).length, 1);
     }
     assert.deepEqual(Object.keys(app.server.cards), [KAI, HARBOR]);
 });
 
+test("a new character is reported although SillyTavern's list could not be read after it, or is slow", async () => {
+    for (const setUp of [(server) => { server.down[ALL] = 0; }, (server) => { server.down[ALL] = 500; }, (server) => { server.slow[ALL] = 30000; }]) {
+        const app = await openSillyTavern();
+        setUp(app.server);
+        assert.deepEqual(await app.ask('createCharacter', [{ name: 'Reed' }], 6000), { ok: true, avatar: 'Reed.png', pictureSaved: true });
+        assert.equal(app.server.asked(CREATE).length, 1);
+    }
+});
+
 test('a new character whose picture did not arrive is reported with that', async () => {
     const app = await openSillyTavern();
-    for (const status of [500, 0]) {
+    for (const [avatar, status] of [['Reed.png', 500], ['Reed1.png', 0]]) {
         app.server.down['/api/characters/edit-avatar'] = status;
         const answer = await app.ask('createCharacter', [{ name: 'Reed', picture: PICTURE }], 5000);
-        assert.deepEqual(answer, { ok: true, avatar: 'Reed.png', pictureSaved: false });
+        assert.deepEqual(answer, { ok: true, avatar, pictureSaved: false });
     }
+});
+
+// -- The list of characters
+
+test('the list is not read again while a reply is written, so the reply is saved', async () => {
+    const app = await openSillyTavern();
+    app.st.listTime = 20000;
+    await app.open(KAI);
+    app.call('sendMessage', 'Hello');
+    await app.wait(2000);
+    app.page.__ttBridge.requestCharacters(true);
+    await app.wait(10000);
+    assert.equal(app.server.asked(ALL).length, 0);
+    assert.equal(app.server.chats[KAI]['Kai - 1'].at(-1).mes, 'A new reply.');
+});
+
+test('while the list is read the app gets none, and a chat opens once it is there', async () => {
+    const app = await openSillyTavern();
+    app.st.listTime = 3000;
+    app.page.posted.length = 0;
+    app.page.__ttBridge.requestCharacters(true);
+    await app.wait(1000);
+    app.page.__ttBridge.requestCharacters(false);
+    const opened = app.call('selectCharacter', KAI, null, false);
+    await app.wait(1000);
+    assert.deepEqual(app.posted('characters'), []);
+    await app.wait(5000);
+    assert.equal(app.posted('characters')[0].items.length, 2);
+    assert.equal(app.st.characters[app.st.characterId].avatar, KAI);
+    assert.ok(app.posted('chatOpened').some((message) => message.requestId === opened));
 });
 
 test('an edit sends only the fields that changed', async () => {

@@ -126,8 +126,8 @@ class CharacterRepositoryImpl @Inject constructor(
     }
 
     /**
-     * Capped at [CREATE_CHARACTER_TIMEOUT] including the wait for the page. `/char-create`
-     * already re-read SillyTavern's list, so the refresh after a success doesn't go to the server.
+     * Capped at [CREATE_CHARACTER_TIMEOUT] including the wait for the page. The page has read
+     * SillyTavern's list again, so the refresh after a success doesn't go to the server.
      */
     override suspend fun createCharacter(character: NewCharacter): Result<CreatedCharacter> {
         val picture = character.pictureUri?.let { uri ->
@@ -147,9 +147,11 @@ class CharacterRepositoryImpl @Inject constructor(
             }
             BridgeReply.Answered(bridge.messages.sendAndAwait(send) { it.isCharacterResult(requestId) })
         } ?: BridgeReply.TimedOut
-        return when (reply) {
-            BridgeReply.TimedOut -> onCreateTimedOut(sent, knownIds, CharacterName.clean(character.card.name), hasPicture = picture != null)
-            is BridgeReply.Answered -> onCreateAnswered(reply.message as? BridgeMessage.CharacterResult)
+        val answer = (reply as? BridgeReply.Answered)?.message as? BridgeMessage.CharacterResult
+        return if (reply == BridgeReply.TimedOut || answer?.error == ERROR_NO_ANSWER) {
+            onCreateUnanswered(sent, knownIds, CharacterName.clean(character.card.name), hasPicture = picture != null)
+        } else {
+            onCreateAnswered(answer)
         }
     }
 
@@ -159,7 +161,7 @@ class CharacterRepositoryImpl @Inject constructor(
      * carries [savedName] is the new one, so that counts as a success. Its picture is sent after the
      * card, so with [hasPicture] that one counts as missing. Otherwise [CreateCharacterFailure.MaybeSaved].
      */
-    private suspend fun onCreateTimedOut(
+    private suspend fun onCreateUnanswered(
         sent: Boolean,
         knownIds: Set<String>?,
         savedName: String,
@@ -432,10 +434,10 @@ class CharacterRepositoryImpl @Inject constructor(
         private const val SOURCE_RECENT_CHATS = "recentChats"
         val DELETE_CHAT_TIMEOUT = 10.seconds
 
-        /** As long as persona actions: `/char-create` uploads the picture as a second request. */
+        /** As long as persona actions: the picture is uploaded as a second request. */
         val CREATE_CHARACTER_TIMEOUT = 20.seconds
 
-        /** After a create timed out: how long the re-read of the list from the server may take. */
+        /** After a create without an answer: how long the re-read of the list from the server may take. */
         val CREATE_RECHECK_TIMEOUT = 5.seconds
 
         /** Like create: `/char-update` uploads a new picture as a second request. */
@@ -444,7 +446,8 @@ class CharacterRepositoryImpl @Inject constructor(
         /** Deleting a character, including the wait for the page. */
         val DELETE_CHARACTER_TIMEOUT = 15.seconds
 
-        /** `characterResult` errors: a reply is generating; anything else. */
+        /** `characterResult` errors: a new character may exist, as the connection was lost; a reply is generating; anything else. */
+        private const val ERROR_NO_ANSWER = "noAnswer"
         private const val ERROR_BUSY = "busy"
         private const val ERROR_LOADING = "loading"
         private const val ERROR_FAILED = "failed"

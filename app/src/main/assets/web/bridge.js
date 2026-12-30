@@ -206,21 +206,31 @@
         return Array.isArray(alternates) && typeof alternates[0] === 'string' && alternates[0] !== '';
     }
 
+    /** SillyTavern's read of its character list, while it runs. It empties the list first and fills it when all of it arrived. */
+    let charactersRead = null;
+
+    /** Has SillyTavern read its character list from the server. Never throws. */
+    function readCharacters(ctx) {
+        if (!charactersRead) {
+            charactersRead = Promise.resolve(ctx[S.context.getCharacters]())
+                .catch(function (e) { postError('getCharacters failed: ' + e); })
+                .finally(function () { charactersRead = null; });
+        }
+        return charactersRead;
+    }
+
     /**
      * Posts `characters`. With [fromServer] (a pull to refresh), first has SillyTavern re-read
      * its list from the server, so changes made elsewhere (e.g. a new avatar on the desktop)
-     * show up. Reselecting the open character there doesn't reload its chat.
+     * show up. Not during a reply: SillyTavern saves nothing while its list is empty, so a reply that ends
+     * then would be lost. Reselecting the open character there doesn't reload its chat.
      */
     async function sendCharacters(fromServer) {
         const ctx = context();
         if (!ctx) return;
-        if (fromServer === true) {
-            try {
-                await ctx[S.context.getCharacters]();
-            } catch (e) {
-                postError('getCharacters failed: ' + e);
-            }
-        }
+        if (fromServer === true && !isReplyRunning(ctx) && !replyStarting()) await readCharacters(ctx);
+        // The read that runs posts the list at its end.
+        if (charactersRead) return;
         const items = characterList(ctx)
             .filter(function (c) { return c && c[S.character.id]; })
             .map(function (c) { return toSummary(ctx, c); });
@@ -1712,42 +1722,64 @@
         return args;
     }
 
+    /** How long a new character waits for SillyTavern's list to have it. It exists either way. */
+    const CREATED_LIST_WAIT_MS = 5000;
+
     /**
-     * Creates a character with SillyTavern's own /char-create callback (not through the parser,
-     * so `{{char}}`, quotes and pipes are saved as typed), without selecting it and without the
-     * crop popup. Answers `characterResult` tagged [requestId] with the new avatar key, and `pictureSaved`
-     * false when the character is there but its picture's upload failed: /char-create doesn't say so.
-     * /char-create already re-reads SillyTavern's character list.
+     * Creates a character with the request of SillyTavern's own /char-create, without selecting it, and has
+     * SillyTavern read its list again. Answers `characterResult` tagged [requestId] with the new avatar key, and
+     * `pictureSaved` false when the character is there but its picture's upload failed. `noAnswer` when nobody
+     * knows whether it was created, as the connection was lost meanwhile.
      */
     function createCharacter(requestId, fields) {
-        const K = S.characterCreate;
-        let watch = null;
         Promise.resolve()
-            .then(function () {
+            .then(async function () {
                 const f = fields || {};
                 if (typeof f.name !== 'string' || !f.name.trim()) throw new Error('No name');
-                const command = slashCommand(context(), K.command);
-                // The command itself has no default for these two.
-                const args = characterArgs(Object.assign({ description: '', firstMessage: '' }, f));
-                args[K.args.select] = 'false';
-                if (typeof f.picture === 'string' && f.picture) {
-                    watch = watchUpload(S.characterUpdate.avatarUploadPath);
-                    if (!watch) throw new Error('Cannot watch the picture upload');
-                    args[K.args.avatar] = f.picture;
-                    args[K.args.avatarPromptResize] = 'false';
-                }
-                return command.callback(args, '');
-            })
-            .then(async function (avatar) {
-                if (typeof avatar !== 'string' || !avatar) throw new Error('Not created');
-                const isPictureSaved = !watch || await watch.uploaded();
-                post('characterResult', { requestId: requestId, ok: true, avatar: avatar, pictureSaved: isPictureSaved });
+                const ctx = context();
+                const id = await sendNewCharacter(ctx, f);
+                const isPictureSaved = typeof f.picture !== 'string' || !f.picture || await uploadPortrait(ctx, id, f.picture);
+                await Promise.race([sendCharacters(true), delay(CREATED_LIST_WAIT_MS)]);
+                post('characterResult', { requestId: requestId, ok: true, avatar: id, pictureSaved: isPictureSaved });
             })
             .catch(function (e) {
-                if (watch) watch.stop();
-                post('characterResult', { requestId: requestId, ok: false, error: 'failed' });
+                post('characterResult', { requestId: requestId, ok: false, error: e && e.isUnanswered ? 'noAnswer' : 'failed' });
                 postError('Create character failed: ' + e);
             });
+    }
+
+    /** Sends the text [fields] as a new character. Resolves its avatar key; an error marked `isUnanswered`: it may exist. */
+    async function sendNewCharacter(ctx, fields) {
+        const body = {};
+        Object.keys(S.characterCreate.fields).forEach(function (field) {
+            if (typeof fields[field] === 'string') body[S.characterCreate.fields[field]] = fields[field];
+        });
+        body[S.characterCreate.fields.name] = fields.name.trim();
+        const unanswered = function (e) { throw Object.assign(new Error('No answer: ' + e), { isUnanswered: true }); };
+        const response = await postJson(ctx, S.characterCreate.path, body).catch(unanswered);
+        if (!response.ok) throw new Error('Create HTTP ' + response.status);
+        const id = await response.text().catch(unanswered);
+        if (!id) throw new Error('No avatar key');
+        return id;
+    }
+
+    /** Uploads [picture] (a data URL) as the portrait of [id], a character that was just created. Resolves whether it is there. */
+    async function uploadPortrait(ctx, id, picture) {
+        const K = S.characterCreate;
+        try {
+            const bytes = Uint8Array.from(atob(picture.slice(picture.indexOf(',') + 1)), function (c) { return c.charCodeAt(0); });
+            const form = new FormData();
+            form.append(K.picture, new Blob([bytes]), 'avatar.png');
+            form.append(K.pictureOf, id);
+            const headers = ctx[S.context.getRequestHeaders]({ [K.withoutContentType]: true });
+            const response = await fetch(S.characterUpdate.avatarUploadPath, { method: 'POST', headers: headers, body: form });
+            // A deleted character of the same name can have left its picture in the browser's cache.
+            if (response.ok) fetch(ctx[S.context.getThumbnailUrl](S.thumbnailType, id), { cache: 'reload' }).catch(function () {});
+            return response.ok;
+        } catch (e) {
+            postError('Portrait upload failed: ' + e);
+            return false;
+        }
     }
 
     function findCharacter(ctx, id) {
@@ -3782,16 +3814,24 @@
         });
     }
 
+    /** How long opening a chat waits at most for SillyTavern's character list. */
+    const LIST_READ_WAIT_MS = 15000;
+
     /**
      * Opens [id]'s chat ([chatFile] if it exists), re-reading it if [reload] and nothing loaded it.
      * Starts once a chat load or re-read already running has ended, so it never overlaps one; fails
-     * when a re-read doesn't end, since its messages would land in the chat opened over it.
+     * when a re-read doesn't end, since its messages would land in the chat opened over it. SillyTavern's list of
+     * characters is empty while it is read, so that comes first too.
      */
     async function openChat(id, chatFile, reload) {
         const mine = ++openSerial;
         await whenChatLoaded();
         // A newer open arrived during the wait: only it goes on, so no extra chat load.
         if (mine !== openSerial) throw Object.assign(new Error('Replaced by a newer open'), { superseded: true });
+        if (charactersRead) {
+            await Promise.race([charactersRead, delay(LIST_READ_WAIT_MS)]);
+            if (mine !== openSerial) throw Object.assign(new Error('Replaced by a newer open'), { superseded: true });
+        }
         if (chatRereading() && chatIncomplete(context())) throw new Error('The open chat is still being read again');
         let loaded = false;
         if (currentCharacterId(context()) !== id) {

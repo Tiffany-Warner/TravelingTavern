@@ -56,9 +56,16 @@ function makeServer(clock, page) {
         '/api/characters/chats': (body) => Object.keys(server.chats[body.avatar_url] || {}).map((name) => ({ file_id: name })),
         '/api/characters/all': () => Object.values(copy(server.cards)),
         '/api/characters/get': (body) => copy(server.cards[body.avatar_url]),
-        '/api/characters/create': (body) => { server.cards[body.avatar] = copy(body); return {}; },
+        // A name that is taken gets a number; the answer is the new card's file.
+        '/api/characters/create': ({ ch_name: name, ...fields }) => {
+            let avatar = `${name}.png`;
+            for (let i = 1; server.cards[avatar]; i++) avatar = `${name}${i}.png`;
+            server.cards[avatar] = { ...copy(fields), name, avatar, chat: `${name} - 1`, data: { name, ...copy(fields), extensions: {} } };
+            return avatar;
+        },
         '/api/characters/merge-attributes': (body) => { merge(server.cards[body.avatar], copy(body)); return {}; },
         '/api/characters/edit-avatar': () => ({}),
+        '/thumbnail': () => ({}),
         '/api/characters/delete': (body) => {
             delete server.cards[body.avatar_url];
             if (body.delete_chats) delete server.chats[body.avatar_url];
@@ -79,9 +86,10 @@ function makeServer(clock, page) {
         '/api/images/delete': (body) => { server.photos = server.photos.filter((path) => path !== body.path); return {}; },
     };
 
+    const bodyOf = (options) => (!options || !options.body ? null : options.body instanceof FormData ? Object.fromEntries(options.body) : JSON.parse(options.body));
     server.fetch = (url, options) => new Promise((resolve, reject) => {
         const path = new URL(url, page.location.href).pathname;
-        const request = { path, body: options && options.body ? JSON.parse(options.body) : null };
+        const request = { path, body: bodyOf(options) };
         server.requests.push(request);
         const startTime = clock.now();
         clock.setTimeout(() => {
@@ -91,7 +99,7 @@ function makeServer(clock, page) {
             if (answer === undefined) status = 404;
             server.observers.forEach((tell) => tell({ name: new URL(path, page.location.href).href, startTime, responseStatus: status }));
             if (status === 0) reject(new TypeError('Failed to fetch'));
-            else resolve({ ok: status === 200, status, statusText: '', json: async () => answer, text: async () => JSON.stringify(answer) });
+            else resolve({ ok: status === 200, status, statusText: '', json: async () => answer, text: async () => (typeof answer === 'string' ? answer : JSON.stringify(answer)) });
         }, server.slow[path] || 10);
     });
     server.post = (path, body) => server.fetch(path, { body: JSON.stringify(body) });
@@ -106,7 +114,7 @@ function makeSillyTavern(clock, server, events, dom) {
     const st = {
         chat, characters: [], characterId: undefined, chatMetadata: {}, onlineStatus: 'Valid', mainApi: 'openai', menuType: 'characters', swipeState: 'none',
         isChatSaving: false, isSendPress: false, chatLoadFailed: false, streamingProcessor: null, reloadMutex: { isBusy: false },
-        personas: { personas: {}, persona_descriptions: {} }, bookNames: [], globalBooks: [], charLore: [], settingsSaves: 0, saves: 0, newIds: 0, usedNames: [],
+        personas: { personas: {}, persona_descriptions: {} }, bookNames: [], globalBooks: [], charLore: [], settingsSaves: 0, saves: 0, newIds: 0, listTime: 0, usedNames: [],
         /** What the model answers, and how long it takes. */
         model: { answer: 'A new reply.', time: 5000 },
     };
@@ -317,9 +325,18 @@ function makeSillyTavern(clock, server, events, dom) {
         },
     });
 
+    /** Empties the list as soon as the server answers, and fills it when the whole answer is there: [st.listTime] later. */
     async function getCharacters() {
         const response = await server.post('/api/characters/all', {});
-        if (response.ok) st.characters.splice(0, st.characters.length, ...await response.json());
+        if (!response.ok) return;
+        const open = st.characters[st.characterId];
+        st.characters.splice(0);
+        const cards = await response.json();
+        await new Promise((resolve) => clock.setTimeout(resolve, st.listTime));
+        st.characters.push(...cards);
+        if (!open) return;
+        st.characterId = cards.findIndex((card) => card.avatar === open.avatar);
+        st.characters[st.characterId].chat = open.chat;
     }
     /** Says nothing when it fails: the page then keeps the copy it had. */
     async function getOneCharacter(avatar) {
@@ -384,15 +401,7 @@ function makeSillyTavern(clock, server, events, dom) {
             saveSettingsDebounced();
             return 'true';
         } },
-        // Both answer an empty text when there is no card, and don't say when only the picture failed.
-        'char-create': { async callback(args) {
-            const avatar = `${args.name}.png`;
-            const response = await server.post('/api/characters/create', { ...cardFields(args), avatar, chat: `${args.name} - 1` }).catch(() => null);
-            if (!response || !response.ok) return '';
-            if (args.avatar) await server.post('/api/characters/edit-avatar', {}).catch(() => {});
-            await getCharacters();
-            return avatar;
-        } },
+        // Answers an empty text when there is no card, and doesn't say when only the picture failed.
         'char-update': { async callback(args) {
             const response = await server.post('/api/characters/merge-attributes', { ...cardFields(args), avatar: args.char }).catch(() => null);
             if (!response || !response.ok) return '';

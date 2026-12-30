@@ -45,6 +45,7 @@ import org.junit.Before
 import org.junit.Test
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.flow.first
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CreateCharacterViewModelTest {
@@ -193,6 +194,23 @@ class CreateCharacterViewModelTest {
         advanceUntilIdle()
 
         assertEquals(CreateCharacterError.MaybeSaved, vm.uiState.value.error)
+    }
+
+    @Test
+    fun `Back after an unanswered create leaves at once and keeps the text`() = runTest(dispatcher) {
+        val vm = viewModel()
+        repository.createdAvatar = null
+        repository.createFailure = CreateCharacterFailure.MaybeSaved
+        vm.type(name = "Ash")
+        vm.save()
+        advanceUntilIdle()
+
+        vm.back()
+
+        assertEquals(CreateCharacterEvent.Close, vm.events.first())
+        assertFalse(vm.uiState.value.showDiscard)
+        vm.keepUnsaved()
+        assertEquals("Ash", unsaved.kept?.card?.name)
     }
 
     @Test

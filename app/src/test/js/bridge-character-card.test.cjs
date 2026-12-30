@@ -24,7 +24,6 @@ function setUp({ file, open, getFails = false, mergeStatus = 200, updateReturns,
     const characters = [{ avatar: 'Bob.png', name: 'Bob', data: {}, json_data: '{"spec":"chara_card_v2"}' }, listed];
     const reads = [];
     const commands = {
-        'char-create': { callback: async (args) => { log.push(['create', plain(args)]); return 'New.png'; } },
         'char-update': {
             callback: async (args) => {
                 log.push(['update', plain(args)]);
@@ -49,6 +48,10 @@ function setUp({ file, open, getFails = false, mergeStatus = 200, updateReturns,
             log.push(['merge', body]);
             if (mergeStatus === 200 && merges && body.data && 'alternate_greetings' in body.data) file.data = { ...file.data, ...body.data };
             return { ok: mergeStatus === 200, status: mergeStatus, json: async () => ({}) };
+        }
+        if (path === '/api/characters/create') {
+            log.push(['create', JSON.parse(init.body)]);
+            return { ok: true, text: async () => 'New.png' };
         }
         return { ok: true, json: async () => [] };
     };
@@ -95,13 +98,21 @@ const ARGS = {
     exampleChats: 'messageExamples',
 };
 
-test('create sends every field under its argument, exactly as typed', async () => {
+/** The names of the same fields in the request that creates a character. */
+const NEW = {
+    name: 'ch_name', description: 'description', firstMessage: 'first_mes', personality: 'personality', scenario: 'scenario',
+    reminder: 'depth_prompt_prompt', reminderDepth: 'depth_prompt_depth', reminderFrom: 'depth_prompt_role', startInstructions: 'system_prompt',
+    endInstructions: 'post_history_instructions', notes: 'creator_notes', tags: 'tags', madeBy: 'creator', version: 'character_version',
+    exampleChats: 'mes_example',
+};
+
+test('create sends every field under its name, exactly as typed', async () => {
     const t = setUp({ file: v2() });
     const fields = Object.fromEntries(Object.keys(ARGS).map((f) => [f, f + NASTY]));
     t.bridge.createCharacter('r1', fields);
     assert.equal((await answer(t, 'characterResult')).avatar, 'New.png');
-    const expected = Object.fromEntries(Object.entries(ARGS).map(([f, a]) => [a, f + NASTY]));
-    assert.deepEqual(t.log, [['create', { ...expected, select: 'false' }]]);
+    const expected = Object.fromEntries(Object.entries(NEW).map(([f, a]) => [a, f + NASTY]));
+    assert.deepEqual(t.log, [['create', expected]]);
 });
 
 for (const [field, arg] of Object.entries(ARGS)) {
