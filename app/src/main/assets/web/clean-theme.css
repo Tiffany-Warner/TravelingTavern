@@ -173,12 +173,6 @@ body.tt-clean.tt-own-bg #chat {
     backdrop-filter: none;
 }
 
-/* A photo can be as bright as snow: what stands on it without a card gets a quiet shadow. */
-body.tt-clean.tt-own-bg #chat :is(.swipes-counter, .tt-latest-action, .tt-latest-name, .tt-picture-name, .tt-picture-offer-cost),
-body.tt-clean.tt-own-bg #chat .mes::after {
-    text-shadow: 0 0 3px rgba(0, 0, 0, 0.75);
-}
-
 /* SillyTavern's text in a chat without messages, made for a dark page. */
 body.tt-clean #chat.chat_opened:not(:has(> .mes))::before {
     color: var(--tt-on-surface-variant);
@@ -1351,6 +1345,37 @@ body.tt-clean .tt-picture-offer-cost {
     font-size: 12px;
     line-height: 16px;
     color: var(--tt-on-surface-variant);
+}
+
+/* A picture of the user's own can be as bright as snow. What stands on it without a card gets a dark patch of its own:
+   the names and the counter a small one around the text, the icons a round one. Nothing changes its place. */
+body.tt-clean.tt-own-bg {
+    --tt-patch: rgba(15, 15, 15, 0.6);
+}
+
+body.tt-clean.tt-own-bg #chat .mes::after,
+body.tt-clean.tt-own-bg #chat .mes.last_mes .tt-latest-name,
+body.tt-clean.tt-own-bg #chat :is(.tt-picture-name, .tt-picture-offer-cost) {
+    width: fit-content;
+    margin-top: 4px;
+    padding: 0 8px;
+    border-radius: 8px;
+    background: var(--tt-patch);
+}
+
+body.tt-clean.tt-own-bg #chat .mes.last_mes:not([is_user="true"]) .tt-latest-name,
+body.tt-clean.tt-own-bg #chat .mes.last_mes[is_user="true"][is_system="false"]:has(#tt-latest-actions):not(:has(#curEditTextarea)) .tt-latest-name {
+    margin-top: -6px;
+}
+
+body.tt-clean.tt-own-bg #chat .swipes-counter {
+    padding: 0 6px;
+    border-radius: 8px;
+    background: var(--tt-patch);
+}
+
+body.tt-clean.tt-own-bg #chat :is(.swipe_left, .swipe_right, .tt-latest-action) {
+    background: radial-gradient(circle, var(--tt-patch) 15px, transparent 15.5px);
 }
 
 /* ---- Visual novel mode (visual-novel.js): the app draws the character's picture behind the page, already dark enough for the
