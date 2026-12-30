@@ -27,6 +27,7 @@ fun ConnectionBanner(
 ) {
     InlineBanner(
         modifier = modifier,
+        actionsBelow = error == PageError.LocalNetworkBlocked,
         actions = {
             BannerAction(
                 error = error,
@@ -54,7 +55,8 @@ private fun BannerAction(
             TextButton(onClick = onRetry) { Text(stringResource(R.string.webview_retry)) }
             TextButton(onClick = onOpenServerSettings) { Text(stringResource(R.string.webview_server_settings)) }
         }
-        PageError.LocalNetworkBlocked -> Row {
+        // No Row: these two are under the text and may wrap.
+        PageError.LocalNetworkBlocked -> {
             TextButton(onClick = rememberLocalNetworkRequest(onAllowed = onRetry)) { Text(stringResource(R.string.local_network_allow)) }
             TextButton(onClick = onOpenServerSettings) { Text(stringResource(R.string.webview_server_settings)) }
         }
@@ -105,6 +107,7 @@ private fun ConnectionBannerUnreachablePreview() {
 }
 
 @Preview(name = "Local network missing", showBackground = true)
+@Preview(name = "Local network missing · large text", showBackground = true, fontScale = 1.3f)
 @Composable
 private fun ConnectionBannerLocalNetworkPreview() {
     TravelingTavernTheme {
