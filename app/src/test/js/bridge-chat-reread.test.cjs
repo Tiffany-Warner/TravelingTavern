@@ -254,6 +254,7 @@ test('a re-read waits for a save that is running or about to start', async () =>
     await t.c.advance(8000);
     assert.equal(t.count('reread'), 0, 'the file still has the old chat');
     t.script.isChatSaving = false;
+    t.request('/api/chats/save', 200, 8000);
     await t.c.advance(200);
     assert.equal(t.count('reread'), 1);
     const hung = await boot();

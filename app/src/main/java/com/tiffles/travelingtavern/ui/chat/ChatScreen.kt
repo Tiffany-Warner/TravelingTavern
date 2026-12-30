@@ -173,6 +173,7 @@ data class ChatActions(
     val onConnectModel: () -> Unit = {},
     val onOpenApiConnections: () -> Unit = {},
     val onRetryOpen: () -> Unit = {},
+    val onOpenAnyway: () -> Unit = {},
     val onOpenFullSillyTavern: () -> Unit = {},
     val onRefreshStuckPage: () -> Unit = {},
     val onOpenWaitingMemoryChat: () -> Unit = {},
@@ -420,6 +421,7 @@ fun ChatScreen(
             onConnectModel = viewModel::onConnectModel,
             onOpenApiConnections = onOpenApiConnections,
             onRetryOpen = viewModel::onRetryOpen,
+            onOpenAnyway = viewModel::onOpenAnyway,
             onOpenFullSillyTavern = onOpenFullSillyTavern,
             onRefreshStuckPage = viewModel::onRefreshStuckPage,
             onOpenWaitingMemoryChat = { memoryReviewViewModel.openWaiting()?.let { onOpenChat(it.characterId, it.chatFile) } },
@@ -592,6 +594,8 @@ private fun ChatEventsEffect(viewModel: ChatViewModel, snackbarHostState: Snackb
                     snackbarHostState.showSnackbar(resources.getString(R.string.chat_reply_busy))
                 ChatEvent.ChatLoading ->
                     snackbarHostState.showSnackbar(resources.getString(R.string.chat_loading))
+                ChatEvent.NewChatUnsaved ->
+                    snackbarHostState.showSnackbar(resources.getString(R.string.chat_new_unsaved))
                 ChatEvent.ChatNotLoaded ->
                     snackbarHostState.showSnackbar(resources.getString(R.string.chat_not_loaded))
                 is ChatEvent.LorebookLeft ->
@@ -723,7 +727,9 @@ fun ChatContent(
                     }
                     if (uiState is ChatUiState.OpenFailed) {
                         ChatOpenFailed(
+                            isOtherUnsaved = uiState.isOtherUnsaved,
                             onRetry = actions.onRetryOpen,
+                            onOpenAnyway = actions.onOpenAnyway,
                             onOpenFullSillyTavern = actions.onOpenFullSillyTavern,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -850,9 +856,18 @@ private fun ChatLoadingCover(modifier: Modifier = Modifier) {
 
 private val SPINNER_DELAY = 800.milliseconds
 
-/** Covers the page when the chat couldn't be opened: what happened, Retry, and the way into full SillyTavern. */
+/**
+ * Covers the page when the chat couldn't be opened: what happened, Retry, and the way into full SillyTavern, or, while the
+ * chat before it can't be saved, into this one all the same.
+ */
 @Composable
-private fun ChatOpenFailed(onRetry: () -> Unit, onOpenFullSillyTavern: () -> Unit, modifier: Modifier = Modifier) {
+private fun ChatOpenFailed(
+    isOtherUnsaved: Boolean,
+    onRetry: () -> Unit,
+    onOpenAnyway: () -> Unit,
+    onOpenFullSillyTavern: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     Surface(modifier = modifier, color = MaterialTheme.colorScheme.background) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -860,12 +875,16 @@ private fun ChatOpenFailed(onRetry: () -> Unit, onOpenFullSillyTavern: () -> Uni
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = stringResource(R.string.chat_open_failed),
+                text = stringResource(if (isOtherUnsaved) R.string.chat_open_other_unsaved else R.string.chat_open_failed),
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center
             )
             Button(onClick = onRetry) { Text(stringResource(R.string.webview_retry)) }
-            TextButton(onClick = onOpenFullSillyTavern) { Text(stringResource(R.string.chat_open_full)) }
+            if (isOtherUnsaved) {
+                TextButton(onClick = onOpenAnyway) { Text(stringResource(R.string.chat_open_anyway)) }
+            } else {
+                TextButton(onClick = onOpenFullSillyTavern) { Text(stringResource(R.string.chat_open_full)) }
+            }
         }
     }
 }
@@ -1047,6 +1066,19 @@ private fun ChatOpenFailedPreview() {
     TravelingTavernTheme {
         ChatContent(
             uiState = ChatUiState.OpenFailed(CharacterSummary("Seraphina.png", "Seraphina", "", "", null)),
+            input = "",
+            actions = ChatActions()
+        )
+    }
+}
+
+@Preview(name = "Chat · other chat unsaved · light", showBackground = true)
+@Preview(name = "Chat · other chat unsaved · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun ChatOtherUnsavedPreview() {
+    TravelingTavernTheme {
+        ChatContent(
+            uiState = ChatUiState.OpenFailed(CharacterSummary("Seraphina.png", "Seraphina", "", "", null), isOtherUnsaved = true),
             input = "",
             actions = ChatActions()
         )

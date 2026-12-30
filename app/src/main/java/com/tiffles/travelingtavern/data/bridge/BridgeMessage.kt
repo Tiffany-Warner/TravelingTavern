@@ -105,6 +105,23 @@ sealed interface BridgeMessage {
     @Serializable
     data class ImpersonateReady(val text: String, val characterId: String? = null, val chatFile: String? = null) : BridgeMessage
 
+    /**
+     * A message on its way to SillyTavern: [state] is `waiting` with its text and chat, then `taken` once SillyTavern has it,
+     * or `failed` when SillyTavern gave up before it read the text.
+     */
+    @Serializable
+    data class SendState(
+        val state: String,
+        val text: String = "",
+        val characterId: String? = null,
+        val chatFile: String? = null
+    ) : BridgeMessage {
+        companion object {
+            const val WAITING = "waiting"
+            const val FAILED = "failed"
+        }
+    }
+
     /** Every lorebook (World Info) with its entry count and links. */
     @Serializable
     data class Lorebooks(val items: List<LorebookDto>) : BridgeMessage

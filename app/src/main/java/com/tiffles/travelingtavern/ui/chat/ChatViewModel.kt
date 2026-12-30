@@ -25,6 +25,8 @@ import com.tiffles.travelingtavern.domain.repository.ChatNotOpenedException
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import com.tiffles.travelingtavern.domain.repository.LeaseRepository
 import com.tiffles.travelingtavern.domain.repository.LorebookRepository
+import com.tiffles.travelingtavern.domain.repository.OtherChatUnsavedException
+import com.tiffles.travelingtavern.domain.repository.PageNotReadyException
 import com.tiffles.travelingtavern.domain.repository.PersonaRepository
 import com.tiffles.travelingtavern.domain.repository.UnsentTextRepository
 import com.tiffles.travelingtavern.domain.usecase.chats.GetMessageActionsUseCase
@@ -83,8 +85,11 @@ sealed interface ChatUiState {
 
     data class Error(val error: PageError) : ChatUiState
 
-    /** The page never got ready, so the chat couldn't be opened; offers Retry. [character] once known. */
-    data class OpenFailed(val character: CharacterSummary? = null) : ChatUiState
+    /**
+     * The chat couldn't be opened; offers Retry. [character] once known. [isOtherUnsaved]: because the chat that was open
+     * before has something new that can't be saved; offers to open this one all the same.
+     */
+    data class OpenFailed(val character: CharacterSummary? = null, val isOtherUnsaved: Boolean = false) : ChatUiState
 
     /**
      * The chat couldn't be opened and the character isn't in SillyTavern's library (deleted, or a
@@ -142,6 +147,9 @@ sealed interface ChatEvent {
     /** Send, Write for me, Regenerate or Continue found no model connected in SillyTavern: nothing ran. */
     data object NotConnected : ChatEvent
 
+    /** What is new in the chat couldn't be saved, so no new one was started. */
+    data object NewChatUnsaved : ChatEvent
+
     /** The chat is deleted, but its lorebook [name], which should go too, may still be there. */
     data class LorebookLeft(val name: String) : ChatEvent
 }
@@ -169,9 +177,10 @@ private sealed interface ReplyStart {
 
 /**
  * Where opening this screen's chat in the page stands. [Waiting]: the open didn't switch the page
- * because another chat's reply is generating; it is tried again when that reply ends.
+ * because another chat's reply is generating; it is tried again when that reply ends. [OtherUnsaved]: the page keeps
+ * the chat it has, whose last messages can't be saved, until the user decides.
  */
-private enum class OpenStatus { Opening, Open, Waiting, Failed }
+private enum class OpenStatus { Opening, Open, Waiting, Failed, OtherUnsaved }
 
 /** Things the screen holds that don't come from SillyTavern. */
 private data class LocalState(
@@ -232,6 +241,9 @@ class ChatViewModel @Inject constructor(
     private val openStatus = MutableStateFlow(OpenStatus.Opening)
     /** Main thread only. The running open, if any. */
     private var openJob: Job? = null
+
+    /** Main thread only. Opening the chat again won't do for the next Retry: the page itself is loaded again. */
+    private var retryReloads = false
 
     /** Main thread only. The page changed while [openJob] ran, so the page is checked again when it ends. */
     private var pageChangedWhileOpening = false
@@ -299,6 +311,7 @@ class ChatViewModel @Inject constructor(
                 // open that succeeds never shows it.
                 open == OpenStatus.Failed && all != null && character == null -> ChatUiState.NotFound
                 open == OpenStatus.Failed -> ChatUiState.OpenFailed(character)
+                open == OpenStatus.OtherUnsaved -> ChatUiState.OpenFailed(character, isOtherUnsaved = true)
                 open == OpenStatus.Waiting -> ChatUiState.WaitingForReply(character)
                 character == null || open != OpenStatus.Open -> ChatUiState.Loading(character)
                 else -> ChatUiState.Ready(
@@ -366,6 +379,9 @@ class ChatViewModel @Inject constructor(
         viewModelScope.launch {
             chat.impersonations.collect(::onWrittenForMe)
         }
+        viewModelScope.launch {
+            chat.untakenMessages.collect(::onMessageUntaken)
+        }
         // Last, so the open's outcome is judged with the page's chat and generation state known.
         reopen()
     }
@@ -386,11 +402,23 @@ class ChatViewModel @Inject constructor(
         if (visible) guardCharacter()
     }
 
-    /** Retry on "Couldn't open this chat.": loads the page again, then opens the chat once it's ready. */
+    /**
+     * Retry on "Couldn't open this chat.": opens it again. When that already failed once, or the page never got ready, the
+     * page is loaded again first. Not while another chat has something unsaved, which would be lost with the page.
+     */
     fun onRetryOpen() {
-        if (openStatus.value != OpenStatus.Failed) return
-        characters.retry()
+        if (openStatus.value == OpenStatus.Failed) {
+            if (retryReloads) characters.retry()
+            retryReloads = true
+        } else if (openStatus.value != OpenStatus.OtherUnsaved) {
+            return
+        }
         reopen()
+    }
+
+    /** Opens this chat although the last messages of the one that is open are lost with that. */
+    fun onOpenAnyway() {
+        if (openStatus.value == OpenStatus.OtherUnsaved) reopen(leaveUnsaved = true)
     }
 
     /**
@@ -410,17 +438,18 @@ class ChatViewModel @Inject constructor(
         val page = pageChat
         val upToDate = when (openStatus.value) {
             OpenStatus.Failed -> page == null
+            OpenStatus.OtherUnsaved -> page == null || (page.characterId != null && !showsFollowedChat(page))
             OpenStatus.Waiting -> generating.value && !showsFollowedChat(page)
             OpenStatus.Opening, OpenStatus.Open -> page?.characterId == characterId
         }
         if (!upToDate) reopen()
     }
 
-    private fun reopen() {
+    private fun reopen(leaveUnsaved: Boolean = false) {
         pageChangedWhileOpening = false
         // Stored before it starts: on Main.immediate the body can finish (and reopen) synchronously.
         val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
-            openFollowedChat()
+            openFollowedChat(leaveUnsaved)
             openJob = null
             if (pageChangedWhileOpening) {
                 pageChangedWhileOpening = false
@@ -444,10 +473,11 @@ class ChatViewModel @Inject constructor(
      * While a reply generates in another chat of this character, the page waits too (opening a
      * chat then would lose that reply), so the screen covers that chat the same way.
      */
-    private suspend fun openFollowedChat() {
+    private suspend fun openFollowedChat(leaveUnsaved: Boolean) {
         openStatus.value = OpenStatus.Opening
-        characters.openChat(characterId, followedChatFile)
+        characters.openChat(characterId, followedChatFile, leaveUnsaved)
             .onSuccess { opened ->
+                retryReloads = false
                 if (opened != null) followedChatFile = opened
                 // Before the page shows, so the chat isn't seen at its end first.
                 followPlace()
@@ -455,7 +485,9 @@ class ChatViewModel @Inject constructor(
                 if (opened != null) showInputOf(opened) else showInputOfPage()
             }
             .onFailure { error ->
+                if (error is PageNotReadyException) retryReloads = true
                 openStatus.value = when {
+                    error is OtherChatUnsavedException -> OpenStatus.OtherUnsaved
                     error !is ChatNotOpenedException -> OpenStatus.Failed
                     showsFollowedChat(pageChat) -> OpenStatus.Open
                     generating.value -> OpenStatus.Waiting
@@ -660,6 +692,14 @@ class ChatViewModel @Inject constructor(
         if (isInField) changeInput(text) else unsentTexts.keep(written.chat, text)
     }
 
+    /** SillyTavern never took the message sent in [from]: its text is kept for that chat again, and never sent by the app. */
+    private fun onMessageUntaken(from: ChatRef) {
+        if (from != inputChat) return
+        replyStart = null
+        input = unsentTexts.textOf(from)
+        _events.trySend(ChatEvent.NotSent)
+    }
+
     fun onStop() {
         viewModelScope.launch { chat.stop() }
     }
@@ -756,7 +796,8 @@ class ChatViewModel @Inject constructor(
             ChatActionResult.Busy -> _events.trySend(if (action in REPLY_ACTIONS) ChatEvent.ReplyBusy else ChatEvent.ActionFailed)
             ChatActionResult.Loading -> _events.trySend(ChatEvent.ChatLoading)
             ChatActionResult.NotLoaded -> _events.trySend(ChatEvent.ChatNotLoaded)
-            ChatActionResult.Failed, ChatActionResult.NotSent, ChatActionResult.TimedOut -> _events.trySend(ChatEvent.ActionFailed)
+            ChatActionResult.Unsaved, ChatActionResult.Failed, ChatActionResult.NotSent, ChatActionResult.TimedOut ->
+                _events.trySend(ChatEvent.ActionFailed)
         }
     }
 
@@ -797,6 +838,7 @@ class ChatViewModel @Inject constructor(
                 }
                 ChatActionResult.Loading -> _events.trySend(ChatEvent.ChatLoading)
                 ChatActionResult.NotLoaded -> _events.trySend(ChatEvent.ChatNotLoaded)
+                ChatActionResult.Unsaved -> _events.trySend(ChatEvent.NewChatUnsaved)
                 else -> _events.trySend(ChatEvent.ActionFailed)
             }
         }

@@ -5,6 +5,7 @@ import com.tiffles.travelingtavern.data.bridge.BridgeMessage
 import com.tiffles.travelingtavern.data.bridge.BridgeReply
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
+import com.tiffles.travelingtavern.di.ApplicationScope
 import com.tiffles.travelingtavern.domain.model.chats.ChatActionResult
 import com.tiffles.travelingtavern.domain.model.chats.ChatPlace
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
@@ -16,6 +17,7 @@ import com.tiffles.travelingtavern.domain.model.chats.StuckPage
 import com.tiffles.travelingtavern.domain.model.chats.TappedMessage
 import com.tiffles.travelingtavern.domain.model.chats.WrittenForMe
 import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
+import com.tiffles.travelingtavern.domain.repository.UnsentTextRepository
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.Flow
@@ -28,12 +30,18 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.launch
 
 /** [ChatSessionRepository] backed by the JS bridge inside the shared WebView. */
 @Singleton
 class ChatSessionRepositoryImpl @Inject constructor(
     private val bridge: BridgeRepository,
-    private val client: BridgeClient
+    private val client: BridgeClient,
+    private val unsentTexts: UnsentTextRepository,
+    @ApplicationScope scope: CoroutineScope
 ) : ChatSessionRepository {
 
     override val generating: Flow<Boolean> = bridge.generating
@@ -49,6 +57,19 @@ class ChatSessionRepositoryImpl @Inject constructor(
 
     override val impersonations: Flow<WrittenForMe> =
         bridge.messages.filterIsInstance<BridgeMessage.ImpersonateReady>().mapNotNull { it.toDomain() }
+
+    private val _untakenMessages = MutableSharedFlow<ChatRef>(extraBufferCapacity = 4)
+    override val untakenMessages: Flow<ChatRef> = _untakenMessages.asSharedFlow()
+
+    init {
+        scope.launch { bridge.untakenMessages.collect(::keepUntaken) }
+    }
+
+    private fun keepUntaken(message: BridgeMessage.SendState) {
+        val chat = ChatRef(message.characterId ?: return, message.chatFile ?: return)
+        unsentTexts.keep(chat, listOf(message.text, unsentTexts.textOf(chat)).filter { it.isNotEmpty() }.joinToString("\n"))
+        _untakenMessages.tryEmit(chat)
+    }
 
     override val chatChanges: Flow<OpenChat> =
         bridge.messages.filterIsInstance<BridgeMessage.ChatChanged>().map { OpenChat(it.characterId, it.chatFile) }
@@ -137,6 +158,7 @@ class ChatSessionRepositoryImpl @Inject constructor(
         error == ERROR_BUSY -> ChatActionResult.Busy
         error == ERROR_LOADING -> ChatActionResult.Loading
         error == ERROR_NOT_LOADED -> ChatActionResult.NotLoaded
+        error == ERROR_UNSAVED -> ChatActionResult.Unsaved
         error == ERROR_NOT_CONNECTED -> ChatActionResult.NotConnected
         else -> ChatActionResult.Failed
     }
@@ -170,6 +192,7 @@ class ChatSessionRepositoryImpl @Inject constructor(
         private const val ERROR_BUSY = "busy"
         private const val ERROR_LOADING = "loading"
         private const val ERROR_NOT_LOADED = "notLoaded"
+        private const val ERROR_UNSAVED = "unsaved"
         private const val ERROR_NOT_CONNECTED = "notConnected"
 
         /** The action names `bridge.js` understands. */

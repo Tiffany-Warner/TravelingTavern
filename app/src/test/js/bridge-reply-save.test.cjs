@@ -181,7 +181,7 @@ test('the select time limit does not end the select during the save wait', async
     const t = await boot();
     startReply(t);
     t.bridge().selectCharacter('r3', 'Bo.png', null, false);
-    await t.c.advance(4900); // reply ends just before the 5 s select limit
+    await t.c.advance(2900); // reply ends just before the 3 s limit
     unblockReply(t);
     await t.c.advance(1500); // limit passes while the save is pending
     assert.equal(t.selects.length, 0);

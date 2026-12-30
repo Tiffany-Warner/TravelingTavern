@@ -80,6 +80,7 @@ object BridgeMessageParser {
                 ?.takeIf { it.action in BridgeMessage.LatestActionTapped.ACTIONS }
             "chatResult" -> decode(obj, BridgeMessage.ChatResult.serializer())
             "impersonateReady" -> decode(obj, BridgeMessage.ImpersonateReady.serializer())
+            "sendState" -> decode(obj, BridgeMessage.SendState.serializer())
             "error" -> decode(obj, BridgeMessage.Error.serializer())
             "leaseState" -> decode(obj, BridgeMessage.LeaseState.serializer())
             "leaseInfo" -> decode(obj, BridgeMessage.LeaseInfo.serializer())

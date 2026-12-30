@@ -171,16 +171,17 @@ class BridgeClient @Inject constructor(
     /**
      * Opens character [id]'s chat (avatar file name): [chatFile] (without `.jsonl`) if it
      * exists, else the current one; re-read first when [reload] and it was already open.
-     * Answered by `chatOpened` tagged [requestId].
+     * Answered by `chatOpened` tagged [requestId]. [leaveUnsaved]: also when the chat that is open can't be saved.
      */
-    suspend fun selectCharacter(requestId: String, id: String, chatFile: String?, reload: Boolean) =
+    suspend fun selectCharacter(requestId: String, id: String, chatFile: String?, reload: Boolean, leaveUnsaved: Boolean) =
         run(
             BridgeScript.call(
                 "selectCharacter",
                 JsonPrimitive(requestId),
                 JsonPrimitive(id),
                 chatFile?.let(::JsonPrimitive) ?: JsonNull,
-                JsonPrimitive(reload)
+                JsonPrimitive(reload),
+                JsonPrimitive(leaveUnsaved)
             )
         )
 

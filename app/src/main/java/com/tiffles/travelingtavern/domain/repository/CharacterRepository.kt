@@ -88,9 +88,10 @@ interface CharacterRepository {
      * opened. Fails with [PageNotReadyException] when the page never got ready, and with
      * [ChatNotOpenedException] when the open was refused, failed or got no answer in time (the page
      * may still show another character, for example while that one's reply generates). A chat
-     * marked stale is re-read first.
+     * marked stale is re-read first. Fails with [OtherChatUnsavedException] when the chat that is open now has something new
+     * that can't be saved; [leaveUnsaved] opens this one all the same.
      */
-    suspend fun openChat(characterId: String, chatFile: String? = null): Result<String?>
+    suspend fun openChat(characterId: String, chatFile: String? = null, leaveUnsaved: Boolean = false): Result<String?>
 
     /**
      * A Chat screen started showing ([visible] true) or closed (false); each Chat screen calls it
@@ -167,3 +168,6 @@ class PageNotReadyException : Exception("Page not ready")
  * the character it had.
  */
 class ChatNotOpenedException(message: String) : Exception(message)
+
+/** The chat that is open can't be saved, and what is new in it would be lost with another one opened: it stays open. */
+class OtherChatUnsavedException : Exception("The open chat can't be saved")

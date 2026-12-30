@@ -47,6 +47,9 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     private val _generating = MutableStateFlow(false)
     private val _isEditing = MutableStateFlow(false)
     private val _stuckPage = MutableStateFlow<StuckPage?>(null)
+    /** Main thread only. The message SillyTavern hasn't taken yet. */
+    private var waitingMessage: BridgeMessage.SendState? = null
+    private val _untakenMessages = MutableSharedFlow<BridgeMessage.SendState>(extraBufferCapacity = 4)
     private val _openChat = MutableStateFlow<ChatRef?>(null)
     private val _mindRead = MutableStateFlow<ChatMindRead?>(null)
     private val _memoryPreview = MutableStateFlow<BridgeMessage.Preview?>(null)
@@ -145,8 +148,25 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         onMessage(message)
     }
 
+    /**
+     * Messages of the user's that SillyTavern never took: it gave up before it read them, or the page was loaded again before
+     * it did. Never sent again by the app.
+     */
+    val untakenMessages: SharedFlow<BridgeMessage.SendState> = _untakenMessages.asSharedFlow()
+
+    private fun onSendState(message: BridgeMessage.SendState) {
+        if (message.state == BridgeMessage.SendState.FAILED) giveBackWaiting()
+        waitingMessage = message.takeIf { it.state == BridgeMessage.SendState.WAITING }
+    }
+
+    private fun giveBackWaiting() {
+        waitingMessage?.let(_untakenMessages::tryEmit)
+        waitingMessage = null
+    }
+
     /** The page is reloading: nothing it said before still holds. */
     fun onPageStarted() {
+        giveBackWaiting()
         _isReady.value = false
         _server.value = null
         _setupNeeded.value = false
@@ -203,6 +223,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.VisualNovelRest -> _isChatAtRest.value = message.rest
             is BridgeMessage.GenerationState -> _generating.value = message.running
             is BridgeMessage.EditState -> _isEditing.value = message.editing
+            is BridgeMessage.SendState -> onSendState(message)
             is BridgeMessage.PageStuck -> _stuckPage.value = message.toDomain()
             is BridgeMessage.ChatChanged -> onOpenChat(chatRef(message.characterId, message.chatFile))
             is BridgeMessage.ChatOpened -> onOpenChat(chatRef(message.characterId, message.chatFile))

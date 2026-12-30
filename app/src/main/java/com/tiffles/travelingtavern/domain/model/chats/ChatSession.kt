@@ -54,6 +54,9 @@ sealed interface ChatActionResult {
     /** SillyTavern gave up on the open chat's messages, so nothing ran: only a page reload reads them again. */
     data object NotLoaded : ChatActionResult
 
+    /** What is new in the open chat can't be saved, so it wasn't closed for a new one. */
+    data object Unsaved : ChatActionResult
+
     /** No model is connected in SillyTavern, so nothing that generates ran (nothing was sent). */
     data object NotConnected : ChatActionResult
 

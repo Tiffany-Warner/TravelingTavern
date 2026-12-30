@@ -169,8 +169,8 @@ class BridgeClientCommandsTest {
 
         val CHATS = listOf(
             app("""requestRecentChats()""") { requestRecentChats(CommandOrigin.App) },
-            tap("""selectCharacter("r","kai.png","Kai - 1",true)""") { selectCharacter("r", "kai.png", "Kai - 1", reload = true) },
-            tap("""selectCharacter("r","kai.png",null,false)""") { selectCharacter("r", "kai.png", null, reload = false) },
+            tap("""selectCharacter("r","kai.png","Kai - 1",true,false)""") { selectCharacter("r", "kai.png", "Kai - 1", reload = true, leaveUnsaved = false) },
+            tap("""selectCharacter("r","kai.png",null,false,true)""") { selectCharacter("r", "kai.png", null, reload = false, leaveUnsaved = true) },
             app("""setAppState(true)""") { setAppState(foreground = true) },
             free("""setAppState(false)""") { setAppState(foreground = false) },
             app("""reloadChat(true,false)""") { reloadChat() },

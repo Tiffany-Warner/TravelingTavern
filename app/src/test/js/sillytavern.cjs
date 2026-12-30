@@ -129,18 +129,30 @@ function makeSillyTavern(clock, server, events, dom) {
             drawn.setAttribute('mesid', id);
             drawn.setAttribute('is_user', message.is_user);
             ['mes_edit', 'mes_create_branch', 'mes_hide', 'mes_unhide'].forEach((name) => {
-                dom.add('div.' + name, drawn).addEventListener('click', () => st.pressed.push(`${name} ${id}`));
+                dom.add('div.' + name, drawn).addEventListener('click', () => {
+                    st.pressed.push(`${name} ${id}`);
+                    if (name !== 'mes_hide' && name !== 'mes_unhide') return;
+                    message.is_system = name === 'mes_hide';
+                    saveChat();
+                });
             });
         });
     }
+    let delayedSave = null;
     function clear() {
+        clock.clearTimeout(delayedSave);
         chat.length = 0;
         draw();
     }
 
-    /** Neither a refused nor a failed save is thrown: SillyTavern only shows it. */
+    /** Neither a refused nor a failed save is thrown: SillyTavern only shows it. One that has to wait more than a second for another is dropped. */
     async function saveChat({ chatName, chatData, withMetadata } = {}) {
+        for (let waited = 0; st.isChatSaving; waited += 100) {
+            if (waited >= 1000) return;
+            await new Promise((resolve) => clock.setTimeout(resolve, 100));
+        }
         if (!open()) return;
+        clock.clearTimeout(delayedSave);
         st.isChatSaving = true;
         st.saves++;
         const header = { chat_metadata: { ...st.chatMetadata, ...withMetadata } };
@@ -205,13 +217,12 @@ function makeSillyTavern(clock, server, events, dom) {
     /** [type] as SillyTavern does it: ignored without a word while busy, and only then the last reply's text is there. */
     async function generate(type, finish) {
         if (st.isSendPress || st.onlineStatus === 'no_connection') return;
-        st.isSendPress = true;
         try {
             await server.post('/api/ping', {});
         } catch (e) {
-            st.isSendPress = false;
             return;
         }
+        st.isSendPress = true;
         if (type === 'normal') {
             const text = $('#send_textarea').value;
             $('#send_textarea').value = '';
@@ -461,7 +472,8 @@ function makeSillyTavern(clock, server, events, dom) {
             async deleteMessage(id) {
                 chat.splice(id, 1);
                 draw();
-                clock.setTimeout(saveChat, 1000);
+                clock.clearTimeout(delayedSave);
+                delayedSave = clock.setTimeout(saveChat, 1000);
                 await events.emit('MESSAGE_DELETED', chat.length);
             },
             getChatCompletionModel: () => '',

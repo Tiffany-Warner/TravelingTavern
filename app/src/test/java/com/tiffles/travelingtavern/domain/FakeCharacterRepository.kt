@@ -15,6 +15,7 @@ import com.tiffles.travelingtavern.domain.repository.CreateCharacterException
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
 import com.tiffles.travelingtavern.domain.repository.DeleteCharacterException
 import com.tiffles.travelingtavern.domain.repository.EditCharacterException
+import com.tiffles.travelingtavern.domain.repository.OtherChatUnsavedException
 import com.tiffles.travelingtavern.domain.repository.PageNotReadyException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -143,11 +144,15 @@ class FakeCharacterRepository : CharacterRepository {
     /** When true, [openChat] fails as if SillyTavern never confirmed the switch (a reply generating elsewhere). */
     var openUnconfirmed = false
 
-    override suspend fun openChat(characterId: String, chatFile: String?): Result<String?> {
+    /** When true, [openChat] fails because the chat before it can't be saved, unless it may be left all the same. */
+    var isOtherUnsaved = false
+
+    override suspend fun openChat(characterId: String, chatFile: String?, leaveUnsaved: Boolean): Result<String?> {
         openedChats += characterId
         requestedChatFiles += chatFile
         openGate?.await()
         if (!pageGetsReady) return Result.failure(PageNotReadyException())
+        if (isOtherUnsaved && !leaveUnsaved) return Result.failure(OtherChatUnsavedException())
         if (openUnconfirmed) return Result.failure(ChatNotOpenedException("no chatOpened"))
         return Result.success(chatFile ?: currentChatFile)
     }

@@ -234,6 +234,8 @@
             // Loads what tells whether a reply is on its way.
             await orStop('saveFailed', kit.scriptModule);
             check(run, 'saveFailed');
+            // What is new in the old chat would be lost with it.
+            if (!await kit.savedBeforeLeaving()) throw stop('saveFailed');
             const chat = await orStop('saveFailed', function () { return freeChatFile(run); });
             const books = run.withMemories
                 ? await orStop('copyFailed', function () { return copyMemories(run); })

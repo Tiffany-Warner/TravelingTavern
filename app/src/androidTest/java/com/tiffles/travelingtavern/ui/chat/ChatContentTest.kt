@@ -69,6 +69,7 @@ class ChatContentTest {
         onConnectModel = { calls += "connect" },
         onOpenApiConnections = { calls += "apiConnections" },
         onRetryOpen = { calls += "retryOpen" },
+        onOpenAnyway = { calls += "openAnyway" },
         onOpenFullSillyTavern = { calls += "openFull" },
         onRefreshStuckPage = { calls += "refreshStuck" },
         onOpenWaitingMemoryChat = { calls += "openWaitingMemoryChat" },
@@ -118,6 +119,18 @@ class ChatContentTest {
         composeRule.onNodeWithText(string(R.string.webview_retry)).performClick()
         composeRule.onNodeWithText(string(R.string.chat_open_full)).performClick()
         assertEquals(listOf("retryOpen", "openFull"), calls)
+    }
+
+    @Test
+    fun otherChatUnsavedSaysWhatIsLostWithRetryAndOpenAnyway() {
+        composeRule.setContent {
+            TravelingTavernTheme { ChatContent(uiState = ChatUiState.OpenFailed(bob, isOtherUnsaved = true), input = "", actions = actions) }
+        }
+
+        composeRule.onNodeWithText(string(R.string.chat_open_other_unsaved)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.webview_retry)).performClick()
+        composeRule.onNodeWithText(string(R.string.chat_open_anyway)).performClick()
+        assertEquals(listOf("retryOpen", "openAnyway"), calls)
     }
 
     @Test

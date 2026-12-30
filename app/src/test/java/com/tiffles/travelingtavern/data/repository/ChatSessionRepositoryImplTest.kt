@@ -4,6 +4,7 @@ import android.util.Log
 import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
+import com.tiffles.travelingtavern.domain.FakeUnsentTextRepository
 import com.tiffles.travelingtavern.domain.model.chats.ChatActionResult
 import com.tiffles.travelingtavern.domain.model.chats.LatestActionTap
 import com.tiffles.travelingtavern.domain.model.chats.ChatRef
@@ -18,6 +19,8 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.toList
@@ -36,7 +39,8 @@ class ChatSessionRepositoryImplTest {
 
     private val bridge = BridgeRepository(LeaseStateStore())
     private val client: BridgeClient = mockk(relaxed = true)
-    private val repository = ChatSessionRepositoryImpl(bridge, client)
+    private val unsentTexts = FakeUnsentTextRepository()
+    private val repository = ChatSessionRepositoryImpl(bridge, client, unsentTexts, CoroutineScope(Dispatchers.Unconfined))
 
     @Before
     fun setUp() {
@@ -48,6 +52,40 @@ class ChatSessionRepositoryImplTest {
     @After
     fun tearDown() {
         unmockkStatic(Log::class)
+    }
+
+    private val kai = ChatRef("Kai.png", "Kai - 1")
+
+    private fun sendWaits(text: String) =
+        bridge.onRawMessage("""{"v":1,"type":"sendState","state":"waiting","text":"$text","characterId":"Kai.png","chatFile":"Kai - 1"}""")
+
+    @Test
+    fun `a message SillyTavern never took is kept for its chat, in front of what was typed since`() = runTest {
+        val untaken = mutableListOf<ChatRef>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.untakenMessages.toList(untaken) }
+        sendWaits("Hello?")
+        unsentTexts.keep(kai, "And")
+
+        bridge.onRawMessage("""{"v":1,"type":"sendState","state":"failed"}""")
+
+        assertEquals("Hello?\nAnd", unsentTexts.textOf(kai))
+        assertEquals(listOf(kai), untaken)
+    }
+
+    @Test
+    fun `a page that loads again before SillyTavern took the message gives it back too, once`() {
+        sendWaits("Hello?")
+        bridge.onPageStarted()
+        bridge.onPageStarted()
+        assertEquals("Hello?", unsentTexts.textOf(kai))
+    }
+
+    @Test
+    fun `a message SillyTavern took is never given back`() {
+        sendWaits("Hello?")
+        bridge.onRawMessage("""{"v":1,"type":"sendState","state":"taken"}""")
+        bridge.onPageStarted()
+        assertEquals("", unsentTexts.textOf(kai))
     }
 
     /** Answers every messageAction with [json] fields for its own request ID. */

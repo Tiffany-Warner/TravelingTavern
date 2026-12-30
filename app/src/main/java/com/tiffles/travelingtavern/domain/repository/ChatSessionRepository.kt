@@ -39,6 +39,12 @@ interface ChatSessionRepository {
     /** Text impersonate wrote for the user, with the chat it is for. */
     val impersonations: Flow<WrittenForMe>
 
+    /**
+     * Chats with a message that SillyTavern never took, although it was handed over: its text is already back in
+     * [UnsentTextRepository], in front of what was typed since.
+     */
+    val untakenMessages: Flow<ChatRef>
+
     /** Each time the page switches chats (branch, new chat, restart, another character). */
     val chatChanges: Flow<OpenChat>
 
@@ -93,6 +99,7 @@ interface ChatSessionRepository {
     /**
      * Start new chat, or Restart chat (the current chat is deleted) when [deleteCurrent], for
      * character [characterId]: [ChatActionResult.Stale], nothing done, when the page shows another.
+     * [ChatActionResult.Unsaved], nothing done, when the current chat stays and can't be saved.
      */
     suspend fun startNewChat(deleteCurrent: Boolean, characterId: String): ChatActionResult
 

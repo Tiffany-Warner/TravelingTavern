@@ -2591,7 +2591,8 @@
         if (!isSaving) saveSeenFrom = null;
         else if (saveSeenFrom === null) noteSave(noSaveAt);
         if (!isSaving) noSaveAt = now;
-        const isReplying = generating || replyStarting() || isMessageUnread() ||
+        const isUnread = isMessageUnread(); // asked each time: it also tells the app once the message is taken
+        const isReplying = isUnread || generating || replyStarting() ||
             now - replyAskedAt < REPLY_START_WAIT_MS || !!(scriptExports && scriptExports[S.isSendPress]);
         if (!isReplying && !isSaving && now - replyEndedAt > REPLY_SAVE_START_MS) {
             // A request that failed before SillyTavern showed Stop ends without any other sign.
@@ -2648,12 +2649,13 @@
     }
 
     /**
-     * The open chat has something its file doesn't: a message SillyTavern hasn't taken yet, or a save that is still
-     * on its way or failed. SillyTavern 1.20 stops waiting for a save after 60 s, but the save goes on. Reading the
+     * The open chat has something its file doesn't: a message SillyTavern hasn't taken yet, a change that isn't saved yet,
+     * or a save that is still on its way or failed. SillyTavern 1.20 stops waiting for a save after 60 s, but the save goes on. Reading the
      * chat again would drop what is new.
      */
     function isChatNewerThanFile() {
         if (isMessageUnread()) return true;
+        if (partSaves > 0) return true;
         return unsavedChat !== null && unsavedChat.key === openChatKey() &&
             (unsavedChat.hasFailed || performance.now() - unsavedChat.at < SAVE_ANSWER_MAX_MS);
     }
@@ -3255,6 +3257,8 @@
     const NOT_CONNECTED = 'notConnected';
     /** Message actions that start a generation. */
     const GENERATING_ACTIONS = ['regenerate', 'continue'];
+    /** Message actions that change the message and end in a save. */
+    const CHANGING_ACTIONS = ['hide', 'show', 'delete'];
 
     function postChatResult(requestId, ok, error, extra) {
         const payload = { requestId: requestId, ok: ok };
@@ -3264,8 +3268,10 @@
 
     // -- Opening a chat: a specific chat file, reloaded when stale.
 
-    /** How long [selectById] waits for SillyTavern's CHAT_CHANGED before giving up. */
-    const SELECT_WAIT_MS = 5000;
+    /** How long opening another chat waits before it asks whether waiting for the open one still makes sense ([switchWaitGoesOn]). */
+    const SWITCH_WAIT_MS = 3000;
+    /** How long [selectById] waits for SillyTavern's CHAT_CHANGED, once the character's chat is being loaded, before giving up. */
+    const SELECT_WAIT_MS = 15000;
     /** How often [selectById] checks whether SillyTavern would switch characters yet. */
     const SWITCH_POLL_MS = 100;
     /** How long [openChat] waits at most for a chat load already running ([whenChatLoaded]). */
@@ -3283,7 +3289,7 @@
      */
     let switching = false;
 
-    /** Saves of the open chat that a part has started ([asChatSave]). */
+    /** Saves of the open chat that a part has started ([asChatSave]), and changes of the user's that aren't saved yet ([saveChange]). */
     let partSaves = 0;
 
     /**
@@ -3341,6 +3347,42 @@
     }
 
     /**
+     * Called as the user changes a message of the open chat. SillyTavern saves that itself, but drops its save without a
+     * word when another one takes longer than a second. So unless a save asked for after the change has worked, the chat
+     * is saved here once it is free. Until then no other chat is opened and the file isn't read.
+     */
+    async function saveChange() {
+        const integrity = integrityOf(context());
+        const from = performance.now();
+        let isSaved = false;
+        partSaves++;
+        const stop = observeRequest(function (entry) { return isSaveSince(entry, from) && !isFailed(entry); }, function () { isSaved = true; }, null);
+        try {
+            // SillyTavern's own save of a delete begins only a second later.
+            while (!isSaved && performance.now() - from < CHAT_WRITE_QUIET_MS) await delay(SWITCH_POLL_MS);
+            if (!isSaved && await whenChatFree(integrity) && !isSaved) await saveLaterChanges(integrity);
+        } catch (e) {
+            postError('A change was not saved: ' + (e && e.name));
+        } finally {
+            if (stop) stop();
+            endPartSave();
+        }
+    }
+
+    /** How long the save before another chat is opened may take. */
+    const LEAVE_SAVE_LIMIT_MS = 55000;
+
+    /**
+     * Another chat is about to replace the open one. When its last save failed it is saved once more, as what is new in
+     * it would be lost; false when that fails too.
+     */
+    async function savedBeforeLeaving() {
+        if (unsavedChat === null || !unsavedChat.hasFailed || unsavedChat.key !== openChatKey()) return true;
+        noteChatWrite();
+        return window.__ttSaveChat(partKit, Date.now() + LEAVE_SAVE_LIMIT_MS);
+    }
+
+    /**
      * True once no reply is written and nothing is saved in the chat with [integrity]; false when it isn't open
      * anymore, or after REPLY_SAVE_WAIT_MS without a reply.
      */
@@ -3368,14 +3410,16 @@
     }
 
     /**
-     * Whether a switch that hasn't started yet should keep waiting past SELECT_WAIT_MS: it waits
+     * Whether a switch that hasn't started yet should keep waiting past SWITCH_WAIT_MS: it waits
      * only for a part's save (which has its own limit, and never holds it during a reply), a reply's save (bounded by REPLY_SAVE_WAIT_MS, including the moment between that
-     * save's answer and SillyTavern clearing its saving flag) or for a reply that is starting, or
-     * it may start right now and the next check starts it. Anything else blocking it (a running
+     * save's answer and SillyTavern clearing its saving flag) or for a reply that is starting or was
+     * just asked for (for at most REPLY_START_WAIT_MS), or it may start right now and the next check starts it. Anything else blocking it (a running
      * reply, another save, a re-read) ends the wait.
      */
     function switchWaitGoesOn() {
         if (replySavePending() || replyStarting()) return true;
+        // Text that SillyTavern never takes doesn't hold it for good.
+        if (isRequestUnread()) return performance.now() - replyAskedAt < REPLY_START_WAIT_MS;
         if (!scriptExports || generating || switching || chatIncomplete(context()) || scriptExports[S.isSendPress]) return false;
         if (partSaves > 0 || !scriptExports[S.isChatSaving]) return true;
         return performance.now() - replyEndedAt < REPLY_SAVE_WAIT_MS;
@@ -3384,15 +3428,15 @@
     /**
      * Resolves true once SillyTavern would switch characters (no chat save and no send in progress;
      * it silently ignores a switch otherwise), the reply that just ended is saved (a switch
-     * before its save loses it) and no re-read is on its way (its messages would land in the other
-     * chat), false if select [serial] was superseded or [finished] (timed out) first.
+     * before its save loses it), no re-read is on its way (its messages would land in the other
+     * chat) and SillyTavern has read what it was asked to answer (it would answer in the other chat), false if select [serial] was superseded or [finished] (timed out) first.
      */
     function whenSwitchAllowed(serial, finished) {
         return scriptModule().then(function (script) {
             return new Promise(function (resolve) {
                 (function check() {
                     if (serial !== selectSerial || finished()) resolve(false);
-                    else if (!switching && !(chatRereading() && chatIncomplete(context())) && !script[S.isChatSaving] && !script[S.isSendPress] && !chatSavePending() && !replyStarting()) resolve(true);
+                    else if (!switching && !(chatRereading() && chatIncomplete(context())) && !script[S.isChatSaving] && !script[S.isSendPress] && !chatSavePending() && !replyStarting() && !isRequestUnread()) resolve(true);
                     else setTimeout(check, SWITCH_POLL_MS);
                 })();
             });
@@ -3400,13 +3444,26 @@
     }
 
     /**
+     * [whenSwitchAllowed], and the open chat has nothing that a failed save left behind ([savedBeforeLeaving]): throws an
+     * error marked `unsaved` when it can't be saved now either, unless it may be left all the same ([leaveUnsaved]).
+     */
+    async function whenMayLeave(serial, finished, leaveUnsaved) {
+        if (!await whenSwitchAllowed(serial, finished)) return false;
+        if (leaveUnsaved) return true;
+        const isSaved = await savedBeforeLeaving();
+        if (serial !== selectSerial || finished()) return false;
+        if (!isSaved) throw Object.assign(new Error('The open chat is not saved'), { unsaved: true });
+        return whenSwitchAllowed(serial, finished);
+    }
+
+    /**
      * Selects character [id] through SillyTavern once it would switch (after a running reply and
      * its save) and resolves once its chat is the open one (CHAT_CHANGED). Rejects if that doesn't
-     * happen within SELECT_WAIT_MS or a newer select replaces this one (an error marked
+     * happen within SWITCH_WAIT_MS, and SELECT_WAIT_MS for the load, or a newer select replaces this one (an error marked
      * `superseded`: the caller has moved on, so it isn't reported), and removes its listener
      * either way, so listeners can't pile up.
      */
-    function selectById(ctx, id) {
+    function selectById(ctx, id, leaveUnsaved) {
         const serial = ++selectSerial;
         return new Promise(function (resolve, reject) {
             const index = characterIndex(ctx, id);
@@ -3430,12 +3487,12 @@
             let started = false;
             function onTimeout() {
                 // Waiting for the save of a reply that just ended: the switch gets its own time after it.
-                if (!started && switchWaitGoesOn()) timer = setTimeout(onTimeout, SELECT_WAIT_MS);
-                else finish(new Error('No chat change within ' + SELECT_WAIT_MS + ' ms'));
+                if (!started && switchWaitGoesOn()) timer = setTimeout(onTimeout, SWITCH_WAIT_MS);
+                else finish(new Error('No chat change within ' + (started ? SELECT_WAIT_MS : SWITCH_WAIT_MS) + ' ms'));
             }
             events.on(changed, onChatChanged);
-            timer = setTimeout(onTimeout, SELECT_WAIT_MS);
-            whenSwitchAllowed(serial, function () { return done; })
+            timer = setTimeout(onTimeout, SWITCH_WAIT_MS);
+            whenMayLeave(serial, function () { return done; }, leaveUnsaved)
                 .then(function (allowed) {
                     // Timed out meanwhile: already rejected, and never switches late.
                     if (done) return null;
@@ -3480,25 +3537,25 @@
      * Opens [chatFile], another chat of the open character, once SillyTavern can replace the open
      * chat without losing anything: no reply running and the last one saved ([whenSwitchAllowed];
      * opening it earlier clears the chat under the reply). Rejects if that takes longer than
-     * SELECT_WAIT_MS (re-armed while [switchWaitGoesOn]: a reply's save pending, or the switch
+     * SWITCH_WAIT_MS (re-armed while [switchWaitGoesOn]: a reply's save pending, or the switch
      * about to start) or select [serial] is replaced (`superseded`), and never opens late: Chat
      * covers the page meanwhile and opens again when the reply ends. [isWanted], optional: false
      * ends the wait the same way.
      */
-    function openOtherChat(ctx, chatFile, serial, isWanted) {
+    function openOtherChat(ctx, chatFile, serial, isWanted, leaveUnsaved) {
         return new Promise(function (resolve, reject) {
             let done = false;
             let timer = null;
             function onTimeout() {
                 if (switchWaitGoesOn()) {
-                    timer = setTimeout(onTimeout, SELECT_WAIT_MS);
+                    timer = setTimeout(onTimeout, SWITCH_WAIT_MS);
                     return;
                 }
                 done = true;
-                reject(new Error('Chat not opened within ' + SELECT_WAIT_MS + ' ms'));
+                reject(new Error('Chat not opened within ' + SWITCH_WAIT_MS + ' ms'));
             }
-            timer = setTimeout(onTimeout, SELECT_WAIT_MS);
-            whenSwitchAllowed(serial, function () { return done || (!!isWanted && !isWanted()); })
+            timer = setTimeout(onTimeout, SWITCH_WAIT_MS);
+            whenMayLeave(serial, function () { return done || (!!isWanted && !isWanted()); }, leaveUnsaved)
                 .then(function (allowed) {
                     if (done) return null;
                     done = true;
@@ -3581,7 +3638,10 @@
         if (!button) return 'failed';
         finishedEditor = editor;
         finishedAt = performance.now();
-        if (save) noteChatWrite();
+        if (save) {
+            noteChatWrite();
+            saveChange();
+        }
         jq()(button).trigger('click');
         return null;
     }
@@ -3692,11 +3752,11 @@
 
     /**
      * Why nothing that saves or closes the open chat may start now, or null: `loading` while its messages
-     * are being read, `busy` while a reply is written or something in it isn't saved yet.
+     * are being read, `busy` while a reply is written or was just asked for, or something in it isn't saved yet.
      */
     function chatWriteRefusal() {
         if (refusesChatWrite(context())) return 'loading';
-        return generating || chatSavePending() ? 'busy' : null;
+        return generating || chatSavePending() || isRequestUnread() ? 'busy' : null;
     }
 
     /**
@@ -3722,9 +3782,13 @@
         noteChatWrite();
         const askedAt = replyAskedAt = performance.now();
         if (pingWatch) pingWatch();
-        pingWatch = observeRequest(isFailedPing, function () {
+        pingWatch = observeRequest(function (entry) {
+            if (!isPing(entry)) return false;
+            if (!isFailed(entry)) serverCheckedAt = performance.now();
+            return isFailed(entry);
+        }, function () {
             pingWatch = null;
-            unreadMessage = null;
+            giveMessageBack();
             if (replyAskedAt === askedAt) replyAskedAt = -Infinity;
             checkStuck();
         }, SAVE_ANSWER_MAX_MS);
@@ -3734,19 +3798,46 @@
     /** Disarms the watch for the check of the server that the last request starts with, or null. */
     let pingWatch = null;
 
-    /** SillyTavern couldn't reach its server, so it asks for no reply. It says so itself. Its timer's own check has a query. */
-    function isFailedPing(entry) {
-        return pathOf(entry.name) === S.api.ping && entry.name.indexOf('?') < 0 && isFailed(entry);
+    /** SillyTavern's check of its server before a reply; its timer's own check has a query. When it fails, no reply is asked for. */
+    function isPing(entry) {
+        return pathOf(entry.name) === S.api.ping && entry.name.indexOf('?') < 0;
     }
 
-    /** What [sendMessage] put in SillyTavern's own field, until SillyTavern takes it from there. */
+    /** performance.now() when SillyTavern's check of its server for a reply last worked. */
+    let serverCheckedAt = -Infinity;
+    /** How long after that check SillyTavern may take at most to read the chat for the reply. */
+    const REQUEST_READ_MS = 1000;
+
+    /** What [sendMessage] put in SillyTavern's own field (`value`) and its chat, until SillyTavern takes it from there. */
     let unreadMessage = null;
 
     function isMessageUnread() {
         if (unreadMessage === null) return false;
         const input = document.querySelector(S.dom.sendTextarea);
-        if (!input || input.value !== unreadMessage) unreadMessage = null;
+        if (!input || input.value !== unreadMessage.value) {
+            unreadMessage = null;
+            post('sendState', { state: 'taken' });
+        }
         return unreadMessage !== null;
+    }
+
+    /** SillyTavern stopped before it read the message: the app gets it back, and SillyTavern's field doesn't keep it. */
+    function giveMessageBack() {
+        if (!isMessageUnread()) return;
+        unreadMessage = null;
+        setInputText(document.querySelector(S.dom.sendTextarea), '');
+        post('sendState', { state: 'failed' });
+    }
+
+    /**
+     * A reply was asked for, and SillyTavern hasn't read yet what to answer: it does so only after its check of the
+     * server, in whichever chat is open then.
+     */
+    function isRequestUnread() {
+        if (isMessageUnread()) return true;
+        const now = performance.now();
+        if (now - replyAskedAt >= REPLY_START_WAIT_MS) return false;
+        return serverCheckedAt < replyAskedAt || now - serverCheckedAt < REQUEST_READ_MS;
     }
 
     /** A save of the open chat is running or about to, or the page is switching chats. */
@@ -3839,9 +3930,9 @@
      * Opens [id]'s chat ([chatFile] if it exists), re-reading it if [reload] and nothing loaded it.
      * Starts once a chat load or re-read already running has ended, so it never overlaps one; fails
      * when a re-read doesn't end, since its messages would land in the chat opened over it. SillyTavern's list of
-     * characters is empty while it is read, so that comes first too.
+     * characters is empty while it is read, so that comes first too. An open chat that can't be saved stays, unless [leaveUnsaved].
      */
-    async function openChat(id, chatFile, reload) {
+    async function openChat(id, chatFile, reload, leaveUnsaved) {
         const mine = ++openSerial;
         await whenChatLoaded();
         // A newer open arrived during the wait: only it goes on, so no extra chat load.
@@ -3853,7 +3944,7 @@
         if (chatRereading() && chatIncomplete(context())) throw new Error('The open chat is still being read again');
         let loaded = false;
         if (currentCharacterId(context()) !== id) {
-            await selectById(context(), id);
+            await selectById(context(), id, leaveUnsaved);
             loaded = true;
         } else {
             selectSerial++; // an older switch still waiting must not move the page away now
@@ -3861,7 +3952,7 @@
         const serial = selectSerial;
         const ctx = context();
         if (chatFile && currentChatFile(ctx) !== chatFile && await chatFileExists(ctx, id, chatFile)) {
-            await openOtherChat(ctx, chatFile, serial);
+            await openOtherChat(ctx, chatFile, serial, null, leaveUnsaved);
             loaded = true;
         }
         if (reload && !loaded) {
@@ -4333,6 +4424,7 @@
             } else {
                 if (GENERATING_ACTIONS.indexOf(action) >= 0) noteReplyAsked();
                 else if (action !== 'copy') noteChatWrite();
+                if (CHANGING_ACTIONS.indexOf(action) >= 0) saveChange();
                 Promise.resolve()
                     .then(function () { return run(ctx, id); })
                     .then(function (extra) {
@@ -4373,7 +4465,11 @@
                 if (isCommand) noteChatWrite(); else noteReplyAsked();
                 setInputText(input, message);
                 // The field's own copy: it changes line breaks.
-                unreadMessage = isCommand ? null : input.value;
+                unreadMessage = isCommand ? null : { value: input.value };
+                if (!isCommand) {
+                    const ctx = context();
+                    post('sendState', { state: 'waiting', text: message, characterId: currentCharacterId(ctx), chatFile: currentChatFile(ctx) });
+                }
                 clickElement(S.dom.sendButton);
                 postChatResult(requestId, true);
             }
@@ -4476,7 +4572,8 @@
          * returns without doing anything; with `stale` when the page shows another character than
          * [expectedId], so Restart chat can't delete that character's chat. `busy` while a reply
          * generates or isn't saved yet: SillyTavern's doNewChat() clears the chat without saving it;
-         * `loading` while the chat is being read: its messages would land in the new one.
+         * `loading` while the chat is being read: its messages would land in the new one; `unsaved` when the last save of the
+         * chat to keep failed and another try fails too ([savedBeforeLeaving]).
          */
         newChat: function (requestId, deleteCurrent, expectedId) {
             if (!showsCharacter(expectedId)) {
@@ -4493,9 +4590,13 @@
                 postChatResult(requestId, false, 'noChat');
                 return;
             }
-            scriptModule()
-                .then(function (script) { return script[S.doNewChat]({ deleteCurrentChat: deleteCurrent === true }); })
-                .then(function () { postChatResult(requestId, true); }, function (e) {
+            Promise.all([scriptModule(), deleteCurrent === true || savedBeforeLeaving()])
+                .then(function (ready) {
+                    if (!ready[1]) return 'unsaved';
+                    if (!showsCharacter(expectedId)) return 'stale';
+                    return Promise.resolve(ready[0][S.doNewChat]({ deleteCurrentChat: deleteCurrent === true })).then(function () { return null; });
+                })
+                .then(function (error) { postChatResult(requestId, !error, error); }, function (e) {
                     postError('New chat failed: ' + e);
                     postChatResult(requestId, false, 'failed');
                 });
@@ -5236,7 +5337,7 @@
         /** SillyTavern has an active key for Chat Completion source [source], as far as the page knows. */
         hasApiKey: async function (source) { return activeKeyLabel(await secretsApi(), A.chatSources[source].secret) !== null; },
         utilsModule: utilsModule, secretsModule: secretsApi, isEditingMessage: isEditingMessage, withOwnEditor: withOwnEditor, watchUpload: watchUpload,
-        whenChatLoaded: whenChatLoaded, messageCount: messageCount, chatFiles: chatFiles, openSavedChat: openSavedChat, refreshRecentChats: sendRecentChats,
+        whenChatLoaded: whenChatLoaded, savedBeforeLeaving: savedBeforeLeaving, messageCount: messageCount, chatFiles: chatFiles, openSavedChat: openSavedChat, refreshRecentChats: sendRecentChats,
         chatLoading: function () { return chatLoading(context()); },
         /** The open chat's messages aren't there yet: nothing may be saved in it, nor asked of the model. */
         chatIncomplete: function () { return refusesChatWrite(context()); },
@@ -5394,19 +5495,20 @@
          * Opens [id]'s chat (by avatar file name) through SillyTavern's own code: [chatFile]
          * (name without `.jsonl`) if given and it exists, else the character's current chat;
          * re-read first if [reload] and it was already open. Posts `chatOpened` tagged
-         * [requestId] once the chat is drawn and has stopped moving.
+         * [requestId] once the chat is drawn and has stopped moving. An error from `unsavedChat`: the chat that is
+         * open can't be saved and stays open; [leaveUnsaved] opens the other one all the same.
          */
-        selectCharacter: function (requestId, id, chatFile, reload) {
+        selectCharacter: function (requestId, id, chatFile, reload, leaveUnsaved) {
             if (!context()) return;
             const file = typeof chatFile === 'string' && chatFile ? chatFile : null;
-            openChat(id, file, reload === true).then(function () {
+            openChat(id, file, reload === true, leaveUnsaved === true).then(function () {
                 return refreshUntouchedGreeting(id, true).then(function () {
                     postChatOpened(requestId, id);
                 });
             }, function (e) {
                 // A newer open replaced this one: its own answer is the one the app waits for.
                 if (e && e.superseded) return;
-                postError('selectCharacter failed: ' + e, 'selectCharacter');
+                postError('selectCharacter failed: ' + e, e && e.unsaved ? 'unsavedChat' : 'selectCharacter');
             });
         },
 

@@ -309,6 +309,66 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `Retry first opens the chat again, and loads the page again only when that failed too`() = runTest {
+        repository.characters.value = listOf(character("Tide Pods"))
+        chat.pageChat.value = OpenChat("Bob.png", "Bob - 1")
+        repository.openUnconfirmed = true
+        createViewModel()
+        collectState()
+
+        viewModel.onRetryOpen()
+        assertEquals(0, repository.retryCalls)
+        assertEquals(2, repository.openedChats.size)
+        viewModel.onRetryOpen()
+        assertEquals(1, repository.retryCalls)
+    }
+
+    @Test
+    fun `a chat before this one that can't be saved is only left when the user says so`() = runTest {
+        repository.characters.value = listOf(character("Tide Pods"))
+        chat.pageChat.value = OpenChat("Bob.png", "Bob - 1")
+        repository.isOtherUnsaved = true
+        createViewModel()
+        collectState()
+        val unsaved = ChatUiState.OpenFailed(character("Tide Pods"), isOtherUnsaved = true)
+        assertEquals(unsaved, viewModel.uiState.value)
+
+        viewModel.onScreenVisible(true)
+        assertEquals("nothing opens by itself", 1, repository.openedChats.size)
+        viewModel.onRetryOpen()
+        assertEquals(unsaved, viewModel.uiState.value)
+        assertEquals("the page, which has the messages, stays", 0, repository.retryCalls)
+
+        viewModel.onOpenAnyway()
+        assertTrue(viewModel.uiState.value is ChatUiState.Ready)
+    }
+
+    @Test
+    fun `a message SillyTavern never took is back in the field`() = runTest {
+        openReadyChat("current")
+        val events = collectEvents()
+        viewModel.onInputChange("Hello?")
+        viewModel.onSend()
+        assertEquals("", viewModel.input)
+
+        val own = ChatRef("Tide Pods.png", "current")
+        unsentTexts.keep(own, "Hello?")
+        chat.untakenMessages.emit(own)
+
+        assertEquals("Hello?", viewModel.input)
+        assertEquals(listOf<ChatEvent>(ChatEvent.NotSent), events)
+    }
+
+    @Test
+    fun `a new chat that would lose what is new says so`() = runTest {
+        openReadyChat("current")
+        val events = collectEvents()
+        chat.newChatResult = ChatActionResult.Unsaved
+        viewModel.onStartNewChat()
+        assertEquals(listOf<ChatEvent>(ChatEvent.NewChatUnsaved), events)
+    }
+
+    @Test
     fun `an unconfirmed open with no reply generating shows couldn't open`() = runTest {
         repository.characters.value = listOf(character("Tide Pods"))
         chat.pageChat.value = OpenChat("Bob.png", "Bob - 1")

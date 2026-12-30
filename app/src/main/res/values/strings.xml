@@ -492,6 +492,7 @@
     <string name="chat_reply_busy">SillyTavern is still saving the chat or finishing a reply.</string>
     <string name="chat_send_loading">SillyTavern is still loading this chat. Your message wasn\'t sent.</string>
     <string name="chat_send_not_loaded">SillyTavern couldn\'t load this chat. Your message wasn\'t sent.</string>
+    <string name="chat_new_unsaved">The last messages in this chat couldn\'t be saved, so no new chat was started. Try again.</string>
     <string name="chat_not_loaded">SillyTavern couldn\'t load this chat.</string>
     <string name="chat_loading">SillyTavern is still loading this chat.</string>
     <string name="chat_loading_try_again">SillyTavern is still loading this chat. Try again.</string>
@@ -833,6 +834,8 @@
     <string name="chat_couldnt_connect">Couldn\'t connect.</string>
     <string name="chat_open_api_connections">API connections</string>
     <string name="chat_open_failed">Couldn\'t open this chat.</string>
+    <string name="chat_open_other_unsaved">The last messages in the chat you came from couldn\'t be saved. If you open this chat now, they\'re lost.</string>
+    <string name="chat_open_anyway">Open anyway</string>
     <string name="chat_character_not_found">This character no longer exists.</string>
     <string name="chat_waiting_for_reply">Another chat is still writing a reply. This chat opens when it\'s done.</string>
     <string name="chat_waiting_stop">Stop that reply</string>

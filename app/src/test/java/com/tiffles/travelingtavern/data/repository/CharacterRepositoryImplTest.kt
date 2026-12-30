@@ -33,6 +33,7 @@ import com.tiffles.travelingtavern.domain.repository.DeleteCharacterFailure
 import com.tiffles.travelingtavern.domain.repository.EditCharacterException
 import com.tiffles.travelingtavern.domain.repository.PageNotReadyException
 import com.tiffles.travelingtavern.domain.repository.DeleteChatResult
+import com.tiffles.travelingtavern.domain.repository.OtherChatUnsavedException
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -43,6 +44,7 @@ import io.mockk.verify
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -88,7 +90,7 @@ class CharacterRepositoryImplTest {
         // Every command is sent unless a test says otherwise (false = refused by the lease check).
         coEvery { client.requestCharacters(any()) } returns true
         coEvery { client.requestRecentChats(any()) } returns true
-        coEvery { client.selectCharacter(any(), any(), any(), any()) } returns true
+        coEvery { client.selectCharacter(any(), any(), any(), any(), any()) } returns true
         coEvery { client.deleteChat(any(), any(), any()) } returns true
         coEvery { client.reloadChat(any(), any()) } returns true
         coEvery { client.setAppState(any(), any()) } returns true
@@ -130,7 +132,7 @@ class CharacterRepositoryImplTest {
 
     /** Answers every selectCharacter with a chatOpened for [chatFile]. */
     private fun answerOpensWith(chatFile: String) {
-        coEvery { client.selectCharacter(any(), any(), any(), any()) } coAnswers {
+        coEvery { client.selectCharacter(any(), any(), any(), any(), any()) } coAnswers {
             chatOpened(requestId = firstArg(), id = secondArg(), chatFile = chatFile)
         }
     }
@@ -158,7 +160,7 @@ class CharacterRepositoryImplTest {
     fun `returns the opened chat file as soon as its own chatOpened arrives`() = runTest(UnconfinedTestDispatcher()) {
         val repository = repository()
         pageReady()
-        coEvery { client.selectCharacter(any(), "Bob.png", "Bob - 1", false) } coAnswers {
+        coEvery { client.selectCharacter(any(), "Bob.png", "Bob - 1", false, false) } coAnswers {
             chatOpened("an earlier request", "Bob.png", "Bob - 2") // another request's answer doesn't count
             chatOpened(firstArg(), "Bob.png", "Bob - 1")
         }
@@ -186,7 +188,7 @@ class CharacterRepositoryImplTest {
     fun `a refused open fails at once instead of waiting for chatOpened`() = runTest {
         val repository = repository()
         pageReady()
-        coEvery { client.selectCharacter(any(), any(), any(), any()) } returns false
+        coEvery { client.selectCharacter(any(), any(), any(), any(), any()) } returns false
 
         val result = repository.openChat("Bob.png")
 
@@ -195,7 +197,7 @@ class CharacterRepositoryImplTest {
     }
 
     @Test
-    fun `gives up after 3 s with a failure, so Chat checks the page before showing it`() = runTest {
+    fun `gives up after its limit with a failure, so Chat checks the page before showing it`() = runTest {
         val repository = repository()
         pageReady()
         var done = false
@@ -217,7 +219,7 @@ class CharacterRepositoryImplTest {
     }
 
     @Test
-    fun `waiting for the page to load doesn't count toward the 3 s`() = runTest {
+    fun `waiting for the page to load doesn't count toward that limit`() = runTest {
         val repository = repository()
         answerOpensWith("Bob - 1")
         var done = false
@@ -228,11 +230,11 @@ class CharacterRepositoryImplTest {
 
         advanceTimeBy(10_000)
         runCurrent()
-        coVerify(exactly = 0) { client.selectCharacter(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.selectCharacter(any(), any(), any(), any(), any()) }
 
         pageReady()
         runCurrent()
-        coVerify(exactly = 1) { client.selectCharacter(any(), "Bob.png", null, false) }
+        coVerify(exactly = 1) { client.selectCharacter(any(), "Bob.png", null, false, false) }
         assertTrue(done)
     }
 
@@ -249,7 +251,7 @@ class CharacterRepositoryImplTest {
         advanceTimeBy(2)
         runCurrent()
         assertTrue(result?.exceptionOrNull() is PageNotReadyException)
-        coVerify(exactly = 0) { client.selectCharacter(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { client.selectCharacter(any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -276,7 +278,7 @@ class CharacterRepositoryImplTest {
     fun `an unrelated bridge error doesn't end the wait for chatOpened (B4)`() = runTest {
         val repository = repository()
         pageReady()
-        coEvery { client.selectCharacter(any(), any(), any(), any()) } coAnswers { bridgeError("Persona sync failed: x") }
+        coEvery { client.selectCharacter(any(), any(), any(), any(), any()) } coAnswers { bridgeError("Persona sync failed: x") }
         var done = false
         launch {
             repository.openChat("Bob.png")
@@ -294,12 +296,43 @@ class CharacterRepositoryImplTest {
     fun `the open's own error ends the wait at once, as a failure`() = runTest {
         val repository = repository()
         pageReady()
-        coEvery { client.selectCharacter(any(), any(), any(), any()) } coAnswers {
+        coEvery { client.selectCharacter(any(), any(), any(), any(), any()) } coAnswers {
             bridgeError("selectCharacter failed: x", source = "selectCharacter")
         }
 
         assertTrue(repository.openChat("Bob.png").exceptionOrNull() is ChatNotOpenedException)
         assertEquals(0L, currentTime)
+    }
+
+    @Test
+    fun `a chat that takes long to load still opens`() = runTest {
+        val repository = repository()
+        pageReady()
+        coEvery { client.selectCharacter(any(), any(), any(), any(), any()) } coAnswers {
+            val requestId = firstArg<String>()
+            backgroundScope.launch {
+                delay(15_000)
+                chatOpened(requestId, "Bob.png", "Bob - 1")
+            }
+            true
+        }
+
+        assertEquals("Bob - 1", repository.openChat("Bob.png").getOrThrow())
+    }
+
+    @Test
+    fun `an open that would lose the chat before it says so, and goes on when told to`() = runTest(UnconfinedTestDispatcher()) {
+        val repository = repository()
+        pageReady()
+        coEvery { client.selectCharacter(any(), any(), any(), any(), leaveUnsaved = false) } coAnswers {
+            bridgeError("selectCharacter failed: x", source = "unsavedChat")
+        }
+        coEvery { client.selectCharacter(any(), any(), any(), any(), leaveUnsaved = true) } coAnswers {
+            chatOpened(firstArg(), "Bob.png", "Bob - 1")
+        }
+
+        assertTrue(repository.openChat("Bob.png").exceptionOrNull() is OtherChatUnsavedException)
+        assertEquals("Bob - 1", repository.openChat("Bob.png", leaveUnsaved = true).getOrThrow())
     }
 
     @Test
@@ -446,8 +479,8 @@ class CharacterRepositoryImplTest {
 
         coVerify(exactly = 0) { client.reloadChat(any(), any()) }
         coVerify(exactly = 1) { client.requestRecentChats(any()) }
-        coVerify(exactly = 1) { client.selectCharacter(any(), "Bob.png", null, true) }
-        coVerify(exactly = 1) { client.selectCharacter(any(), "Bob.png", null, false) }
+        coVerify(exactly = 1) { client.selectCharacter(any(), "Bob.png", null, true, false) }
+        coVerify(exactly = 1) { client.selectCharacter(any(), "Bob.png", null, false, false) }
     }
 
     @Test

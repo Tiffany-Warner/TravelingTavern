@@ -37,6 +37,7 @@ import com.tiffles.travelingtavern.domain.repository.DeleteCharacterFailure
 import com.tiffles.travelingtavern.domain.repository.DeleteChatResult
 import com.tiffles.travelingtavern.domain.repository.EditCharacterException
 import com.tiffles.travelingtavern.domain.repository.HiddenChatsRepository
+import com.tiffles.travelingtavern.domain.repository.OtherChatUnsavedException
 import com.tiffles.travelingtavern.domain.repository.UnsentTextRepository
 import com.tiffles.travelingtavern.domain.repository.PageNotReadyException
 import kotlin.time.Duration
@@ -329,7 +330,7 @@ class CharacterRepositoryImpl @Inject constructor(
      * `chatOpened` is a [ChatNotOpenedException]: Chat then checks which character the page shows
      * before revealing it.
      */
-    override suspend fun openChat(characterId: String, chatFile: String?): Result<String?> {
+    override suspend fun openChat(characterId: String, chatFile: String?, leaveUnsaved: Boolean): Result<String?> {
         if (withTimeoutOrNull(PAGE_READY_TIMEOUT) { bridge.isReady.first { it } } == null) {
             Log.w(TAG, "Page not ready within $PAGE_READY_TIMEOUT; chat not opened")
             return Result.failure(PageNotReadyException())
@@ -339,14 +340,18 @@ class CharacterRepositoryImpl @Inject constructor(
         chatStale = false
         val reply = withTimeoutOrNull(OPEN_CHAT_TIMEOUT) {
             BridgeReply.Answered(
-                bridge.messages.sendAndAwait({ client.selectCharacter(requestId, characterId, chatFile, reload) }) {
-                    it.isChatOpened(requestId) || it.isErrorFrom(SOURCE_SELECT_CHARACTER)
+                bridge.messages.sendAndAwait({ client.selectCharacter(requestId, characterId, chatFile, reload, leaveUnsaved) }) {
+                    it.isChatOpened(requestId) || it.isErrorFrom(SOURCE_SELECT_CHARACTER) || it.isErrorFrom(SOURCE_UNSAVED_CHAT)
                 }
             )
         } ?: BridgeReply.TimedOut
         val answer = (reply as? BridgeReply.Answered)?.message
         val opened = answer as? BridgeMessage.ChatOpened
         if (opened == null) {
+            if (answer?.isErrorFrom(SOURCE_UNSAVED_CHAT) == true) {
+                Log.w(TAG, "Chat not opened: the one before it can't be saved")
+                return Result.failure(OtherChatUnsavedException())
+            }
             val reason = when {
                 reply == BridgeReply.TimedOut -> "no chatOpened within $OPEN_CHAT_TIMEOUT"
                 answer == null -> "refused by the session lease"
@@ -424,13 +429,16 @@ class CharacterRepositoryImpl @Inject constructor(
          * flight (about 5.5 s), the server wait (30 s) and one last lease read (2 s).
          */
         private val RETURN_CHECK_LIMIT = 45.seconds
-        val OPEN_CHAT_TIMEOUT = 3.seconds
+
+        /** Longer than the page's own limits (3 s to switch, 15 s to load the chat) and the lease check before them (10 s). */
+        val OPEN_CHAT_TIMEOUT = 30.seconds
 
         /** How long opening a chat waits for the page to be ready: the page load watchdog's bound. */
         val PAGE_READY_TIMEOUT = Watchdog.LOAD_TIMEOUT
 
         /** `error` sources from `bridge.js` for opening a chat and for the recent-chats list. */
         private const val SOURCE_SELECT_CHARACTER = "selectCharacter"
+        private const val SOURCE_UNSAVED_CHAT = "unsavedChat"
         private const val SOURCE_RECENT_CHATS = "recentChats"
         val DELETE_CHAT_TIMEOUT = 10.seconds
 
