@@ -240,10 +240,34 @@
             return typeof seconds === 'number' && isFinite(seconds) && seconds > 0;
         }
 
-        /** The mark on [message], unless a newer app wrote it. Its parts aren't checked. */
-        function markOf(message) {
+        /** The mark on [message] as it is saved, unless a newer app wrote it. Its parts aren't checked. */
+        function savedMark(message) {
             const mark = message ? ownPart(message).voice : null;
             return isObject(mark) && mark.v === MARK_VERSION ? mark : null;
+        }
+
+        /**
+         * The mark on [message], as far as it still counts. In a browser on a computer SillyTavern keeps a character's mark when
+         * the reply is swiped, continued or edited: another text of the same date is a voice note without audio, and one
+         * of another date is an ordinary message. The user's own recording stays with whatever its text says.
+         */
+        function markOf(message) {
+            const mark = savedMark(message);
+            const of = mark && mark.from === 'character' ? mark.of : null;
+            if (!isObject(of) || of.text === printOf(message[M.text])) return mark;
+            return of.date === dateOf(message) ? plainMark(mark.spoken) : null;
+        }
+
+        /** What tells text [text] from another one without keeping it: its length and a hash. */
+        function printOf(text) {
+            const all = String(text || '');
+            let hash = 0;
+            for (let i = 0; i < all.length; i++) hash = (Math.imul(hash, 31) + all.charCodeAt(i)) | 0;
+            return all.length + ':' + hash;
+        }
+
+        function dateOf(holder) {
+            return String(holder[M.sendDate] || '');
         }
 
         /** [message]'s mark, or null when it has none or none this app can read: it is an ordinary message then. */
@@ -258,11 +282,14 @@
             return String(message[M.text] || '').trim() === '';
         }
 
-        /** Marks [holder], a message or one of its swipes, with [mark]; null takes the mark away. Everything else in it stays. */
-        function setMark(holder, mark) {
+        /**
+         * Marks [holder], a message or one of its swipes, with [mark]; null takes the mark away. Everything else in it stays.
+         * [text]: the text a character's mark is for; left out while that is still being written.
+         */
+        function setMark(holder, mark, text) {
             if (!isObject(holder)) return;
             const own = Object.assign({}, ownPart(holder));
-            if (mark) own.voice = mark;
+            if (mark) own.voice = Object.assign({}, mark, mark.from === 'character' && text !== undefined ? { of: { date: dateOf(holder), text: printOf(text) } } : null);
             else delete own.voice;
             // A new object: a swipe may share the old one.
             holder[M.extra] = Object.assign({}, holder[M.extra]);
@@ -270,9 +297,9 @@
             else delete holder[M.extra][S.scene.ownExtra];
         }
 
-        /** The marks on [message] and its swipes. */
+        /** The marks on [message] and its swipes, also those that don't count anymore: their files are there still. */
         function marksOf(message) {
-            return message ? [message].concat(message[M.swipeInfo] || []).map(markOf).filter(Boolean) : [];
+            return message ? [message].concat(message[M.swipeInfo] || []).map(savedMark).filter(Boolean) : [];
         }
 
         /** Whether [about] tells what a mark needs of its audio. */
@@ -297,7 +324,7 @@
 
         /** What [holder], a message or one of its swipes with the text [text], says with its marks. Null without any, or once the text is another one. */
         function spokenOf(holder, text) {
-            const mark = markOf(holder);
+            const mark = savedMark(holder);
             const spoken = mark && mark.from === 'character' ? mark.spoken : null;
             return typeof spoken === 'string' && spoken !== text && words.withoutMarks(spoken) === text ? spoken : null;
         }
@@ -306,11 +333,11 @@
             return Number(message[M.swipeId] || 0);
         }
 
-        /** Marks [message] and the swipe it shows. */
+        /** Marks [message] and the swipe it shows, for the text it has. */
         function setShownMark(message, mark) {
-            setMark(message, mark);
+            setMark(message, mark, message[M.text]);
             const infos = message[M.swipeInfo];
-            if (Array.isArray(infos)) setMark(infos[shownSwipe(message)], mark && Object.assign({}, mark));
+            if (Array.isArray(infos)) setMark(infos[shownSwipe(message)], mark, message[M.text]);
         }
 
         /**
@@ -324,7 +351,7 @@
             for (let i = first; i < infos.length; i++) {
                 if (i === shownSwipe(message)) continue;
                 const reply = replyFrom(infos[i], texts[i]);
-                setMark(infos[i], reply.mark);
+                setMark(infos[i], reply.mark, reply.text);
                 if (reply.text !== texts[i]) texts[i] = reply.text;
             }
         }
@@ -348,9 +375,10 @@
         /** Gives the reply [message] its mark and its text without marks, in the swipe it shows too, and draws it. [raw]: see [replyFrom]. */
         function noteReply(message, raw) {
             const reply = replyFrom(message, message[M.text], raw);
-            setShownMark(message, reply.mark);
-            if (message[M.text] === reply.text) return;
+            const isChanged = message[M.text] !== reply.text;
             message[M.text] = reply.text;
+            setShownMark(message, reply.mark);
+            if (!isChanged) return;
             if (Array.isArray(message[M.swipes]) && shownSwipe(message) < message[M.swipes].length) message[M.swipes][shownSwipe(message)] = reply.text;
             const id = messages().indexOf(message);
             if (id >= 0) safely(function () { kit.context()[S.context.updateMessageBlock](id, message); });
@@ -358,13 +386,18 @@
 
         /** [message]'s text isn't what its audio says anymore: the audio goes, and Play makes it anew. */
         function dropAudio(message) {
-            const mark = markOf(message);
+            const mark = savedMark(message);
             if (mark === null || mark.from !== 'character') return;
             setShownMark(message, readAloud(message[M.text]) ? plainMark(spokenOf(message, message[M.text])) : null);
             if (!mark.path) return;
             const old = Array.from(clips.entries()).find(function (entry) { return entry[1].path === mark.path; });
             if (old) dropClip(old[0]);
-            deleteFile(mark.path);
+            deleteUnnamed(message, mark.path);
+        }
+
+        /** Deletes the audio file [path], which [message] had, unless one of its swipes still names it. */
+        function deleteUnnamed(message, path) {
+            if (!marksOf(message).some(function (mark) { return mark.path === path; })) deleteFile(path);
         }
 
         /** What tells one voice note from another, also after the chat was read again. Another text is another note. */
@@ -543,7 +576,8 @@
             safely(function () {
                 const message = messages()[Number(id)];
                 followNote();
-                if (message) dropAudio(message);
+                // One that is an ordinary message by now stays one.
+                if (markOf(message)) dropAudio(message);
                 draw();
             });
         }
@@ -893,7 +927,10 @@
             clip.isMarked = true;
             const note = noteOf(message);
             if (!note || note.path !== clip.path) {
+                const old = savedMark(message);
                 setShownMark(message, withSpoken(markFor(clip), spokenOf(message, message[M.text])));
+                // The audio of the text it had before.
+                if (old && old.path && old.path !== clip.path) deleteUnnamed(message, old.path);
                 draw();
             }
             return true;

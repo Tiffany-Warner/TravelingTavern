@@ -38,7 +38,7 @@ function merge(target, changes) {
  */
 function makeServer(clock, page) {
     const server = {
-        cards: {}, chats: {}, books: {}, photos: [], personas: { personas: {}, persona_descriptions: {} }, personaPictures: {}, down: {}, slow: {}, requests: [], observers: new Set(),
+        cards: {}, chats: {}, books: {}, photos: [], deletedFiles: [], personas: { personas: {}, persona_descriptions: {} }, personaPictures: {}, down: {}, slow: {}, requests: [], observers: new Set(),
         /** The requests to [path]. */
         asked: (path) => server.requests.filter((request) => request.path === path),
         /** How often the model was asked for something. */
@@ -83,6 +83,7 @@ function makeServer(clock, page) {
             server.photos.push(path);
             return { path: '/' + path };
         },
+        '/api/files/delete': (body) => { server.deletedFiles.push(body.path); return {}; },
         '/api/images/delete': (body) => { server.photos = server.photos.filter((path) => path !== body.path); return {}; },
     };
 
@@ -128,6 +129,7 @@ function makeSillyTavern(clock, server, events, dom) {
             const drawn = dom.add('div.mes', element);
             drawn.setAttribute('mesid', id);
             drawn.setAttribute('is_user', message.is_user);
+            dom.add('div.mes_text', dom.add('div.mes_block', drawn));
             ['mes_edit', 'mes_create_branch', 'mes_hide', 'mes_unhide'].forEach((name) => {
                 dom.add('div.' + name, drawn).addEventListener('click', () => {
                     st.pressed.push(`${name} ${id}`);

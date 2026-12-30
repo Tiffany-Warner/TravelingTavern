@@ -97,6 +97,13 @@ function makeDom() {
             this.parentElement = null;
             changed(parent, 'childList');
         }
+        before(...added) { this.placeBeside(0, added); }
+        after(...added) { this.placeBeside(1, added); }
+        placeBeside(offset, added) {
+            const all = this.parentElement.children;
+            all.splice(all.indexOf(this) + offset, 0, ...added);
+            added.forEach((child) => { child.parentElement = this.parentElement; });
+        }
         matches(selector) { return matches(this, selector); }
         closest(selector) { return this.matches(selector) ? this : this.parentElement && this.parentElement.closest(selector); }
         querySelectorAll(selector) {
