@@ -1,29 +1,35 @@
 package com.tiffles.travelingtavern.backup
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** What Android's backup and a move to a new phone leave out. */
+/** Android's backup is off, and a move to a new phone takes nothing along. */
 class BackupRulesTest {
 
-    private val excluded = listOf(
-        """domain="sharedpref" path="tt_credentials_keyset_prefs.xml"""",
-        """domain="file" path="datastore/settings.preferences_pb"""",
-        """domain="file" path="memory-prompt-copies/"""",
-        """domain="file" path="unsaved-character/"""",
-        """domain="root" path="app_webview/""""
-    )
+    /** Every place Android can copy an app's files from. */
+    private val everything = listOf(
+        "root", "file", "database", "sharedpref", "external",
+        "device_root", "device_file", "device_database", "device_sharedpref"
+    ).map { """domain="$it" path="."""" }
 
-    private fun exclusions(file: String, section: String): List<String> {
-        val rules = File("src/main/res/xml/$file").readText().substringAfter("<$section>").substringBefore("</$section>")
+    private fun exclusions(section: String): List<String> {
+        val rules = File("src/main/res/xml/data_extraction_rules.xml").readText()
+            .substringAfter("<$section>").substringBefore("</$section>")
         return Regex("<exclude (.*?) />").findAll(rules).map { it.groupValues[1] }.toList()
     }
 
     @Test
-    fun `the login, private texts and the WebView's cookies stay on the phone`() {
-        assertEquals(excluded, exclusions("data_extraction_rules.xml", "cloud-backup"))
-        assertEquals(excluded, exclusions("data_extraction_rules.xml", "device-transfer"))
-        assertEquals(excluded, exclusions("backup_rules.xml", "full-backup-content"))
+    fun `the backup is off and names the rules for a move to a new phone`() {
+        val manifest = File("src/main/AndroidManifest.xml").readText()
+        assertTrue(manifest.contains("""android:allowBackup="false""""))
+        assertTrue(manifest.contains("""android:dataExtractionRules="@xml/data_extraction_rules""""))
+    }
+
+    @Test
+    fun `the rules leave out everything`() {
+        assertEquals(everything, exclusions("cloud-backup"))
+        assertEquals(everything, exclusions("device-transfer"))
     }
 }

@@ -118,6 +118,7 @@
 
 ## Data
 - DataStore (Preferences) for settings
+- Android's backup is off (`allowBackup`), and `data_extraction_rules.xml` leaves out everything for a move to a new phone, which some phones do all the same. A new place to store something needs no rule of its own
 - Room only for app-owned data (notification history, reminder cache), never ST chats/cards. DAOs return `Flow`. Always migrate, never `fallbackToDestructiveMigration` in prod
 - A new character the user hasn't saved yet is app-owned data, not a stored card: one file and a copy of its picture in the app's private files (`unsaved-character/`), left out of backups, deleted as soon as the character exists in ST or the user discards it. When only its picture didn't get there, that file stays until New character is opened again
 - Unsaved text in the editors for lorebook entries, memories, Memory Books' prompts and its profiles is kept in the screen's saved state (`EditorDraft`), with what it was typed over, so it survives Android closing the app
