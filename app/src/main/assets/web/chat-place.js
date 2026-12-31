@@ -66,7 +66,10 @@
             if (held) return held.place;
             const element = chat();
             const left = resize || { end: 0, top: 0 };
-            if (!element || element.scrollHeight - element.scrollTop - element.clientHeight - left.end < AT_END_PX) return null;
+            if (!element) return null;
+            const away = element.scrollHeight - element.scrollTop - element.clientHeight;
+            // A chat that got taller at its end stands at its end again: the browser has moved it there by itself.
+            if (away < 2 || away - left.end < AT_END_PX) return null;
             const top = element.getBoundingClientRect().top - left.top;
             const message = Array.prototype.find.call(element.querySelectorAll(C.message), function (candidate) {
                 return candidate.getBoundingClientRect().bottom > top;
