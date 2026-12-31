@@ -1251,7 +1251,7 @@
          * `sceneLines`: "Messages: 120-160 (41 total)" (a 0 reads "?") and "Profile: Name", with
          * translated labels. `previewVersions`: the manifest versions (a version, or a major.minor
          * for its patches) whose preview is the one described here; the app leaves any other
-         * version's pop-up alone. The preview is unchanged in the source from 9.4.0 through 9.6.1.
+         * version's pop-up alone. The preview is unchanged in the source from 9.4.0 through 9.7.0.
          *
          * `summaries`: its consolidation preview, the same kind of pop-up with one `card` per summary
          * (Arc, Chapter …) in `list`. A card's `heading` is "Arc 2" (tier as in `jobs.summaryTitles`, place in the
@@ -1262,14 +1262,14 @@
          * memories no summary took; each is drawn only above 0. Buttons: Finish Review and Save (or
          * Save Entire Batch) `1`, Regenerate Batch `1004`, Cancel `0`. Memory Books cancels the whole
          * review when any card's title or content is empty. Unchanged in the source from 9.4.0
-         * through 9.6.1.
-         * Checked with Memory Books 9.4.0 and 9.6.1 on SillyTavern 1.19.1.
+         * through 9.7.0, which adds eleven kinds of summary above Epic; the app makes none of those.
+         * Checked with Memory Books 9.4.0 and 9.6.1 on SillyTavern 1.19.1, and 9.7.0 on 1.20.2.
          */
         memoryBooks: Object.freeze({
             extensionsModulePath: '/scripts/extensions.js',
             findExtension: 'findExtension',
             getManifest: 'getExtensionManifest',
-            previewVersions: Object.freeze(['9.4', '9.5', '9.6']),
+            previewVersions: Object.freeze(['9.4', '9.5', '9.6', '9.7']),
             folder: 'SillyTavern-MemoryBooks',
             settingsKey: 'STMemoryBooks',
             moduleSettings: 'moduleSettings',
@@ -1306,7 +1306,7 @@
              * as its panel does. `versions`: as `previewVersions`.
              */
             settings: Object.freeze({
-                versions: Object.freeze(['9.4', '9.5', '9.6']),
+                versions: Object.freeze(['9.4', '9.5', '9.6', '9.7']),
                 keys: Object.freeze({
                     reviewMemories: 'showMemoryPreviews',
                     autoMemories: 'autoSummaryEnabled',
@@ -1392,7 +1392,7 @@
              * its original text.
              */
             prompts: Object.freeze({
-                versions: Object.freeze(['9.4', '9.5', '9.6']),
+                versions: Object.freeze(['9.4', '9.5', '9.6', '9.7']),
                 fileName: 'stmb-summary-prompts.json',
                 uploadPath: '/api/files/upload',
                 version: 1,
@@ -1444,7 +1444,7 @@
              * `builtins`: the keys of its own side prompts.
              */
             sidePrompts: Object.freeze({
-                versions: Object.freeze(['9.6']),
+                versions: Object.freeze(['9.6', '9.7']),
                 file: '/user/files/stmb-side-prompts.json',
                 fileName: 'stmb-side-prompts.json',
                 uploadPath: '/api/files/upload',
@@ -1612,7 +1612,7 @@
              * unseen while the app fills them. `toastTitle`: the title of every error toast it shows.
              */
             summary: Object.freeze({
-                versions: Object.freeze(['9.4', '9.5', '9.6']),
+                versions: Object.freeze(['9.4', '9.5', '9.6', '9.7']),
                 menuItem: '#stmb-menu-item',
                 mainMark: '#stmb-profile-select',
                 customButtons: '.popup-controls > .popup-button-custom',
@@ -1651,7 +1651,7 @@
              * `versions`: as `previewVersions`. Checked with Memory Books 9.4.0 and 9.6.1.
              */
             jobs: Object.freeze({
-                versions: Object.freeze(['9.4', '9.5', '9.6']),
+                versions: Object.freeze(['9.4', '9.5', '9.6', '9.7']),
                 rows: '#stmb-jobs-rows',
                 row: '.stmb-jobs-row',
                 title: 'strong',
