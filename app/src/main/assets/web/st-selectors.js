@@ -1172,9 +1172,10 @@
             open: 'dialog[open]',
             /** SillyTavern's own loading overlay is a pop-up too (action-loader.js): nothing to answer in it. */
             loader: '#loader',
-            /** The module's kinds of pop-up (`POPUP_TYPE.TEXT`: something to read) and a pop-up's own. */
+            /** The module's kinds of pop-up (`POPUP_TYPE.TEXT`: something to read, `INPUT`: asks for a text) and a pop-up's own. */
             types: 'POPUP_TYPE',
             textType: 'TEXT',
+            inputType: 'INPUT',
             type: 'type',
             /** The buttons in a pop-up's dialog: those it doesn't have are there with `display: none`. */
             buttons: '.popup-controls .menu_button',

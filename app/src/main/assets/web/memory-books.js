@@ -193,6 +193,11 @@
             reportWaiting();
         }
 
+        /** A memory's or summary's review. */
+        function isPreview(dialog) {
+            return !!dialog.querySelector(P.summaries.list) || !!dialog.querySelector(P.content);
+        }
+
         let lastWaiting = false;
 
         function liveDialogs() {
@@ -208,8 +213,7 @@
             if (starting) return;
             const dialogs = liveDialogs().filter(function (dialog) {
                 if (dialog.querySelector(Q.loader) || dialog.classList.contains(U.driven)) return false;
-                const isPreview = !!dialog.querySelector(P.summaries.list) || !!dialog.querySelector(P.content);
-                return !(isPreview && shown);
+                return !(isPreview(dialog) && shown);
             });
             // Adding the same listener again does nothing.
             dialogs.forEach(function (dialog) { dialog.addEventListener('close', check); });
@@ -2529,7 +2533,14 @@
             onReady: onReady,
             onFullSillyTavern: onFullSillyTavern,
             /** For the other parts (kit.memoryBook()). */
-            memoryBook: { manualBook: manualBook, entryKind: entryKind },
+            memoryBook: {
+                manualBook: manualBook,
+                entryKind: entryKind,
+                /** The app shows [dialog] itself, or fills it in. */
+                ownsPopup: function (dialog) { return isPreview(dialog) || dialog.classList.contains(U.driven); },
+                /** Reads the open pop-ups again after some were put aside or brought back. */
+                checkPopups: function () { if (observer) check(); },
+            },
             busy: async function () { return starting || await memoryBusy(); },
             isWorking: async function () { return starting || await writesChat(); },
             writesChat: writesChat,

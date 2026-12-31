@@ -81,4 +81,18 @@ class PageRepositoryImplTest {
         assertEquals(2, seen.size)
         job.cancel()
     }
+
+    @Test
+    fun `windowLeftOpen emits when the page says so, nothing for other messages`() = runTest {
+        var told = 0
+        val job = launch { repository.windowLeftOpen.collect { told++ } }
+        runCurrent()
+
+        bridge.onRawMessage(readyMessage)
+        bridge.onRawMessage("""{"v":1,"type":"windowLeftOpen"}""")
+        runCurrent()
+
+        assertEquals(1, told)
+        job.cancel()
+    }
 }

@@ -16,6 +16,15 @@
      #PersonaManagement       drawer: persona management
      #right-nav-panel         drawer: character management (list and editor)
      #extensionTopBar         TopInfoBar extension's chat bar (chat name, search, new/rename/delete chat)
+     #movingDivs              floating panels: Author's Note, CFG scale, token probabilities, enlarged pictures
+     #options, #extensionsMenu  the two menus of the input area
+     #character_popup         advanced definitions of a character
+     #shadow_select_chat_popup  list of a character's chats
+     #export_format_popup, #character_context_menu, #sd_dropdown, .ctx-blocker  small menus (export, characters,
+                              image generation, Quick Replies)
+     .select2-container--open, .ui-autocomplete  open lists of a drawer's or panel's fields
+     #stmb-narrator-cast-drawer  Memory Books' floating list of characters (this and the eleven above verified on 1.20.1
+                              and Memory Books 9.7.0)
      #chat .drawer-opener     shortcut buttons inside the chat (welcome screen) that open a hidden drawer
      #sheld                   main column: chat + input; offset by the toolbar's height
      #chat                    message list; .chat_opened while a chat is open, whose ::before is SillyTavern's text for
@@ -77,9 +86,11 @@
      .tt-latest-name          the latest message's name as an element (its ::after is hidden there)
      .mes.last_mes            SillyTavern's mark on the latest message (laid out as card / action line / name)
      dialog.tt-driven         a Memory Books pop-up the app is filling (memory-books.js): never seen
+     dialog.tt-put-aside      a pop-up left open in full SillyTavern (left-open.js): not drawn until it shows there again
      body.tt-edit-guard       a message is edited, or was a second ago: no Regenerate or Continue */
 
-/* Toolbar, its drawers, the TopInfoBar chat bar and the input area: the app provides these natively. */
+/* Toolbar, its drawers, the TopInfoBar chat bar and the input area: the app provides these natively. Menus and
+   floating panels left open in full SillyTavern stay open there and don't cover the chat (pop-ups: left-open.js). */
 body.tt-clean #top-bar,
 body.tt-clean #top-settings-holder,
 body.tt-clean #left-nav-panel,
@@ -92,6 +103,18 @@ body.tt-clean #rm_extensions_block,
 body.tt-clean #PersonaManagement,
 body.tt-clean #right-nav-panel,
 body.tt-clean #extensionTopBar,
+body.tt-clean #movingDivs,
+body.tt-clean #options,
+body.tt-clean #extensionsMenu,
+body.tt-clean #character_popup,
+body.tt-clean #shadow_select_chat_popup,
+body.tt-clean #export_format_popup,
+body.tt-clean #character_context_menu,
+body.tt-clean #sd_dropdown,
+body.tt-clean .ctx-blocker,
+body.tt-clean > .select2-container--open,
+body.tt-clean > .ui-autocomplete,
+body.tt-clean #stmb-narrator-cast-drawer,
 body.tt-clean #chat .drawer-opener,
 body.tt-clean #form_sheld {
     display: none !important;
@@ -1008,6 +1031,10 @@ body.tt-clean #chat .mes.tt-pick-last .mes_block::after {
 
 body.tt-clean #chat .mes.tt-pick-faded .mes_block {
     opacity: 0.45;
+}
+
+dialog.tt-put-aside {
+    display: none !important;
 }
 
 /* A Memory Books pop-up the app opened and is filling itself (Make a summary). */

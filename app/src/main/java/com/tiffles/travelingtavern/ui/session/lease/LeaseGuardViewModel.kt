@@ -7,6 +7,7 @@ import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
 import com.tiffles.travelingtavern.domain.model.session.ParkReason
 import com.tiffles.travelingtavern.domain.repository.LastingSaves
 import com.tiffles.travelingtavern.domain.repository.LeaseRepository
+import com.tiffles.travelingtavern.domain.repository.PageRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.Flow
@@ -60,7 +61,8 @@ private data class OpenWarning(val action: LeaseAction, val status: LeaseStatus)
 @HiltViewModel
 class LeaseGuardViewModel @Inject constructor(
     private val repository: LeaseRepository,
-    saves: LastingSaves
+    saves: LastingSaves,
+    page: PageRepository
 ) : ViewModel() {
 
     private val openWarning = MutableStateFlow<OpenWarning?>(null)
@@ -93,6 +95,9 @@ class LeaseGuardViewModel @Inject constructor(
 
     /** One-shot: a save failed after its editor was left. */
     val saveFailedLater: Flow<Unit> = saves.failedLater
+
+    /** One-shot: full SillyTavern was left with a window open that the user may still need. */
+    val windowLeftOpen: Flow<Unit> = page.windowLeftOpen
 
     /** A scrim or banner button: runs it, or first opens its warning step. */
     fun onAction(action: LeaseAction) {
