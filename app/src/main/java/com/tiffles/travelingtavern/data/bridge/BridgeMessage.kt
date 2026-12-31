@@ -66,14 +66,15 @@ sealed interface BridgeMessage {
     @Serializable
     data class PageStuck(val cause: String? = null) : BridgeMessage
 
-    /** A message was tapped in clean mode. [sendDate] identifies it for the stale check. */
+    /** A message was tapped in clean mode. [sendDate] identifies it for the stale check. [deletesMemory]: Memory Books deletes a memory along with it, without asking. */
     @Serializable
     data class MessageTapped(
         val messageId: Int,
         val sendDate: String,
         val name: String = "",
         val isHidden: Boolean = false,
-        val isPicture: Boolean = false
+        val isPicture: Boolean = false,
+        val deletesMemory: Boolean = false
     ) : BridgeMessage
 
     /**
@@ -979,6 +980,39 @@ sealed interface BridgeMessage {
      */
     @Serializable
     data class MemoryPreviewResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
+
+    /**
+     * Memory Books asks something about [chat] (`memory-questions.js`). [kind]: `needsLorebook` ([manual], [book], and
+     * [start]–[end] when a memory is due), `confirmMemory` ([start]–[end], [isLong], [tokens], [profile]), `suggestSummary`
+     * ([tier], [count]), `progressPending` ([start]–[end], [next]), `rollBackMemories` ([count]) or `rollBackSummaries`
+     * ([titles]). [waits]: its own pop-up waits, unseen, for the answer.
+     */
+    @Serializable
+    data class MemoryQuestion(
+        val id: Int,
+        val chat: MemoryChatDto,
+        val kind: String,
+        val waits: Boolean = false,
+        val manual: Boolean = false,
+        val book: String? = null,
+        val start: Int? = null,
+        val end: Int? = null,
+        val isLong: Boolean = false,
+        val tokens: Int? = null,
+        val profile: String? = null,
+        val tier: Int? = null,
+        val count: Int? = null,
+        val next: Int? = null,
+        val titles: List<String> = emptyList()
+    ) : BridgeMessage
+
+    /** Question [id] is over: answered, closed by Memory Books, or about a chat that isn't open any more. */
+    @Serializable
+    data class MemoryQuestionClosed(val id: Int) : BridgeMessage
+
+    /** The answer to `answerMemoryQuestion`, tagged [requestId]. [error] is `gone`, `busy`, `loading` or `failed`. */
+    @Serializable
+    data class MemoryQuestionResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
 
     /**
      * Memory Books' jobs for the page's open chat [chat] (null when there are none), as its Jobs

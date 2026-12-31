@@ -25,7 +25,7 @@ class MemoryBooksSettingsMapperTest {
 
     private val full = """{"v":1,"type":"memoryBooksSettings","requestId":"s1","ok":true,"checked":true,""" +
         """"settings":{"reviewMemories":true,"autoMemories":false,"autoCount":"tokens","autoMessages":50,"autoTokens":8000,""" +
-        """"reviewSummaries":false,"hide":"last","keepVisible":2,"earlierMemories":3,"maxLength":0,"later":"ignored"},""" +
+        """"reviewSummaries":false,"hide":"last","keepVisible":2,"earlierMemories":3,"maxLength":0,"suggestSummaries":true,"rollBack":false,"later":"ignored"},""" +
         """"profiles":[{"index":0,"key":"k0","name":"Current SillyTavern Settings","api":"current_st","builtin":true,"readOnly":null,"prompt":"summary"},""" +
         """{"index":1,"key":"k1","name":"Main","api":"openrouter","model":"m","temperature":0.7,"prompt":"minimal","readOnly":null},""" +
         """{"index":2,"key":"k2","name":"Manual","api":"full-manual","readOnly":"ownKey"},""" +
@@ -39,7 +39,7 @@ class MemoryBooksSettingsMapperTest {
             MemoryBooksSettings(
                 writable = true, reviewMemories = true, autoMemories = false, autoCount = AutoMemoryCount.Tokens,
                 autoMessages = 50, autoTokens = 8000, reviewSummaries = false, hide = HideAfterMemory.LastMemoryOnly,
-                keepVisible = 2, earlierMemories = 3, maxLength = 0
+                keepVisible = 2, earlierMemories = 3, maxLength = 0, suggestSummaries = true, rollBack = false
             ),
             parse(full).toDomain().settings
         )
@@ -49,13 +49,14 @@ class MemoryBooksSettingsMapperTest {
     fun `a value of the wrong type or out of Memory Books' limits reads as null, an unknown count as messages`() {
         val raw = """{"v":1,"type":"memoryBooksSettings","requestId":"s1","ok":true,"checked":false,""" +
             """"settings":{"reviewMemories":"true","autoMemories":1,"autoCount":"words","autoMessages":4,"autoTokens":"8000",""" +
-            """"hide":"some","keepVisible":51,"earlierMemories":2.5,"maxLength":-1}}"""
+            """"hide":"some","keepVisible":51,"earlierMemories":2.5,"maxLength":-1,"suggestSummaries":"yes"}}"""
         val settings = parse(raw).toDomain().settings
 
         assertEquals(
             MemoryBooksSettings(
                 writable = false, reviewMemories = null, autoMemories = null, autoCount = AutoMemoryCount.Messages, autoMessages = null,
-                autoTokens = null, reviewSummaries = null, hide = null, keepVisible = null, earlierMemories = null, maxLength = null
+                autoTokens = null, reviewSummaries = null, hide = null, keepVisible = null, earlierMemories = null, maxLength = null,
+                suggestSummaries = null, rollBack = null
             ),
             settings
         )

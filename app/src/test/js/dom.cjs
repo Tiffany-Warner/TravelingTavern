@@ -4,7 +4,7 @@
 /** Whether [element] matches one part of a selector, such as `.mes[mesid="3"]`. */
 function matchesPart(element, part) {
     if (part === '*') return true;
-    const pieces = part.match(/^[a-z]+|#[\w-]+|\.[\w-]+|\[[^\]]+\]/gi) || [];
+    const pieces = part.match(/^[a-z]+\d?|#[\w-]+|\.[\w-]+|\[[^\]]+\]/gi) || [];
     if (pieces.join('') !== part) throw new Error('The stand-in page cannot read the selector ' + part);
     return pieces.every((piece) => {
         if (piece[0] === '#') return element.id === piece.slice(1);
@@ -144,7 +144,7 @@ function makeDom() {
 
     /** Adds an element to [parent] (the body), from a selector such as `div#chat` or `button.mes_edit`. */
     function add(selector, parent) {
-        const [, tag, id, classes] = /^([a-z]*)(?:#([\w-]+))?((?:\.[\w-]+)*)$/.exec(selector);
+        const [, tag, id, classes] = /^([a-z]*\d?)(?:#([\w-]+))?((?:\.[\w-]+)*)$/.exec(selector);
         const element = new Element(tag || 'div');
         if (id) element.id = id;
         classes.split('.').filter(Boolean).forEach((name) => element.classList.add(name));

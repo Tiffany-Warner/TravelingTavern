@@ -59,6 +59,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryTitle
 import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryRun
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryRunState
 import com.tiffles.travelingtavern.ui.chat.ChatLorebookViewModel
@@ -67,6 +68,7 @@ import com.tiffles.travelingtavern.ui.chat.components.ChatLorebookSheet
 import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.components.InlineBanner
 import com.tiffles.travelingtavern.ui.memorybooks.memories.components.MemoryCard
+import com.tiffles.travelingtavern.ui.memorybooks.questions.MemoryQuestionHost
 import com.tiffles.travelingtavern.ui.memorybooks.review.MemoryReviewEffect
 import com.tiffles.travelingtavern.ui.memorybooks.review.MemoryReviewEndNotice
 import com.tiffles.travelingtavern.ui.memorybooks.review.ReviewMemoryEnd
@@ -101,7 +103,7 @@ fun MemoriesScreen(
     onOpenFullSillyTavern: () -> Unit,
     onOpenReview: (PendingReview) -> Unit,
     onChooseMessages: () -> Unit,
-    onMakeSummary: (characterId: String, chatFile: String) -> Unit,
+    onMakeSummary: (characterId: String, chatFile: String, kind: SummaryKind?) -> Unit,
     reviewEnd: ReviewMemoryEnd?,
     onReviewEndShown: () -> Unit,
     viewModel: MemoriesViewModel = hiltViewModel(),
@@ -115,6 +117,7 @@ fun MemoriesScreen(
     LaunchedEffect(memoryReviewViewModel) { memoryReviewViewModel.onChatShown(true) }
     MemoryReviewEffect(memoryReviewViewModel, onOpenReview)
     MemoryReviewEndNotice(reviewEnd, snackbar, onReviewEndShown)
+    MemoryQuestionHost(isShown = true, snackbar, onChooseMessages, onMakeSummary)
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             val message = when (event) {
@@ -139,7 +142,7 @@ fun MemoriesScreen(
             onOpenFullSillyTavern = onOpenFullSillyTavern,
             onMakeMemory = viewModel::makeMemory,
             onChooseMessages = onChooseMessages,
-            onMakeSummary = { onMakeSummary(viewModel.characterId, viewModel.chatFile) },
+            onMakeSummary = { onMakeSummary(viewModel.characterId, viewModel.chatFile, null) },
             // Memories lies over its chat.
             onOpenChat = onBack,
             onDismissSummaryRun = viewModel::dismissSummaryRun,

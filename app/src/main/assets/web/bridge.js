@@ -3188,6 +3188,7 @@
             name: String(message[S.message.name] || ''),
             isHidden: isHidden,
             isPicture: isPicture(message),
+            deletesMemory: parts.some(function (part) { return !!part.deletesMemory && part.deletesMemory(id); }),
         };
     }
 
@@ -5307,9 +5308,9 @@
         return isSillyTavernBusy(ctx) || replySettling || chatSavePending() || !!(scriptExports && scriptExports[S.isSendPress]);
     }
 
-    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, delete-chat-lorebook.js, app-prompts.js, scene.js, voice.js with voice-words.js, voice-own.js, voice-fix.js, voice-services.js and voice-to-text.js, picture-services.js, pictures.js with picture-request.js, picture-routes.js, picture-maker.js, picture-own.js, picture-view.js, picture-offer.js and picture-ask.js, gallery.js, expressions.js, emotions.js, real-time.js, presets.js, visual-novel.js, left-open.js), injected before
+    // ---- Parts: other bridge scripts (memory-books.js, memory-questions.js, character-draft.js, character-import.js, continue-chat.js, delete-chat-lorebook.js, app-prompts.js, scene.js, voice.js with voice-words.js, voice-own.js, voice-fix.js, voice-services.js and voice-to-text.js, picture-services.js, pictures.js with picture-request.js, picture-routes.js, picture-maker.js, picture-own.js, picture-view.js, picture-offer.js and picture-ask.js, gallery.js, expressions.js, emotions.js, real-time.js, presets.js, visual-novel.js, left-open.js), injected before
     // this one, each push a factory to window.__ttBridgeParts. Each is called once with the kit and returns
-    // `{ actions, onReady, busy?, isWorking?, onChange?, onFullSillyTavern?, onLeftFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate?, writesChat?, onAppHidden?, voiceNotes?, replies?, beforeDelete?, busyWith?, isAskingQuietly?, isPicture?, onTapped?, drafts?, pictureProfiles?, chatPictures?, expressionPictures?, onPlaceKept? }`: its actions join window.__ttBridge
+    // `{ actions, onReady, busy?, isWorking?, onChange?, onFullSillyTavern?, onLeftFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate?, writesChat?, onAppHidden?, voiceNotes?, replies?, beforeDelete?, busyWith?, isAskingQuietly?, isPicture?, onTapped?, drafts?, pictureProfiles?, chatPictures?, expressionPictures?, onPlaceKept?, deletesMemory? }`: its actions join window.__ttBridge
     // (a name this file already uses keeps this file's action), onReady(ctx) runs each time SillyTavern
     // reports ready, busy() / onChange(fn) hold a page reload while the part is in the middle of
     // something, onFullSillyTavern() runs when the user opens full SillyTavern, onLeftFullSillyTavern() when they leave it, memoryBook is what
@@ -5322,7 +5323,7 @@
     // part asks the model for something that is no reply; isPicture, chatPictures, drafts and pictureProfiles are what pictures.js, character-draft.js and
     // picture-services.js let the others use, expressionPictures is what expressions.js does after a rename, and onTapped(message) returns true for a message whose tap the part has dealt with.
     // chatPlace is what chat-place.js lets bridge.js use: whether the chat is as saved, and the message being read.
-    // onPlaceKept() runs after keepReadingPlace.
+    // onPlaceKept() runs after keepReadingPlace. deletesMemory(id) tells that deleting that message also deletes a memory, without a question.
 
     /**
      * Lorebook [name]'s data to be changed, read fresh from the server; null when there is no such lorebook. Throws when it
@@ -5414,6 +5415,11 @@
     const partKit = Object.freeze({
         post: post, postError: postError, context: context, openChat: openChatRef,
         memoryBooksOn: memoryBooksOn, memoryBooksVersion: memoryBooksVersion, translate: translateText,
+        /** SillyTavern's `translate(text, key)` itself, for a part that can't wait for each text. */
+        translator: function () { return i18nApi().then(function (module) { return module[A.translate]; }); },
+        /** () → the names of the lorebooks the page knows at that moment. */
+        lorebookLister: function () { return worldInfo().then(function (wi) { return function () { return lorebookNames(wi); }; }); },
+        learnLorebook: learnLorebook,
         readLorebook: readLorebook, popupModule: popupModule, scriptModule: scriptModule,
         modelConnected: isModelConnected, replyRunning: isReplyRunning, refusesReply: refusesReply, postJson: postJson, whileAsking: whileAsking,
         /** Reads the characters from the server again and sends them to the app. */

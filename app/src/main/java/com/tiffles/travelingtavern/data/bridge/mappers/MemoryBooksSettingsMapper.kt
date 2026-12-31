@@ -65,7 +65,9 @@ private fun settingsOf(raw: JsonObject, writable: Boolean) = MemoryBooksSettings
     },
     keepVisible = raw.number("keepVisible", MemoryBooksLimits.KEEP_VISIBLE),
     earlierMemories = raw.number("earlierMemories", MemoryBooksLimits.EARLIER_MEMORIES),
-    maxLength = raw.number("maxLength", MemoryBooksLimits.MAX_LENGTH)
+    maxLength = raw.number("maxLength", MemoryBooksLimits.MAX_LENGTH),
+    suggestSummaries = raw.flag("suggestSummaries"),
+    rollBack = raw.flag("rollBack")
 )
 
 private fun JsonObject.primitive(name: String): JsonPrimitive? = this[name] as? JsonPrimitive
@@ -126,6 +128,8 @@ internal fun MemoryBooksSettingChange.toPage(): Pair<String, JsonPrimitive> = wh
     is MemoryBooksSettingChange.AutoMessages -> "autoMessages" to JsonPrimitive(messages)
     is MemoryBooksSettingChange.AutoTokens -> "autoTokens" to JsonPrimitive(tokens)
     is MemoryBooksSettingChange.ReviewSummaries -> "reviewSummaries" to JsonPrimitive(on)
+    is MemoryBooksSettingChange.SuggestSummaries -> "suggestSummaries" to JsonPrimitive(on)
+    is MemoryBooksSettingChange.RollBack -> "rollBack" to JsonPrimitive(on)
     is MemoryBooksSettingChange.Hide -> "hide" to JsonPrimitive(
         when (hide) {
             HideAfterMemory.Nothing -> MemoryBooksValues.HIDE_NONE

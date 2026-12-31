@@ -7,10 +7,12 @@ import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.bridge.MemoryChatDto
 import com.tiffles.travelingtavern.data.bridge.MemoryJobDto
 import com.tiffles.travelingtavern.data.bridge.mappers.toDomain
+import com.tiffles.travelingtavern.data.bridge.mappers.toPage
 import com.tiffles.travelingtavern.data.bridge.sendAndAwait
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.di.ApplicationScope
 import com.tiffles.travelingtavern.domain.model.chats.OpenChat
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryAnswer
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksAvailability
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksDisplay
@@ -22,6 +24,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobState
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreview
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreviewAnswer
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryQuestion
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryScene
 import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryCard
@@ -117,6 +120,28 @@ class MemoryBooksRepositoryImpl @Inject constructor(
             it is BridgeMessage.MemoryPreviewResult && it.requestId == requestId
         } as? BridgeMessage.MemoryPreviewResult
         return outcome("Preview answer", ok = reply?.ok, error = reply?.error)
+    }
+
+    /** A question as the page asked it, with the app-wide [id] of its [question]. */
+    private class NumberedQuestion(val pageId: Int, val question: MemoryQuestion)
+
+    private val numberedQuestion: StateFlow<NumberedQuestion?> = bridge.memoryQuestion
+        .map { page -> page?.toDomain(nextId.incrementAndGet())?.let { NumberedQuestion(page.id, it) } }
+        .stateIn(scope, SharingStarted.Eagerly, null)
+
+    override val question: StateFlow<MemoryQuestion?> =
+        combine(numberedQuestion, lease.status) { current, status -> current?.question?.takeIf { status !is LeaseStatus.Parked } }
+            .stateIn(scope, SharingStarted.Eagerly, null)
+
+    override suspend fun answerQuestion(id: Long, answer: MemoryAnswer): Result<Unit> {
+        val current = numberedQuestion.value?.takeIf { it.question.id == id && question.value?.id == id } ?: return failure(MemoryBooksFailure.Gone)
+        val requestId = "mbq${nextRequestId.incrementAndGet()}"
+        val limit = if (answer == MemoryAnswer.MoveOn || answer == MemoryAnswer.KeepPlace) PROGRESS_TIMEOUT else QUESTION_TIMEOUT
+        val send = suspend { client.answerMemoryQuestion(requestId, current.pageId, answer.toPage(), (answer as? MemoryAnswer.Lorebook)?.name) }
+        val reply = awaitReply(send, limit) {
+            it is BridgeMessage.MemoryQuestionResult && it.requestId == requestId
+        } as? BridgeMessage.MemoryQuestionResult
+        return outcome("Memory question", ok = reply?.ok, error = reply?.error)
     }
 
     override val jobs: StateFlow<List<MemoryJob>> =
@@ -268,6 +293,7 @@ class MemoryBooksRepositoryImpl @Inject constructor(
         ok == true -> Result.success(Unit)
         error == ERROR_GONE -> failure(MemoryBooksFailure.Gone)
         error == ERROR_MISMATCH -> failure(MemoryBooksFailure.Changed)
+        error == ERROR_BUSY -> failure(MemoryBooksFailure.Busy)
         error == ERROR_LOADING -> failure(MemoryBooksFailure.ChatLoading)
         else -> {
             Log.w(TAG, "$what failed: ${error ?: "no answer"}")
@@ -353,6 +379,7 @@ class MemoryBooksRepositoryImpl @Inject constructor(
         private const val ACTION_RETRY = "retry"
         private const val ERROR_GONE = "gone"
         private const val ERROR_MISMATCH = "mismatch"
+        private const val ERROR_BUSY = "busy"
         private const val ERROR_LOADING = "loading"
         private const val ERROR_NOT_OPEN = "notOpen"
         private const val ERROR_NOT_FOUND = "notFound"
@@ -361,5 +388,11 @@ class MemoryBooksRepositoryImpl @Inject constructor(
         private const val STATE_FAILED = "failed"
         private const val KIND_MEMORY = "memory"
         val ACTION_TIMEOUT = 10.seconds
+
+        /** The page saves the chat for some answers, and waits until Memory Books is done with the question. */
+        val QUESTION_TIMEOUT = 25.seconds
+
+        /** Memory Books checks the memory and the chat before it moves on: the page waits up to 40 s for it. */
+        val PROGRESS_TIMEOUT = 60.seconds
     }
 }

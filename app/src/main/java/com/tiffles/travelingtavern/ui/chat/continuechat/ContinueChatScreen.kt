@@ -45,6 +45,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
 import com.tiffles.travelingtavern.ui.chat.ChatLorebookViewModel
 import com.tiffles.travelingtavern.ui.chat.ChatMemoryReviewViewModel
 import com.tiffles.travelingtavern.ui.chat.components.ChatLorebookSheet
@@ -58,6 +59,7 @@ import com.tiffles.travelingtavern.ui.components.TextWithInfo
 import com.tiffles.travelingtavern.ui.components.boldStart
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDialog
 import com.tiffles.travelingtavern.ui.components.dialogs.DiscardChangesDialog
+import com.tiffles.travelingtavern.ui.memorybooks.questions.MemoryQuestionHost
 import com.tiffles.travelingtavern.ui.memorybooks.review.MemoryReviewEffect
 import com.tiffles.travelingtavern.ui.memorybooks.review.MemoryReviewEndNotice
 import com.tiffles.travelingtavern.ui.memorybooks.review.ReviewMemoryEnd
@@ -91,6 +93,7 @@ fun ContinueChatScreen(
     onOpenChat: (characterId: String, chatFile: String) -> Unit,
     onOpenReview: (PendingReview) -> Unit,
     onOpenFullSillyTavern: () -> Unit,
+    onMakeSummary: (characterId: String, chatFile: String, kind: SummaryKind?) -> Unit,
     reviewEnd: ReviewMemoryEnd?,
     onReviewEndShown: () -> Unit,
     viewModel: ContinueChatViewModel = hiltViewModel(),
@@ -119,6 +122,7 @@ fun ContinueChatScreen(
     val snackbar = remember { SnackbarHostState() }
     MemoryReviewEffect(memoryReviewViewModel, onOpenReview)
     MemoryReviewEndNotice(reviewEnd, snackbar, onReviewEndShown)
+    MemoryQuestionHost(isShown = !uiState.isStarting, snackbar, onChooseMessages = null, onMakeSummary = onMakeSummary)
     BackHandler(onBack = viewModel::onBack)
     ContinueChatContent(
         uiState = uiState,

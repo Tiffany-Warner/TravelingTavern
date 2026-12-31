@@ -442,7 +442,7 @@ function makeSillyTavern(clock, server, events, dom) {
     };
 
     Object.assign(st, {
-        pressed: [], draw, clear, saveChat, module, commands,
+        pressed: [], draw, clear, saveChat, module, commands, extensionSettings: {},
         modules: {
             '/script.js': script, '/scripts/world-info.js': module,
             '/scripts/utils.js': { getSanitizedFilename: async (name) => name.replace(/[/:*?"<>|]/g, ''), equalsIgnoreCaseAndAccents: (a, b) => a.toLowerCase() === b.toLowerCase() },
@@ -463,7 +463,7 @@ function makeSillyTavern(clock, server, events, dom) {
         context: () => ({
             eventSource: events, event_types: new Proxy({}, { get: (_, name) => name }),
             characters: st.characters, characterId: st.characterId, chat, chatMetadata: st.chatMetadata, groupId: null, name2: open() ? open().name : '',
-            onlineStatus: st.onlineStatus, mainApi: st.mainApi, menuType: st.menuType, swipe, extensionSettings: {}, powerUserSettings: st.personas,
+            onlineStatus: st.onlineStatus, mainApi: st.mainApi, menuType: st.menuType, swipe, extensionSettings: st.extensionSettings, powerUserSettings: st.personas,
             constants: { unset: '__unset__' }, SlashCommandParser: { commands },
             getThumbnailUrl: (type, file) => `/thumbnail?type=${type}&file=${file}`,
             getRequestHeaders: () => ({}), getCurrentChatId: () => (open() ? open().chat : undefined),

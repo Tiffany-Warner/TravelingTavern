@@ -57,8 +57,14 @@ class MakeSummaryViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel() = MakeSummaryViewModel(
-        SavedStateHandle(mapOf(Routes.FullScreen.MakeSummary.ARG_CHARACTER_ID to "Mara.png", Routes.FullScreen.MakeSummary.ARG_CHAT_FILE to "Mara - 1")),
+    private fun viewModel(kind: String? = null) = MakeSummaryViewModel(
+        SavedStateHandle(
+            mapOf(
+                Routes.FullScreen.MakeSummary.ARG_CHARACTER_ID to "Mara.png",
+                Routes.FullScreen.MakeSummary.ARG_CHAT_FILE to "Mara - 1",
+                Routes.FullScreen.MakeSummary.ARG_KIND to kind
+            )
+        ),
         summaries, memoryBooks, settings, characters, chat
     )
 
@@ -105,6 +111,14 @@ class MakeSummaryViewModelTest {
             assertEquals(kind, request.kind)
             assertEquals(listOf(2, 3), request.entries.map { it.uid })
         }
+    }
+
+    @Test
+    fun `the kind it was opened for is picked at first, an Arc without one`() = runTest(dispatcher) {
+        summaries.sources = summarySources(listOf(summarySource(1), summarySource(2, SummaryKind.Arc)))
+        assertEquals(SummaryKind.Chapter, viewModel(kind = "Chapter").ready().selected)
+        assertEquals(SummaryKind.Arc, viewModel().ready().selected)
+        assertEquals(SummaryKind.Arc, viewModel(kind = "Unheard of").ready().selected)
     }
 
     @Test

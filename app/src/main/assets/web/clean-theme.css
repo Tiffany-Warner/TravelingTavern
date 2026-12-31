@@ -86,6 +86,7 @@
      .tt-latest-name          the latest message's name as an element (its ::after is hidden there)
      .mes.last_mes            SillyTavern's mark on the latest message (laid out as card / action line / name)
      dialog.tt-driven         a Memory Books pop-up the app is filling (memory-books.js): never seen
+     dialog.tt-asked          a Memory Books pop-up whose question the app asks (memory-questions.js): never seen
      dialog.tt-put-aside      a pop-up left open in full SillyTavern (left-open.js): not drawn until it shows there again
      body.tt-edit-guard       a message is edited, or was a second ago: no Regenerate or Continue */
 
@@ -1037,9 +1038,11 @@ dialog.tt-put-aside {
     display: none !important;
 }
 
-/* A Memory Books pop-up the app opened and is filling itself (Make a summary). */
+/* A Memory Books pop-up the app opened and is filling itself (Make a summary), or whose question it asks in a sheet of its own. */
 body.tt-clean dialog.tt-driven,
-body.tt-clean dialog.tt-driven::backdrop {
+body.tt-clean dialog.tt-driven::backdrop,
+body.tt-clean dialog.tt-asked,
+body.tt-clean dialog.tt-asked::backdrop {
     opacity: 0 !important;
     pointer-events: none !important;
 }

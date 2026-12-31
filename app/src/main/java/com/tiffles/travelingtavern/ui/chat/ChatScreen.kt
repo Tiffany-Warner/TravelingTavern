@@ -78,6 +78,7 @@ import com.tiffles.travelingtavern.domain.model.chats.StuckPage
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.apiconnections.ModelBanner
 import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
 import com.tiffles.travelingtavern.ui.chat.components.ChatInputBar
 import com.tiffles.travelingtavern.ui.chat.components.ChatLorebookSheet
 import com.tiffles.travelingtavern.ui.characters.pictures.CharacterPicturesViewModel
@@ -133,6 +134,7 @@ import com.tiffles.travelingtavern.ui.memorybooks.jobs.MemoryJobNotice
 import com.tiffles.travelingtavern.ui.memorybooks.jobs.MemoryJobsAction
 import com.tiffles.travelingtavern.ui.memorybooks.jobs.MemoryJobsViewModel
 import com.tiffles.travelingtavern.ui.memorybooks.jobs.components.MemoryJobNoticeBanner
+import com.tiffles.travelingtavern.ui.memorybooks.questions.MemoryQuestionHost
 import com.tiffles.travelingtavern.ui.memorybooks.review.MemoryReviewEffect
 import com.tiffles.travelingtavern.ui.memorybooks.review.MemoryReviewEndNotice
 import com.tiffles.travelingtavern.ui.memorybooks.review.ReviewMemoryEnd
@@ -206,6 +208,7 @@ fun ChatScreen(
     onOpenReview: (PendingReview) -> Unit,
     onOpenChat: (characterId: String, chatFile: String) -> Unit,
     onOpenMemories: (characterId: String, chatFile: String) -> Unit,
+    onMakeSummary: (characterId: String, chatFile: String, kind: SummaryKind?) -> Unit,
     onContinueInNewChat: (characterId: String, chatFile: String) -> Unit,
     onOpenChatDisplay: (characterId: String) -> Unit,
     onOpenExpressions: (characterId: String) -> Unit,
@@ -315,6 +318,7 @@ fun ChatScreen(
     val firstLabel = stringResource(R.string.choose_messages_first)
     val lastLabel = stringResource(R.string.choose_messages_last)
     val beginPicking = { viewModel.followedChatFile?.let { pickViewModel.start(it, firstLabel, lastLabel) } }
+    MemoryQuestionHost(isShown = chatShown && picking == null, snackbarHostState, onChooseMessages = { beginPicking() }, onMakeSummary = onMakeSummary)
     ChooseMessagesEffects(pickViewModel, snackbarHostState, startPicking && chatShown, onStart = { beginPicking(); onStartPickingTaken() })
     if (scene.isOpen) {
         SceneSheet(
@@ -816,7 +820,10 @@ private fun ChatConfirmationSheet(confirmation: ChatConfirmation, lorebookChoice
         )
         is ChatConfirmation.DeleteMessage -> ConfirmDeleteSheet(
             title = stringResource(R.string.chat_delete_message_title),
-            message = stringResource(R.string.chat_delete_message_text),
+            message = listOfNotNull(
+                stringResource(R.string.chat_delete_message_text),
+                stringResource(R.string.chat_delete_message_memory).takeIf { confirmation.message.deletesMemory }
+            ).joinToString("\n\n"),
             onConfirm = actions.onConfirm,
             onDismiss = actions.onConfirmationDismissed
         )

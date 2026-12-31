@@ -45,8 +45,9 @@ fun CreateLorebookSheet(
     }
 }
 
+/** The sheet's content, for a sheet that has other steps too. */
 @Composable
-private fun CreateLorebookForm(
+fun CreateLorebookForm(
     state: CreateLorebookState,
     onNameChange: (String) -> Unit,
     onCreate: () -> Unit

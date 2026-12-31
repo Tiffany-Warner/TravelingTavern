@@ -13,13 +13,15 @@ fun OpenChat.isAnotherThan(chat: ChatRef): Boolean =
 /**
  * A message the user tapped in the chat. [messageId] is its index in the chat and [sendDate]
  * SillyTavern's `send_date`, which together detect a message that changed meanwhile. [isPicture]: it holds pictures the app made.
+ * [deletesMemory]: when it is deleted, Memory Books deletes the memory it is part of too, without asking.
  */
 data class TappedMessage(
     val messageId: Int,
     val sendDate: String,
     val senderName: String,
     val isHidden: Boolean,
-    val isPicture: Boolean = false
+    val isPicture: Boolean = false,
+    val deletesMemory: Boolean = false
 )
 
 /** What SillyTavern's impersonate (Write for me) wrote as the user, for [chat]. */

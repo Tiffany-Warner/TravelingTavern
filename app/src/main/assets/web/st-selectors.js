@@ -1180,6 +1180,7 @@
             /** The buttons in a pop-up's dialog: those it doesn't have are there with `display: none`. */
             buttons: '.popup-controls .menu_button',
             okButton: '.popup-button-ok',
+            cancelButton: '.popup-button-cancel',
             /** () does what a tap on OK does. */
             pressOk: 'completeAffirmative',
         }),
@@ -1304,7 +1305,9 @@
              * memories 0–7, max length 0 or more (0: SillyTavern's own). `autoCount` is `messages`
              * or `tokens` (anything else reads as messages). `hide` is one of `hideModes`; without it
              * the old switches `hideLegacyAll` / `hideLegacyLast` decide, and a write removes them,
-             * as its panel does. `versions`: as `previewVersions`.
+             * as its panel does. `suggestSummaries`: it asks once there are enough memories for an Arc (or for
+             * the kinds picked in its panel). `rollBack`: after messages were deleted it also deletes their
+             * memories; for the newest messages without a question. `versions`: as `previewVersions`.
              */
             settings: Object.freeze({
                 versions: Object.freeze(['9.4', '9.5', '9.6', '9.7']),
@@ -1319,8 +1322,10 @@
                     keepVisible: 'unhiddenEntriesCount',
                     earlierMemories: 'defaultMemoryCount',
                     maxLength: 'maxTokens',
+                    suggestSummaries: 'autoConsolidationPromptEnabled',
+                    rollBack: 'autoRollbackEnabled',
                 }),
-                switches: Object.freeze(['reviewMemories', 'autoMemories', 'reviewSummaries']),
+                switches: Object.freeze(['reviewMemories', 'autoMemories', 'reviewSummaries', 'suggestSummaries', 'rollBack']),
                 numbers: Object.freeze({
                     autoMessages: Object.freeze([5, 200]),
                     autoTokens: Object.freeze([1, 1000000]),
@@ -1635,6 +1640,62 @@
                 defaultMinimum: 5,
                 driven: 'tt-driven',
                 toastTitle: 'STMemoryBooks',
+            }),
+            /**
+             * The questions it asks in pop-ups of its own (memory-questions.js), checked in the source of 9.7.0. `asked`: the
+             * app's own class (clean-theme.css) on one the app asks itself. Each is known by its `title`, one of `titles`
+             * ([fallback, key] pairs), or by what is in it:
+             * - Lorebook missing: Cancel (no OK) ends what needed the lorebook, and an automatic memory asks again after the next
+             *   reply. In manual mode an automatic memory without a lorebook has a pop-up of its own, with `postpone` (a select of
+             *   10 to 50 messages) that its Cancel obeys. `retry`: a line only an automatic memory's has (manual mode's look the same).
+             *   Automatic memories, in either mode, wait until the chat has `nextPrompt` messages (chatMetadata); they leave out the
+             *   newest `buffer` messages (moduleSettings, 0–50).
+             * - Create Memory: `scene` holds "Start: Message #12 (…)" … and ends in the estimated tokens; `scenePrompt` tells it from
+             *   other pop-ups. `warning` is there when it is over the token limit; `profile` the profile's name. OK makes it.
+             * - Consolidation Available: `suggested` (chatMetadata) is "tier:count", set right before it opens. Cancel means later.
+             * - Pending progress: no title, one row per chat (`rowKey` its key) with Apply and Discard, in that order, when that chat
+             *   is open; the row goes once it is done. Its records are in the extension's settings (`key`, `records`): `end`, the last
+             *   message, and in `origin` where the memories ended before (`before`, null for none). Discard asks once more (`discard`).
+             * - Rollback scope: `rollBackBody` with the numbers in it; `all` and `affected` are its two buttons, Cancel keeps everything.
+             *   Asked only when messages in the middle were deleted. With `deletesMemories` (moduleSettings) off nothing is deleted.
+             * - Dependent consolidations: a list item per summary, "title — lorebook (tier 1)". OK deletes them and the memories, Cancel nothing.
+             */
+            questions: Object.freeze({
+                versions: Object.freeze(['9.6', '9.7']),
+                asked: 'tt-asked',
+                title: 'h3, h4',
+                titles: Object.freeze({
+                    lorebook: Object.freeze(['Memory Lorebook Missing', 'STMemoryBooks_MemoryLorebookMissingTitle']),
+                    summary: Object.freeze(['Consolidation Available', 'STMemoryBooks_AutoConsolidationPrompt_Title']),
+                    rollBack: Object.freeze(['Choose memory rollback scope', 'STMemoryBooks_AutoRollback_ScopeTitle']),
+                    rollBackSummaries: Object.freeze(['Delete dependent consolidations?', 'STMemoryBooks_AutoRollback_ConsolidationTitle']),
+                    discard: Object.freeze(['Discard pending update', 'STMemoryBooks_Progress_Discard']),
+                }),
+                postpone: '#stmb-postpone-messages',
+                retry: Object.freeze(['After selecting a lorebook, try again.', 'STMemoryBooks_AutoSummaryRetryAfterSelection']),
+                nextPrompt: 'autoSummaryNextPromptAt',
+                putOffBy: 20,
+                buffer: 'autoSummaryBuffer',
+                scene: '#stmb-scene-block',
+                scenePrompt: '#stmb-summary-prompt',
+                warning: '.info-block.warning',
+                profile: 'h5 .success',
+                suggested: 'autoConsolidationLastPromptKey',
+                progress: Object.freeze({
+                    status: 'p[role="status"]',
+                    rowKey: 'data-chat-key',
+                    key: 'pendingProgress',
+                    records: 'records',
+                    chatKey: 'chatKey',
+                    end: 'end',
+                    origin: 'origin',
+                    before: 'highest',
+                }),
+                rollBackBody: Object.freeze(['Deleting {{count}} message(s) from the middle of the chat affects {{memories}} Memory entry or entries.', 'STMemoryBooks_AutoRollback_ScopeBody']),
+                all: '.popup-controls [data-result="1001"]',
+                affected: '.popup-controls [data-result="1002"]',
+                rows: 'ul li',
+                deletesMemories: 'autoRollbackDeleteLastMemory',
             }),
             /**
              * Its Jobs drawer (only while SillyTavern's Top Info Bar is there; without it Memory

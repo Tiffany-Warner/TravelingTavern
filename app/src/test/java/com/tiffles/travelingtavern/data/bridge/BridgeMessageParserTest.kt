@@ -685,11 +685,11 @@ class BridgeMessageParserTest {
         assertEquals(
             BridgeMessage.MessageTapped(
                 messageId = 4, sendDate = "2026-11-19T15:04:00.000Z", name = "Seraphina",
-                isHidden = false
+                isHidden = false, deletesMemory = true
             ),
             parse(
                 """{"v":1,"type":"messageTapped","messageId":4,"sendDate":"2026-11-19T15:04:00.000Z","name":"Seraphina",
-                "isHidden":false}"""
+                "isHidden":false,"deletesMemory":true}"""
             )
         )
         assertEquals(

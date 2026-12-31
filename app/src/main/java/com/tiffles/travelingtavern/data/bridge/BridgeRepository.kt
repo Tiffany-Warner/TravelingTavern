@@ -53,6 +53,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     private val _openChat = MutableStateFlow<ChatRef?>(null)
     private val _mindRead = MutableStateFlow<ChatMindRead?>(null)
     private val _memoryPreview = MutableStateFlow<BridgeMessage.Preview?>(null)
+    private val _memoryQuestion = MutableStateFlow<BridgeMessage.MemoryQuestion?>(null)
     private val _memoryJobs = MutableStateFlow<BridgeMessage.MemoryJobs?>(null)
     private val _popupWaiting = MutableStateFlow(false)
     private val _memoryBooksOn = MutableStateFlow(false)
@@ -125,6 +126,9 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
     /** Memory Books' preview open in the page (null for none); null again on every reload. */
     val memoryPreview: StateFlow<BridgeMessage.Preview?> = _memoryPreview.asStateFlow()
 
+    /** What Memory Books asks about the open chat (null for nothing); null again on every reload. */
+    val memoryQuestion: StateFlow<BridgeMessage.MemoryQuestion?> = _memoryQuestion.asStateFlow()
+
     /** Memory Books' jobs for the page's open chat, as last reported (null for none yet); null again on every reload. */
     val memoryJobs: StateFlow<BridgeMessage.MemoryJobs?> = _memoryJobs.asStateFlow()
 
@@ -178,6 +182,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         _openChat.value = null
         _mindRead.value = null
         _memoryPreview.value = null
+        _memoryQuestion.value = null
         _memoryJobs.value = null
         _popupWaiting.value = false
         _memoryBooksOn.value = false
@@ -231,6 +236,8 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.Error -> Log.w(TAG, "Bridge reported an error")
             is BridgeMessage.Preview -> _memoryPreview.value = message
             is BridgeMessage.MemoryPreviewClosed -> _memoryPreview.update { if (it?.id == message.id) null else it }
+            is BridgeMessage.MemoryQuestion -> _memoryQuestion.value = message
+            is BridgeMessage.MemoryQuestionClosed -> _memoryQuestion.update { if (it?.id == message.id) null else it }
             is BridgeMessage.MemoryJobs -> _memoryJobs.value = message
             is BridgeMessage.PopupWaiting -> _popupWaiting.value = message.waiting
             is BridgeMessage.MemoryBooksState -> {
@@ -266,7 +273,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
             is BridgeMessage.ApiConnectResult, is BridgeMessage.ApiResult, is BridgeMessage.ApiModels,
             is BridgeMessage.ChatPlace, is BridgeMessage.MessageTapped, is BridgeMessage.LatestActionTapped,
             is BridgeMessage.ChatResult, is BridgeMessage.ImpersonateReady,
-            is BridgeMessage.MemoryPreviewResult, is BridgeMessage.MemoryJobResult, is BridgeMessage.MemoryCommandOver,
+            is BridgeMessage.MemoryPreviewResult, is BridgeMessage.MemoryQuestionResult, is BridgeMessage.MemoryJobResult, is BridgeMessage.MemoryCommandOver,
             is BridgeMessage.MemoryBookChanged, is BridgeMessage.MemoryBook, is BridgeMessage.MessagePicked, is BridgeMessage.ChatDisplay,
             is BridgeMessage.MemoryBooksSettings, is BridgeMessage.MemoryPrompts, is BridgeMessage.SidePrompts,
             is BridgeMessage.SummarySources, is BridgeMessage.SummaryStarted, is BridgeMessage.SummaryFailed,
@@ -353,6 +360,10 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.SummaryPreview -> "summaryPreview $id choices=$choices saved=$saved leftOver=$leftOver (${cards.size})"
         is BridgeMessage.MemoryPreviewClosed -> "memoryPreviewClosed $id"
         is BridgeMessage.MemoryPreviewResult -> if (ok) "memoryPreviewResult ok" else "memoryPreviewResult ${error.orEmpty()}"
+        // No names or titles.
+        is BridgeMessage.MemoryQuestion -> "memoryQuestion $id $kind"
+        is BridgeMessage.MemoryQuestionClosed -> "memoryQuestionClosed $id"
+        is BridgeMessage.MemoryQuestionResult -> if (ok) "memoryQuestionResult ok" else "memoryQuestionResult ${error.orEmpty()}"
         is BridgeMessage.MemoryJobs -> "memoryJobs (${jobs.size})"
         is BridgeMessage.MemoryJobResult -> if (ok) "memoryJobResult ok" else "memoryJobResult ${error.orEmpty()}"
         is BridgeMessage.MemoryBooksState -> "memoryBooksState $on"

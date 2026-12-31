@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.ui.navigation
 
 import android.net.Uri
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
 
 /** All navigation routes. Screens never build route strings themselves. */
 object Routes {
@@ -242,13 +243,18 @@ object Routes {
             fun create(inChat: Boolean): String = "real-time/cities/$inChat"
         }
 
-        /** Make a summary, from Memories: of character [ARG_CHARACTER_ID]'s chat [ARG_CHAT_FILE] (both URL-encoded). */
+        /**
+         * Make a summary, from Memories: of character [ARG_CHARACTER_ID]'s chat [ARG_CHAT_FILE] (both URL-encoded).
+         * [ARG_KIND]: the name of the kind picked at first, an Arc without it.
+         */
         object MakeSummary {
             const val ARG_CHARACTER_ID = "characterId"
             const val ARG_CHAT_FILE = "chatFile"
-            const val ROUTE = "memories/summary/{$ARG_CHARACTER_ID}/{$ARG_CHAT_FILE}"
+            const val ARG_KIND = "kind"
+            const val ROUTE = "memories/summary/{$ARG_CHARACTER_ID}/{$ARG_CHAT_FILE}?$ARG_KIND={$ARG_KIND}"
 
-            fun create(characterId: String, chatFile: String): String = "memories/summary/${Uri.encode(characterId)}/${Uri.encode(chatFile)}"
+            fun create(characterId: String, chatFile: String, kind: SummaryKind? = null): String =
+                "memories/summary/${Uri.encode(characterId)}/${Uri.encode(chatFile)}" + kind?.let { "?$ARG_KIND=${it.name}" }.orEmpty()
         }
 
         /** One Memory Books entry [ARG_UID] in lorebook [ARG_BOOK], from Memories. */

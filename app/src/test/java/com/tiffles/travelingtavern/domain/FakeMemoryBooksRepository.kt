@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.domain
 
 import com.tiffles.travelingtavern.domain.model.chats.OpenChat
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryAnswer
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksAvailability
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksDisplay
@@ -12,6 +13,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobState
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreview
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreviewAnswer
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryQuestion
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryScene
 import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryCard
@@ -57,6 +59,18 @@ class FakeMemoryBooksRepository : MemoryBooksRepository {
         summaryAnswers += id to answer
         gate?.await()
         return failure?.let { Result.failure(MemoryBooksException(it)) } ?: Result.success(Unit)
+    }
+
+    /** What Memory Books asks; an answer that works closes it, as the page does. Answers wait for [gate]. */
+    override val question = MutableStateFlow<MemoryQuestion?>(null)
+    val questionAnswers = mutableListOf<Pair<Long, MemoryAnswer>>()
+
+    override suspend fun answerQuestion(id: Long, answer: MemoryAnswer): Result<Unit> {
+        questionAnswers += id to answer
+        gate?.await()
+        failure?.let { return Result.failure(MemoryBooksException(it)) }
+        question.value = null
+        return Result.success(Unit)
     }
 
     override val jobs = MutableStateFlow<List<MemoryJob>>(emptyList())

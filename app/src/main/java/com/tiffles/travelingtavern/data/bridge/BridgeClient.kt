@@ -958,6 +958,14 @@ class BridgeClient @Inject constructor(
     )
 
     /**
+     * Answers Memory Books' question [questionId] with [answer], one of those `memory-questions.js` lists for its kind;
+     * [value] goes with `lorebook`, its name. Answered by `memoryQuestionResult` tagged [requestId]. User origin (the
+     * lease is checked first): an answer can save the chat, and delete entries.
+     */
+    suspend fun answerMemoryQuestion(requestId: String, questionId: Int, answer: String, value: String? = null) =
+        run(BridgeScript.call("answerMemoryQuestion", JsonPrimitive(requestId), JsonPrimitive(questionId), JsonPrimitive(answer), JsonPrimitive(value)))
+
+    /**
      * Presses Memory Books' Cancel for job [jobId] in its Jobs drawer. Answered by `memoryJobResult`
      * tagged [requestId]. User origin (the lease is checked first).
      */

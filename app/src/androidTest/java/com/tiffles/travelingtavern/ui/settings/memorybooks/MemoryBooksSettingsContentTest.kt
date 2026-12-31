@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -100,6 +101,19 @@ class MemoryBooksSettingsContentTest {
         assertEquals(listOf(MemoryBooksSettingChange.AutoMemories(false), MemoryBooksSettingChange.ReviewSummaries(true)), changes)
         assertEquals(listOf(MemoryBooksPicker.HowOften, MemoryBooksPicker.Hide, MemoryBooksPicker.MaxLength), pickers)
         assertEquals(1, fullSillyTavern)
+    }
+
+    @Test
+    fun suggestArcsAndDeletingMemoriesAreSwitches_eachWithItsExplanation() {
+        show(MemoryBooksSettingsUiState.Ready(previewSetup()))
+
+        composeRule.onNodeWithText(text(R.string.mb_settings_suggest_summaries)).performScrollTo().assertIsOn().performClick()
+        composeRule.onNodeWithText(text(R.string.mb_settings_roll_back)).performScrollTo().assertIsOff().performClick()
+        assertEquals(listOf(MemoryBooksSettingChange.SuggestSummaries(false), MemoryBooksSettingChange.RollBack(true)), changes)
+
+        composeRule.onNodeWithContentDescription(text(R.string.mb_settings_roll_back_info)).performClick()
+        composeRule.onNodeWithText(text(R.string.mb_settings_roll_back_info_what)).assertExists()
+        assertEquals(2, changes.size)
     }
 
     @Test

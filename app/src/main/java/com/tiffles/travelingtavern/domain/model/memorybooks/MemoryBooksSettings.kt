@@ -10,7 +10,8 @@ enum class AutoMemoryCount { Messages, Tokens }
  * The Memory Books settings the phone shows. A null value: Memory Books holds something the app
  * can't read as the type and limits it expects, so that row is shown off ("Set in full
  * SillyTavern"). [writable]: the installed Memory Books is a version the app was checked with;
- * otherwise every row is read-only.
+ * otherwise every row is read-only. [suggestSummaries]: it asks once there are enough memories for an Arc.
+ * [rollBack]: it deletes memories along with their messages.
  */
 data class MemoryBooksSettings(
     val writable: Boolean,
@@ -23,7 +24,9 @@ data class MemoryBooksSettings(
     val hide: HideAfterMemory?,
     val keepVisible: Int?,
     val earlierMemories: Int?,
-    val maxLength: Int?
+    val maxLength: Int?,
+    val suggestSummaries: Boolean?,
+    val rollBack: Boolean?
 )
 
 /** Memory Books' own limits (its settings panel's). A max length of 0 means SillyTavern's own setting. */
@@ -44,6 +47,8 @@ sealed interface MemoryBooksSettingChange {
     data class AutoMessages(val messages: Int) : MemoryBooksSettingChange
     data class AutoTokens(val tokens: Int) : MemoryBooksSettingChange
     data class ReviewSummaries(val on: Boolean) : MemoryBooksSettingChange
+    data class SuggestSummaries(val on: Boolean) : MemoryBooksSettingChange
+    data class RollBack(val on: Boolean) : MemoryBooksSettingChange
     data class Hide(val hide: HideAfterMemory) : MemoryBooksSettingChange
     data class KeepVisible(val messages: Int) : MemoryBooksSettingChange
     data class EarlierMemories(val count: Int) : MemoryBooksSettingChange

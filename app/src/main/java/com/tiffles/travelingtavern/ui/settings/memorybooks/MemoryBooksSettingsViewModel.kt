@@ -165,6 +165,8 @@ internal fun MemoryBooksSettings.with(change: MemoryBooksSettingChange): MemoryB
     is MemoryBooksSettingChange.AutoMessages -> copy(autoMessages = change.messages)
     is MemoryBooksSettingChange.AutoTokens -> copy(autoTokens = change.tokens)
     is MemoryBooksSettingChange.ReviewSummaries -> copy(reviewSummaries = change.on)
+    is MemoryBooksSettingChange.SuggestSummaries -> copy(suggestSummaries = change.on)
+    is MemoryBooksSettingChange.RollBack -> copy(rollBack = change.on)
     is MemoryBooksSettingChange.Hide -> copy(hide = change.hide)
     is MemoryBooksSettingChange.KeepVisible -> copy(keepVisible = change.messages)
     is MemoryBooksSettingChange.EarlierMemories -> copy(earlierMemories = change.count)

@@ -56,6 +56,7 @@ import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreview
 import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
+import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryPreview
 import com.tiffles.travelingtavern.ui.fullsillytavern.FullSillyTavernScreen
 import com.tiffles.travelingtavern.ui.apiconnections.ApiConnectionsScreen
@@ -421,6 +422,7 @@ private fun NavGraphBuilder.fullScreenDestinations(
             onOpenReview = navController::openReview,
             onOpenChat = { characterId, chatFile -> navController.openChatInPlace(characterId, chatFile) },
             onOpenMemories = { characterId, chatFile -> navController.navigate(Routes.FullScreen.Memories.create(characterId, chatFile)) },
+            onMakeSummary = navController::openMakeSummary,
             onContinueInNewChat = { characterId, chatFile -> navController.navigate(Routes.FullScreen.ContinueChat.create(characterId, chatFile)) },
             onOpenChatDisplay = { characterId ->
                 navController.navigate(Routes.FullScreen.ChatDisplay.create(characterId)) { launchSingleTop = true }
@@ -519,7 +521,7 @@ private fun NavGraphBuilder.fullScreenDestinations(
                 navController.previousBackStackEntry?.savedStateHandle?.set(Routes.FullScreen.START_PICKING, true)
                 navController.popIfTop(entry)
             },
-            onMakeSummary = { characterId, chatFile -> navController.navigate(Routes.FullScreen.MakeSummary.create(characterId, chatFile)) },
+            onMakeSummary = navController::openMakeSummary,
             reviewEnd = reviewEnd,
             onReviewEndShown = entry::clearReviewEnd
         )
@@ -528,7 +530,11 @@ private fun NavGraphBuilder.fullScreenDestinations(
         route = Routes.FullScreen.MakeSummary.ROUTE,
         arguments = listOf(
             navArgument(Routes.FullScreen.MakeSummary.ARG_CHARACTER_ID) { type = NavType.StringType },
-            navArgument(Routes.FullScreen.MakeSummary.ARG_CHAT_FILE) { type = NavType.StringType }
+            navArgument(Routes.FullScreen.MakeSummary.ARG_CHAT_FILE) { type = NavType.StringType },
+            navArgument(Routes.FullScreen.MakeSummary.ARG_KIND) {
+                type = NavType.StringType
+                nullable = true
+            }
         )
     ) { entry ->
         MakeSummaryScreen(onBack = { navController.popIfTop(entry) }, onStarted = { navController.popIfTop(entry) })
@@ -550,6 +556,7 @@ private fun NavGraphBuilder.fullScreenDestinations(
             },
             onOpenReview = navController::openReview,
             onOpenFullSillyTavern = { navController.navigate(Routes.FullScreen.FULL_SILLYTAVERN) },
+            onMakeSummary = navController::openMakeSummary,
             reviewEnd = reviewEnd,
             onReviewEndShown = entry::clearReviewEnd
         )
@@ -949,6 +956,11 @@ private fun NavHostController.openChatInPlace(characterId: String, chatFile: Str
     navigate(Routes.FullScreen.Chat.create(characterId, chatFile)) {
         popUpTo(Routes.FullScreen.Chat.ROUTE) { inclusive = true }
     }
+}
+
+/** Opens Make a summary for a chat, with [kind] picked. */
+private fun NavHostController.openMakeSummary(characterId: String, chatFile: String, kind: SummaryKind?) {
+    navigate(Routes.FullScreen.MakeSummary.create(characterId, chatFile, kind)) { launchSingleTop = true }
 }
 
 /** Opens the screen for what Memory Books shows for review: one memory, or a round of summaries. */
