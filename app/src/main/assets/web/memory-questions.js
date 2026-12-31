@@ -162,6 +162,8 @@
         // ---- Reading the pop-ups
 
         function read(dialog) {
+            // Its main window asks nothing: the user left it open, or the app opened it to make a summary.
+            if (dialog.querySelector(M.mainWindow)) return null;
             if (dialog.querySelector(M.postpone)) return needsLorebook(dialog);
             if (dialog.querySelector(M.scene) && dialog.querySelector(M.scenePrompt)) return confirmMemory(dialog);
             const title = textOf(dialog.querySelector(M.title));

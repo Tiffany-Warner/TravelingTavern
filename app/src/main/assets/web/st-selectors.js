@@ -1678,6 +1678,8 @@
                 buffer: 'autoSummaryBuffer',
                 scene: '#stmb-scene-block',
                 scenePrompt: '#stmb-summary-prompt',
+                /** Only in its main window, which shows the marked messages and the prompt too. */
+                mainWindow: '#stmb-profile-select',
                 warning: '.info-block.warning',
                 profile: 'h5 .success',
                 suggested: 'autoConsolidationLastPromptKey',

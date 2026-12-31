@@ -119,6 +119,23 @@ test('a long automatic memory is let go, and made at the user\'s yes without a s
     assert.deepEqual(app.pressed, ['cancel', 'cancel']);
 });
 
+test('Memory Books\' main window shows the marked messages too, but asks nothing', async () => {
+    const app = await openChat();
+    app.data.sceneStart = 0;
+    app.data.sceneEnd = 9;
+    const dialog = app.popUp('Memory Books', {
+        fill(window, add) {
+            add('div#stmb-scene-block', window).textContent = 'Start: Message #0 (Kai) End: Message #9 (Kai) Messages: 10 | Estimated tokens: 900';
+            add('div#stmb-summary-prompt', window);
+            add('select#stmb-profile-select', window);
+        },
+    });
+    await app.wait(300);
+    assert.deepEqual(app.questions(), []);
+    assert.deepEqual(app.pressed, []);
+    assert.equal(dialog.open, true);
+});
+
 test('enough memories for an Arc: the kind and the number, and no request', async () => {
     const app = await openChat();
     app.data.autoConsolidationLastPromptKey = '1:6';
