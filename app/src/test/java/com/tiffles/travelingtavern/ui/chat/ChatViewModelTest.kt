@@ -369,6 +369,16 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `a restart that leaves the old chat says so`() = runTest {
+        openReadyChat("current")
+        val events = collectEvents()
+        chat.newChatResult = ChatActionResult.OldChatLeft
+        viewModel.onRestartChat()
+        viewModel.onConfirm()
+        assertEquals(listOf<ChatEvent>(ChatEvent.OldChatLeft), events)
+    }
+
+    @Test
     fun `an unconfirmed open with no reply generating shows couldn't open`() = runTest {
         repository.characters.value = listOf(character("Tide Pods"))
         chat.pageChat.value = OpenChat("Bob.png", "Bob - 1")

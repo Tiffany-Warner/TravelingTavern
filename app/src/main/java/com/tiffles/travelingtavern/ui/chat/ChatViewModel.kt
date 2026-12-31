@@ -150,6 +150,9 @@ sealed interface ChatEvent {
     /** What is new in the chat couldn't be saved, so no new one was started. */
     data object NewChatUnsaved : ChatEvent
 
+    /** Restart chat started the new chat, but the old one (and its lorebook) is still there. */
+    data object OldChatLeft : ChatEvent
+
     /** The chat is deleted, but its lorebook [name], which should go too, may still be there. */
     data class LorebookLeft(val name: String) : ChatEvent
 }
@@ -796,7 +799,7 @@ class ChatViewModel @Inject constructor(
             ChatActionResult.Busy -> _events.trySend(if (action in REPLY_ACTIONS) ChatEvent.ReplyBusy else ChatEvent.ActionFailed)
             ChatActionResult.Loading -> _events.trySend(ChatEvent.ChatLoading)
             ChatActionResult.NotLoaded -> _events.trySend(ChatEvent.ChatNotLoaded)
-            ChatActionResult.Unsaved, ChatActionResult.Failed, ChatActionResult.NotSent, ChatActionResult.TimedOut ->
+            ChatActionResult.Unsaved, ChatActionResult.OldChatLeft, ChatActionResult.Failed, ChatActionResult.NotSent, ChatActionResult.TimedOut ->
                 _events.trySend(ChatEvent.ActionFailed)
         }
     }
@@ -839,6 +842,7 @@ class ChatViewModel @Inject constructor(
                 ChatActionResult.Loading -> _events.trySend(ChatEvent.ChatLoading)
                 ChatActionResult.NotLoaded -> _events.trySend(ChatEvent.ChatNotLoaded)
                 ChatActionResult.Unsaved -> _events.trySend(ChatEvent.NewChatUnsaved)
+                ChatActionResult.OldChatLeft -> _events.trySend(ChatEvent.OldChatLeft)
                 else -> _events.trySend(ChatEvent.ActionFailed)
             }
         }

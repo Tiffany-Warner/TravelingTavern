@@ -580,6 +580,8 @@ private fun ChatEventsEffect(viewModel: ChatViewModel, snackbarHostState: Snackb
                     snackbarHostState.showSnackbar(resources.getString(R.string.chat_loading))
                 ChatEvent.NewChatUnsaved ->
                     snackbarHostState.showSnackbar(resources.getString(R.string.chat_new_unsaved))
+                ChatEvent.OldChatLeft ->
+                    snackbarHostState.showSnackbar(resources.getString(R.string.chat_old_chat_left))
                 ChatEvent.ChatNotLoaded ->
                     snackbarHostState.showSnackbar(resources.getString(R.string.chat_not_loaded))
                 is ChatEvent.LorebookLeft ->

@@ -827,7 +827,14 @@
 
         /** script.js export for Start new chat / Restart chat (not on getContext()). */
         scriptModulePath: '/script.js',
+        /** Starts a new chat; with `deleteCurrentChat` it deletes the old one afterwards. A delete the server refuses is dropped without a word (success = CHAT_DELETED). Verified in 1.19.1's, 1.20.1's and 1.20.2's script.js. */
         doNewChat: 'doNewChat',
+        /**
+         * welcome-screen.js export: ({ force: true }) draws the start page with the latest chats again, and does nothing
+         * while a chat is open. Verified in 1.19.1, 1.20.1 and 1.20.2.
+         */
+        welcomeModulePath: '/scripts/welcome-screen.js',
+        openWelcomeScreen: 'openWelcomeScreen',
         /**
          * script.js live exports: selectCharacterById() returns without switching (a toast at most)
          * while either is true: a chat save is running, or a send / reply is still in progress.

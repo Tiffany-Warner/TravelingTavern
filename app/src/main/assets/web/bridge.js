@@ -3236,10 +3236,10 @@
     }
 
     /**
-     * Deletes chat [chatFile] of character [index] with SillyTavern's own function. It reports
-     * nothing, so this resolves true only if CHAT_DELETED fired for that file (server said OK).
+     * Runs [work], in which SillyTavern deletes chat [chatFile]. It reports nothing when the server refuses, so this
+     * resolves true only if CHAT_DELETED fired for that file (server said OK).
      */
-    function deleteChatFile(ctx, index, chatFile) {
+    async function isChatDeletedBy(ctx, chatFile, work) {
         const events = ctx[S.context.eventSource];
         const name = eventName(ctx, S.events.chatDeleted);
         let deleted = false;
@@ -3247,10 +3247,46 @@
             if (file === chatFile) deleted = true;
         }
         events.on(name, onDeleted);
-        return scriptModule()
-            .then(function (script) { return script[S.deleteCharacterChatByName](String(index), chatFile); })
-            .then(function () { return deleted; })
-            .finally(function () { events.removeListener(name, onDeleted); });
+        try {
+            await work();
+            return deleted;
+        } finally {
+            events.removeListener(name, onDeleted);
+        }
+    }
+
+    /** Deletes chat [chatFile] of character [index] with SillyTavern's own function; true once the server did it. */
+    function deleteChatFile(ctx, index, chatFile) {
+        return isChatDeletedBy(ctx, chatFile, async function () {
+            const script = await scriptModule();
+            await script[S.deleteCharacterChatByName](String(index), chatFile);
+        });
+    }
+
+    /**
+     * SillyTavern draws its start page, with the latest chats, as the open chat is closed, so before that chat is
+     * deleted. Draws it again without the chat, as SillyTavern does after a delete on that page.
+     */
+    function refreshStartPage() {
+        import(new URL(S.welcomeModulePath, location.href).href)
+            .then(function (module) { return module[S.openWelcomeScreen]({ force: true }); })
+            .catch(function (e) { postError('Start page not refreshed: ' + (e && e.name)); });
+    }
+
+    /**
+     * Restart chat: SillyTavern starts a new chat, then deletes the open one. Null when both worked, `notDeleted` when
+     * the new chat is there but the old one wasn't deleted, `failed` when no new chat was started.
+     */
+    async function restartChat(script, characterId) {
+        const ctx = context();
+        const old = currentChatFile(ctx);
+        try {
+            const isDeleted = await isChatDeletedBy(ctx, old, function () { return script[S.doNewChat]({ deleteCurrentChat: true }); });
+            if (isDeleted) return null;
+        } catch (e) {
+            postError('Restart chat failed: ' + e);
+        }
+        return showsCharacter(characterId) && currentChatFile(context()) !== old ? 'notDeleted' : 'failed';
     }
 
     const M = S.model;
@@ -4627,7 +4663,8 @@
          * [expectedId], so Restart chat can't delete that character's chat. `busy` while a reply
          * generates or isn't saved yet: SillyTavern's doNewChat() clears the chat without saving it;
          * `loading` while the chat is being read: its messages would land in the new one; `unsaved` when the last save of the
-         * chat to keep failed and another try fails too ([savedBeforeLeaving]).
+         * chat to keep failed and another try fails too ([savedBeforeLeaving]); `notDeleted` when Restart chat
+         * started the new chat but the old one is still there.
          */
         newChat: function (requestId, deleteCurrent, expectedId) {
             if (!showsCharacter(expectedId)) {
@@ -4648,7 +4685,8 @@
                 .then(function (ready) {
                     if (!ready[1]) return 'unsaved';
                     if (!showsCharacter(expectedId)) return 'stale';
-                    return Promise.resolve(ready[0][S.doNewChat]({ deleteCurrentChat: deleteCurrent === true })).then(function () { return null; });
+                    if (deleteCurrent === true) return restartChat(ready[0], currentCharacterId(context()));
+                    return Promise.resolve(ready[0][S.doNewChat]({ deleteCurrentChat: false })).then(function () { return null; });
                 })
                 .then(function (error) { postChatResult(requestId, !error, error); }, function (e) {
                     postError('New chat failed: ' + e);
@@ -4688,6 +4726,7 @@
                     }
                     return deleteChatFile(ctx, index, chatFile).then(function (deleted) {
                         postChatResult(requestId, deleted, deleted ? null : 'failed');
+                        if (deleted && isOpen) refreshStartPage();
                     });
                 })
                 .catch(function (e) {

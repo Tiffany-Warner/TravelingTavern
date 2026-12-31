@@ -159,6 +159,7 @@ class ChatSessionRepositoryImpl @Inject constructor(
         error == ERROR_LOADING -> ChatActionResult.Loading
         error == ERROR_NOT_LOADED -> ChatActionResult.NotLoaded
         error == ERROR_UNSAVED -> ChatActionResult.Unsaved
+        error == ERROR_NOT_DELETED -> ChatActionResult.OldChatLeft
         error == ERROR_NOT_CONNECTED -> ChatActionResult.NotConnected
         else -> ChatActionResult.Failed
     }
@@ -194,6 +195,7 @@ class ChatSessionRepositoryImpl @Inject constructor(
         private const val ERROR_LOADING = "loading"
         private const val ERROR_NOT_LOADED = "notLoaded"
         private const val ERROR_UNSAVED = "unsaved"
+        private const val ERROR_NOT_DELETED = "notDeleted"
         private const val ERROR_NOT_CONNECTED = "notConnected"
 
         /** The action names `bridge.js` understands. */

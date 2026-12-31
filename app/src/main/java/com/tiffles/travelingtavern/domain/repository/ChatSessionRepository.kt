@@ -99,7 +99,8 @@ interface ChatSessionRepository {
     /**
      * Start new chat, or Restart chat (the current chat is deleted) when [deleteCurrent], for
      * character [characterId]: [ChatActionResult.Stale], nothing done, when the page shows another.
-     * [ChatActionResult.Unsaved], nothing done, when the current chat stays and can't be saved.
+     * [ChatActionResult.Unsaved], nothing done, when the current chat stays and can't be saved. [ChatActionResult.OldChatLeft] when the new chat was
+     * started but the old one wasn't deleted.
      */
     suspend fun startNewChat(deleteCurrent: Boolean, characterId: String): ChatActionResult
 

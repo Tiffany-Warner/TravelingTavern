@@ -500,6 +500,7 @@
     <string name="chat_send_loading">SillyTavern is still loading this chat. Your message wasn\'t sent.</string>
     <string name="chat_send_not_loaded">SillyTavern couldn\'t load this chat. Your message wasn\'t sent.</string>
     <string name="chat_new_unsaved">The last messages in this chat couldn\'t be saved, so no new chat was started. Try again.</string>
+    <string name="chat_old_chat_left">A new chat was started, but SillyTavern didn\'t delete the old one. You can delete it in full SillyTavern.</string>
     <string name="chat_not_loaded">SillyTavern couldn\'t load this chat.</string>
     <string name="chat_loading">SillyTavern is still loading this chat.</string>
     <string name="chat_loading_try_again">SillyTavern is still loading this chat. Try again.</string>

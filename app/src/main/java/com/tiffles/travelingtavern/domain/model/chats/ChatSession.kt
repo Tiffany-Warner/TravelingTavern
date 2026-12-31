@@ -57,6 +57,9 @@ sealed interface ChatActionResult {
     /** What is new in the open chat can't be saved, so it wasn't closed for a new one. */
     data object Unsaved : ChatActionResult
 
+    /** Restart chat started the new chat, but SillyTavern didn't delete the old one. */
+    data object OldChatLeft : ChatActionResult
+
     /** No model is connected in SillyTavern, so nothing that generates ran (nothing was sent). */
     data object NotConnected : ChatActionResult
 
