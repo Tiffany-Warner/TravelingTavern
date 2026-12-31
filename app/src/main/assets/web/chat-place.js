@@ -13,6 +13,8 @@
     const AT_END_PX = 80;
     /** SillyTavern scrolls to the end of a chat it has drawn, and once more when its pictures are there, a second later at most. */
     const HOLD_MS = 1500;
+    /** A new height of the chat so shortly before full SillyTavern opens or closes belongs to that. */
+    const RESIZE_MS = 1000;
     /** The app is told of the place once the chat has stood still for so long. */
     const REPORT_DELAY_MS = 300;
     /** So many messages are drawn above the one that was read, at least; SillyTavern draws only the newest ones by itself. */
@@ -33,6 +35,9 @@
         let isReporting = false;
         let reportTimer = null;
         let lastReport = null;
+        /** The chat's height, and by how much (less than 0: taller) and when it last got shorter, as its ResizeObserver told. */
+        let height = 0;
+        let shorter = { by: 0, at: -Infinity };
 
         function chat() {
             return document.querySelector(S.dom.chat);
@@ -55,12 +60,14 @@
         /**
          * What is being read: `{ id, sendDate, read, gap }`, the message at the chat's top edge, how much of it (0 to 1) is above
          * that edge and how far it begins under it, in pixels. Null at the end of the chat, and while it has no messages.
+         * [resize]: the new height the chat has just got, left out of it (see [justResized]).
          */
-        function currentPlace() {
+        function currentPlace(resize) {
             if (held) return held.place;
             const element = chat();
-            if (!element || element.scrollHeight - element.scrollTop - element.clientHeight < AT_END_PX) return null;
-            const top = element.getBoundingClientRect().top;
+            const left = resize || { end: 0, top: 0 };
+            if (!element || element.scrollHeight - element.scrollTop - element.clientHeight - left.end < AT_END_PX) return null;
+            const top = element.getBoundingClientRect().top - left.top;
             const message = Array.prototype.find.call(element.querySelectorAll(C.message), function (candidate) {
                 return candidate.getBoundingClientRect().bottom > top;
             });
@@ -73,6 +80,24 @@
                 read: box.height > 0 ? Math.max(0, top - box.top) / box.height : 0,
                 gap: Math.max(0, box.top - top),
             };
+        }
+
+        /**
+         * The page gets its new height a moment before or after the app says that full SillyTavern opens or closes. SillyTavern
+         * then moves the chat to keep its lower edge, once its ResizeObserver runs. `end`: a height lost that it hasn't made up
+         * for yet, so the chat is that much further from its end; `top`: how far it has just moved the chat. In pixels.
+         */
+        function justResized() {
+            const element = chat();
+            const isRecent = performance.now() - shorter.at < RESIZE_MS;
+            return { end: element ? height - element.clientHeight : 0, top: isRecent ? shorter.by : 0 };
+        }
+
+        function onResize() {
+            const element = chat();
+            if (!element || element.clientHeight === height) return;
+            shorter = { by: height - element.clientHeight, at: performance.now() };
+            height = element.clientHeight;
         }
 
         /** The number the message of [place] has now, or -1. Messages before it may be gone, or new. */
@@ -146,7 +171,7 @@
             const element = chat();
             const count = messages().length;
             if (!element || count === 0 || kit.chatBeingRead()) return change();
-            const place = currentPlace();
+            const place = currentPlace(justResized());
             const id = place ? idOf(place) : -1;
             const file = JSON.stringify(kit.openChat());
             change();
@@ -167,6 +192,7 @@
         }
 
         function onUserMoves() {
+            shorter.by = 0;
             if (held) release(held);
         }
 
@@ -331,10 +357,12 @@
         return {
             actions: { followPlace: followPlace },
             /** For bridge.js. */
-            chatPlace: { isAsSaved: isAsSaved, current: currentPlace, goTo: goTo, keepThrough: keepThrough },
+            chatPlace: { isAsSaved: isAsSaved, current: function () { return currentPlace(); }, goTo: goTo, keepThrough: keepThrough },
             onReady: function () {
                 const element = chat();
                 if (!element) return;
+                height = element.clientHeight;
+                new ResizeObserver(onResize).observe(element);
                 element.addEventListener('scroll', reportSoon, { passive: true });
                 ['pointerdown', 'touchstart', 'wheel'].forEach(function (type) {
                     element.addEventListener(type, onUserMoves, { passive: true, capture: true });
