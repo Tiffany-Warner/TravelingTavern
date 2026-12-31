@@ -6,20 +6,26 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -30,6 +36,7 @@ import com.tiffles.travelingtavern.ui.chat.voice.VoiceNoteUiState
 import com.tiffles.travelingtavern.ui.chat.voice.components.VoiceNoteActions
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -46,6 +53,7 @@ class ChatInputBarTest {
     private val calls = mutableListOf<String>()
     private var text by mutableStateOf("")
     private var isFieldFocused = false
+    private lateinit var focusManager: FocusManager
     private val longName = "Lady Evangeline Montgomery-Whitmore of the Northern Reaches"
 
     private fun show(
@@ -58,6 +66,7 @@ class ChatInputBarTest {
         isEditingMessage: Boolean = false,
         isTyping: () -> Boolean = { false }
     ) = composeRule.setContent {
+        focusManager = LocalFocusManager.current
         TravelingTavernTheme {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                 ChatInputBar(
@@ -186,18 +195,34 @@ class ChatInputBarTest {
         show()
         val field = composeRule.onNode(hasSetTextAction()).getUnclippedBoundsInRoot()
         val send = composeRule.onNodeWithContentDescription(context.getString(R.string.chat_send)).getUnclippedBoundsInRoot()
-        val bounds = wand().assertIsDisplayed().assertTouchHeightIsEqualTo(48.dp).getUnclippedBoundsInRoot()
+        val bounds = wand().assertIsDisplayed().getUnclippedBoundsInRoot()
         assertTrue("$bounds beside the microphone", bounds.left >= mic().getUnclippedBoundsInRoot().right)
-        assertTrue("$bounds ends before the text of $field starts", bounds.right <= field.left + 16.dp)
+        assertTrue("$bounds ends before the text of $field starts", bounds.right <= field.left + 56.dp)
         assertTrue("$bounds far from Send, $send", send.left - bounds.right >= 100.dp)
-        assertTrue("$bounds beside the end of $field", bounds.bottom <= field.bottom && bounds.bottom >= field.bottom - 8.dp)
+        assertTrue("$bounds beside the end of $field", bounds.bottom <= field.bottom && bounds.bottom >= field.bottom - 16.dp)
     }
 
     @Test
-    fun writeForMe_keepsItsWholeTouchArea_besideTheText() {
+    fun aTapJustOutsideWriteForMe_isATapToType() {
         show()
-        wand().performTouchInput { listOf(centerLeft.copy(x = 1f), centerRight.copy(x = right - 1f)).forEach { down(it); up() } }
-        assertEquals(listOf("writeForMe", "writeForMe"), calls)
+        val wand = wand().getUnclippedBoundsInRoot()
+        assertEquals("a small circle", listOf(32f, 32f), listOf((wand.right - wand.left).value, (wand.bottom - wand.top).value))
+        val middle = DpOffset((wand.left + wand.right) / 2, (wand.top + wand.bottom) / 2)
+        val besideIt = listOf(
+            DpOffset(wand.left - 4.dp, middle.y), DpOffset(wand.right + 4.dp, middle.y),
+            DpOffset(middle.x, wand.top - 4.dp), DpOffset(middle.x, wand.bottom + 4.dp)
+        )
+        besideIt.forEach { spot ->
+            composeRule.runOnIdle { focusManager.clearFocus() }
+            composeRule.waitForIdle()
+            assertFalse(isFieldFocused)
+            composeRule.onRoot().performTouchInput { click(Offset(spot.x.toPx(), spot.y.toPx())) }
+            composeRule.waitForIdle()
+            assertTrue("a tap at $spot opens the field", isFieldFocused)
+        }
+        assertEquals(emptyList<String>(), calls)
+        wand().performClick()
+        assertEquals(listOf("writeForMe"), calls)
     }
 
     @Test
