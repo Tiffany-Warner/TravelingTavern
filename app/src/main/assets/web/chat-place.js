@@ -38,6 +38,8 @@
         /** The chat's height, and by how much (less than 0: taller) and when it last got shorter, as its ResizeObserver told. */
         let height = 0;
         let shorter = { by: 0, at: -Infinity };
+        /** Where the chat stood as full SillyTavern opened, until the user moves it there: `{ place, state }`; null: none. */
+        let visit = null;
 
         function chat() {
             return document.querySelector(S.dom.chat);
@@ -166,15 +168,36 @@
             });
         }
 
+        /** Tells the open chat as it is from one with a new message, or whose newest one was changed. */
+        function chatState() {
+            const all = messages();
+            return JSON.stringify([kit.openChat(), all.length, all.length ? all[all.length - 1][M.text] : null]);
+        }
+
         /**
-         * Keeps the chat where it stands through [change], which gives all its messages another size: at its end, or at the
-         * message being read. A finger on the chat or a new message ends that.
+         * Where the chat is to stand as full SillyTavern opens or closes. Messages are shorter there, so what was being read can be
+         * within its last screen: a chat that wasn't touched there goes back to where it was.
+         */
+        function placeToKeep() {
+            const isLeaving = document.body.classList.contains(S.cleanClass);
+            const state = chatState();
+            const place = !isLeaving && visit && visit.state === state ? visit.place : currentPlace(justResized());
+            visit = isLeaving ? { place: place, state: state } : null;
+            return place;
+        }
+
+        /**
+         * Keeps the chat where it stands through [change], which opens or closes full SillyTavern and gives all its messages another
+         * size: at its end, or at the message being read. A finger on the chat or a new message ends that.
          */
         function keepThrough(change) {
             const element = chat();
             const count = messages().length;
-            if (!element || count === 0 || kit.chatBeingRead()) return change();
-            const place = currentPlace(justResized());
+            if (!element || count === 0 || kit.chatBeingRead()) {
+                visit = null;
+                return change();
+            }
+            const place = placeToKeep();
             const id = place ? idOf(place) : -1;
             const file = JSON.stringify(kit.openChat());
             change();
@@ -196,6 +219,7 @@
 
         function onUserMoves() {
             shorter.by = 0;
+            visit = null;
             if (held) release(held);
         }
 
