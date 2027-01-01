@@ -16,7 +16,8 @@
 // Copies of a preview: Memory Books can open the same review twice for one job. The second pop-up is
 // taken away as it opens, without an answer, so there is only ever one to answer.
 //
-// Pop-up waiting: `popupWaiting` says when a SillyTavern pop-up the app doesn't show itself is open.
+// Pop-up waiting: `popupWaiting` says when a SillyTavern pop-up waits for an answer that isn't one of these reviews. The app may
+// be asking the question itself (memory-questions.js).
 //
 // Making a summary: `requestSummarySources` answers `summarySources` with what each kind of summary
 // can be made from, without opening anything. `makeSummary` (always a user's tap) opens Memory Books'
@@ -193,6 +194,11 @@
             reportWaiting();
         }
 
+        /** A memory's or summary's review. */
+        function isPreview(dialog) {
+            return !!dialog.querySelector(P.summaries.list) || !!dialog.querySelector(P.content);
+        }
+
         let lastWaiting = false;
 
         function liveDialogs() {
@@ -208,8 +214,7 @@
             if (starting) return;
             const dialogs = liveDialogs().filter(function (dialog) {
                 if (dialog.querySelector(Q.loader) || dialog.classList.contains(U.driven)) return false;
-                const isPreview = !!dialog.querySelector(P.summaries.list) || !!dialog.querySelector(P.content);
-                return !(isPreview && shown);
+                return !(isPreview(dialog) && shown);
             });
             // Adding the same listener again does nothing.
             dialogs.forEach(function (dialog) { dialog.addEventListener('close', check); });
@@ -979,6 +984,7 @@
                 kit.post('memoryJobResult', { requestId: requestId, ok: false, error: 'loading' });
                 return;
             }
+            const asking = { start: start, end: end };
             try {
                 kit.noteChatWrite();
                 const parser = kit.context()[S.context.slashCommandParser];
@@ -988,17 +994,25 @@
                 if (!command || typeof command.callback !== 'function') throw new Error('No /' + name + ' command');
                 const before = scene ? sceneRange() : null;
                 const chatId = scene ? currentChatId() : null;
+                askedFor = asking;
                 Promise.resolve(command.callback({}, scene ? start + '-' + end : '')).then(function () {
                     if (scene) return sceneMade(start, end, before, chatId);
                 }).catch(function (e) {
                     kit.postError('makeMemory failed: ' + e, 'makeMemory');
-                }).then(function () { return commandOver(requestId); });
+                }).then(function () {
+                    if (askedFor === asking) askedFor = null;
+                    return commandOver(requestId);
+                });
                 kit.post('memoryJobResult', { requestId: requestId, ok: true });
             } catch (e) {
+                if (askedFor === asking) askedFor = null;
                 kit.postError('makeMemory failed: ' + e, 'makeMemory');
                 kit.post('memoryJobResult', { requestId: requestId, ok: false, error: 'failed' });
             }
         }
+
+        /** The memory the user asked for in the app, while Memory Books' command for it runs: `{ start, end }`, both unset for the next one; else null. */
+        let askedFor = null;
 
         /** How long [commandOver] waits for a queued memory's row: the drawer is redrawn at least once a second. */
         const ROW_LIMIT = 5000;
@@ -2529,7 +2543,17 @@
             onReady: onReady,
             onFullSillyTavern: onFullSillyTavern,
             /** For the other parts (kit.memoryBook()). */
-            memoryBook: { manualBook: manualBook, entryKind: entryKind },
+            memoryBook: {
+                manualBook: manualBook,
+                entryKind: entryKind,
+                /** The app shows [dialog] itself (memory-questions.js included), or fills it in. */
+                ownsPopup: function (dialog) { return isPreview(dialog) || dialog.classList.contains(U.driven) || dialog.classList.contains(MB.questions.asked); },
+                /** For memory-questions.js. */
+                asked: function () { return askedFor; },
+                sceneRange: sceneRange, isProcessing: isProcessing, checkedVersion: checkedVersion,
+                /** Reads the open pop-ups again after some were put aside or brought back. */
+                checkPopups: function () { if (observer) check(); },
+            },
             busy: async function () { return starting || await memoryBusy(); },
             isWorking: async function () { return starting || await writesChat(); },
             writesChat: writesChat,

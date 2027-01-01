@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -37,6 +36,7 @@ import com.tiffles.travelingtavern.ui.chat.pictures.components.WideButton
 import com.tiffles.travelingtavern.ui.components.ErrorLine
 import com.tiffles.travelingtavern.ui.components.FormBottomBar
 import com.tiffles.travelingtavern.ui.components.LongTextField
+import com.tiffles.travelingtavern.ui.components.outlinedButtonColors
 import com.tiffles.travelingtavern.ui.settings.voice.components.TypeField
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
@@ -99,7 +99,7 @@ internal fun QuietButton(text: String, enabled: Boolean, onClick: () -> Unit) = 
     onClick = onClick,
     enabled = enabled,
     shape = MaterialTheme.shapes.medium,
-    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+    colors = outlinedButtonColors(),
     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
 ) { Text(text) }
 

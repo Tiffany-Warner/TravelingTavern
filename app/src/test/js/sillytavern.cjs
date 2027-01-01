@@ -213,7 +213,7 @@ function makeSillyTavern(clock, server, events, dom) {
         open().chat = `${open().name} - new ${++st.newIds}`;
         st.chatMetadata = {};
         await getChat();
-        if (deleteCurrentChat) await server.post('/api/chats/delete', { avatar_url: open().avatar, chatfile: old });
+        if (deleteCurrentChat && (await server.post('/api/chats/delete', { avatar_url: open().avatar, chatfile: old })).ok) await events.emit('CHAT_DELETED', old);
     }
 
     /** [type] as SillyTavern does it: ignored without a word while busy, and only then the last reply's text is there. */
@@ -442,12 +442,13 @@ function makeSillyTavern(clock, server, events, dom) {
     };
 
     Object.assign(st, {
-        pressed: [], draw, clear, saveChat, module, commands,
+        pressed: [], startPages: [], draw, clear, saveChat, module, commands, extensionSettings: {},
         modules: {
             '/script.js': script, '/scripts/world-info.js': module,
             '/scripts/utils.js': { getSanitizedFilename: async (name) => name.replace(/[/:*?"<>|]/g, ''), equalsIgnoreCaseAndAccents: (a, b) => a.toLowerCase() === b.toLowerCase() },
             '/scripts/extensions.js': { findExtension: () => null },
             '/scripts/personas.js': { user_avatar: 'me.png' },
+            '/scripts/welcome-screen.js': { openWelcomeScreen: async ({ force }) => { st.startPages.push({ force, files: Object.values(server.chats).flatMap(Object.keys) }); } },
             '/scripts/i18n.js': { translate: (text) => text },
             '/scripts/secrets.js': { SECRET_KEYS: {}, secret_state: {} },
             '/scripts/extensions/regex/engine.js': { getRegexedString: (text) => text, regex_placement: { AI_OUTPUT: 2 } },
@@ -463,7 +464,7 @@ function makeSillyTavern(clock, server, events, dom) {
         context: () => ({
             eventSource: events, event_types: new Proxy({}, { get: (_, name) => name }),
             characters: st.characters, characterId: st.characterId, chat, chatMetadata: st.chatMetadata, groupId: null, name2: open() ? open().name : '',
-            onlineStatus: st.onlineStatus, mainApi: st.mainApi, menuType: st.menuType, swipe, extensionSettings: {}, powerUserSettings: st.personas,
+            onlineStatus: st.onlineStatus, mainApi: st.mainApi, menuType: st.menuType, swipe, extensionSettings: st.extensionSettings, powerUserSettings: st.personas,
             constants: { unset: '__unset__' }, SlashCommandParser: { commands },
             getThumbnailUrl: (type, file) => `/thumbnail?type=${type}&file=${file}`,
             getRequestHeaders: () => ({}), getCurrentChatId: () => (open() ? open().chat : undefined),

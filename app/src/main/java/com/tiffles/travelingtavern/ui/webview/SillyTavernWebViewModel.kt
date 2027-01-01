@@ -59,6 +59,9 @@ class SillyTavernWebViewModel @Inject constructor(
     /** The size of messages' text; null until the saved choice has been read. */
     val textSize: StateFlow<MessageTextSize?> = chatDisplay.textSize
 
+    /** The laughs and moods the AI adds show in a voice note's text; null until the saved choice has been read. */
+    val showsEmotions: StateFlow<Boolean?> = chatDisplay.showsEmotions
+
     val uiState: StateFlow<SillyTavernWebUiState> =
         combine(holder.pageState, holder.canGoBack, ::SillyTavernWebUiState).stateIn(
             scope = viewModelScope,
@@ -83,6 +86,11 @@ class SillyTavernWebViewModel @Inject constructor(
     /** The size of messages' text for the page's clean layout; re-sent by the installer after reloads. */
     fun setTextSize(size: MessageTextSize) {
         viewModelScope.launch { client.setTextScale(size.scale) }
+    }
+
+    /** Whether voice notes show their emotions; re-sent by the installer after reloads. */
+    fun setShowEmotions(isOn: Boolean) {
+        viewModelScope.launch { client.setShowEmotions(isOn) }
     }
 
     /** Visual novel mode's look for the page's clean layout, null for off; re-sent by the installer after reloads. */

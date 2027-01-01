@@ -54,6 +54,9 @@ object BridgeScript {
     /** `setChatBackground(true)`: the app draws a picture behind the page, in place of SillyTavern's background. */
     fun setChatBackground(on: Boolean): String = call("setChatBackground", JsonPrimitive(on))
 
+    /** `setShowEmotions(true)`: a character's opened voice note shows the marks for laughs and moods (`voice.js`). */
+    fun setShowEmotions(isOn: Boolean): String = call("setShowEmotions", JsonPrimitive(isOn))
+
     /** `setVisualNovel({ immersion, full, top, tint, typing })`, or `setVisualNovel(null)` to turn it off (`visual-novel.js`). */
     fun setVisualNovel(look: PageVisualNovel?): String = call(
         "setVisualNovel",

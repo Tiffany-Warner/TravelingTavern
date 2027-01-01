@@ -10,6 +10,7 @@ import com.tiffles.travelingtavern.domain.model.voice.TextService
 import com.tiffles.travelingtavern.domain.model.voice.Voice
 import com.tiffles.travelingtavern.domain.model.voice.VoiceService
 import com.tiffles.travelingtavern.domain.repository.AppPromptRepository
+import com.tiffles.travelingtavern.domain.repository.ChatDisplayRepository
 import com.tiffles.travelingtavern.domain.repository.PageRepository
 import com.tiffles.travelingtavern.domain.repository.VoiceRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -41,6 +42,8 @@ sealed interface VoiceSettingsUiState {
         val toText: TextService = TextService.ThisPhone,
         /** The voice in use follows directions, so there is a Tone prompt. */
         val hasTonePrompt: Boolean = false,
+        /** The laughs and moods the AI adds show in a voice note's text; null: there is no switch, as the voice in use can't act and none is on. */
+        val showsEmotions: Boolean? = null,
         /** The prompts that aren't the app's own; null while that isn't known. */
         val editedPrompts: Set<AppPromptKind>? = null
     ) : VoiceSettingsUiState
@@ -51,7 +54,8 @@ sealed interface VoiceSettingsUiState {
 class VoiceSettingsViewModel @Inject constructor(
     private val voices: VoiceRepository,
     private val prompts: AppPromptRepository,
-    private val page: PageRepository
+    private val page: PageRepository,
+    private val chatDisplay: ChatDisplayRepository
 ) : ViewModel() {
 
     private val editedPrompts = MutableStateFlow<Set<AppPromptKind>?>(null)
@@ -60,7 +64,7 @@ class VoiceSettingsViewModel @Inject constructor(
     private val default: Flow<Voice?> = combine(voices.voices, voices.choices) { known, choices -> known?.forEveryone(choices) }
 
     val uiState: StateFlow<VoiceSettingsUiState> =
-        combine(page.pageState, voices.settings, default, editedPrompts) { state, settings, default, editedPrompts ->
+        combine(page.pageState, voices.settings, default, editedPrompts, chatDisplay.showsEmotions) { state, settings, default, editedPrompts, showsEmotions ->
             when {
                 state is PageState.Error -> VoiceSettingsUiState.Error(state.error)
                 settings == null -> VoiceSettingsUiState.Loading
@@ -69,6 +73,7 @@ class VoiceSettingsViewModel @Inject constructor(
                     default = default,
                     toText = settings.toText,
                     hasTonePrompt = settings.canDirect,
+                    showsEmotions = showsEmotions?.takeIf { it || settings.canAct },
                     editedPrompts = editedPrompts
                 )
             }
@@ -94,6 +99,8 @@ class VoiceSettingsViewModel @Inject constructor(
             }
         }
     }
+
+    fun setShowsEmotions(isOn: Boolean) = chatDisplay.setShowsEmotions(isOn)
 
     fun retry() = page.retry()
 

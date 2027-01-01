@@ -6,8 +6,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -15,12 +18,15 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,9 +50,9 @@ import com.tiffles.travelingtavern.ui.chat.voice.components.VoiceNoteActions
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
- * The Chat screen's message bar: the microphone for a voice note, one rounded container holding the field, with Write
- * for me in its bottom-left corner and Send in its bottom-right one, so a tap meant for Send never lands on Write for
- * me, and below them the [persona] chip (once known) and the Scene chip. Scene and the microphone work only while
+ * The Chat screen's message bar: the microphone for a voice note, one rounded container holding the field, with a
+ * small Write for me in its bottom-left corner and Send in its bottom-right one, so a tap meant for Send or for the field
+ * never lands on Write for me, and below them the [persona] chip (once known) and the Scene chip. Scene and the microphone work only while
  * [chatShown] and no reply is written. The field grows upward to [MAX_FIELD_LINES] lines and the buttons stay on its
  * last line. While a reply is generating, Stop replaces Send and Write for me is disabled, as it is until [chatShown].
  * While the user types ([isTyping]: the keyboard is open for the field), the chips are away and a small arrow in the
@@ -151,12 +157,12 @@ private fun MessageContainer(
         verticalAlignment = Alignment.Bottom
     ) {
         Box(modifier = Modifier.weight(1f)) {
-            MessageField(text = text, onTextChange = onTextChange, modifier = Modifier.fillMaxWidth().padding(start = FIELD_START))
-            // After the field, so it is on top where the two overlap and keeps its whole touch area.
+            // As wide as the container, also behind Write for me: a tap that just misses that one is a tap to type.
+            MessageField(text = text, onTextChange = onTextChange, modifier = Modifier.fillMaxWidth())
             WriteForMeButton(
                 enabled = canWriteForMe,
                 onClick = onWriteForMe,
-                modifier = Modifier.align(Alignment.BottomStart).padding(start = 4.dp, bottom = 4.dp)
+                modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 12.dp)
             )
         }
         Box(modifier = Modifier.padding(end = 4.dp, bottom = 4.dp)) {
@@ -173,6 +179,7 @@ private fun MessageField(text: String, onTextChange: (String) -> Unit, modifier:
         onValueChange = onTextChange,
         modifier = modifier,
         placeholder = { Text(stringResource(R.string.chat_input_placeholder)) },
+        leadingIcon = { Spacer(Modifier.width(TEXT_START)) },
         maxLines = MAX_FIELD_LINES,
         colors = TextFieldDefaults.colors(
             focusedContainerColor = Color.Transparent,
@@ -185,13 +192,29 @@ private fun MessageField(text: String, onTextChange: (String) -> Unit, modifier:
     )
 }
 
+/**
+ * A small circle that is all there is to tap: smaller than the usual 48 dp on purpose, because it lies where the user
+ * taps to type.
+ */
 @Composable
 private fun WriteForMeButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    IconButton(onClick = onClick, enabled = enabled, modifier = modifier) {
-        Icon(
-            painter = painterResource(R.drawable.ic_auto_fix_high),
-            contentDescription = stringResource(R.string.chat_write_for_me)
-        )
+    val content = MaterialTheme.colorScheme.onSurface
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+        FilledIconButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier.size(WRITE_FOR_ME_SIZE),
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = content.copy(alpha = WRITE_FOR_ME_CIRCLE_ALPHA),
+                contentColor = content
+            )
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_auto_fix_high),
+                contentDescription = stringResource(R.string.chat_write_for_me),
+                modifier = Modifier.size(18.dp)
+            )
+        }
     }
 }
 
@@ -211,8 +234,13 @@ private fun StopButton(onClick: () -> Unit) {
 
 private const val MAX_FIELD_LINES = 5
 
-/** With the field's own 16 dp in front of its text, the text starts 4 dp after Write for me. */
-private val FIELD_START = 40.dp
+/** Where the field's text starts: 12 dp after Write for me. */
+private val TEXT_START = 56.dp
+
+private val WRITE_FOR_ME_SIZE = 32.dp
+
+/** Enough for the circle to stand out from the container in light and dark. */
+private const val WRITE_FOR_ME_CIRCLE_ALPHA = 0.16f
 
 @Preview(name = "Input bar · empty", showBackground = true)
 @Preview(name = "Input bar · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)

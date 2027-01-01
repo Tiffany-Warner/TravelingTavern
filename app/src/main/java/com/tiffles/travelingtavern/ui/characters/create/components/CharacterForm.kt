@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -40,6 +39,7 @@ import com.tiffles.travelingtavern.domain.model.characters.CharacterField
 import com.tiffles.travelingtavern.ui.characters.create.CharacterTextList
 import com.tiffles.travelingtavern.ui.characters.create.CreateCharacterUiState
 import com.tiffles.travelingtavern.ui.components.SpokenLabel
+import com.tiffles.travelingtavern.ui.components.outlinedButtonColors
 import com.tiffles.travelingtavern.ui.components.rememberOpenedRow
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
@@ -111,7 +111,7 @@ private fun DraftButton(enabled: Boolean, onClick: () -> Unit) {
         onClick = onClick,
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+        colors = outlinedButtonColors(),
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
     ) {
         Icon(painterResource(R.drawable.ic_edit), contentDescription = null, modifier = Modifier.size(20.dp))

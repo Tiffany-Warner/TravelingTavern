@@ -8,7 +8,8 @@
 //
 // With a voice that can act (voice-services.js), the model also marks how something is said, such as [laughs]. As soon as
 // the reply is there, the marks are taken out of its text and kept in the voice note's mark, as `spoken`: the model must
-// not read them again and make a habit of them. What a voice says for a text is worked out in voice-words.js.
+// not read them again and make a habit of them. What a voice says for a text is worked out in voice-words.js. When the user
+// wants to see them, they are drawn in the note's opened text; the message itself stays without them.
 //
 // The audio is made at the first tap on Play, by the app or by a voice service (voice-services.js), and kept as a
 // file in SillyTavern. The user's own notes come with theirs (voice-own.js), and can be put right (voice-fix.js).
@@ -38,6 +39,7 @@
     const NOTE_CLASS = 'tt-voice-note';
     const WRITING_CLASS = 'tt-voice-writing';
     const OPEN_CLASS = 'tt-voice-open';
+    const EMOTION_CLASS = 'tt-voice-emotion';
     const ICONS = {
         play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>',
         pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>',
@@ -47,6 +49,8 @@
     };
     const TEXTS = {
         making: 'Getting the audio…',
+        noEmotions: 'No emotions added',
+        notForThisVoice: 'No emotions this voice can do',
         failed: "Couldn't get the audio. Try again, or check Voice in Settings.",
         empty: 'This voice note came back empty. The AI may have used up its reply length on thinking. Try again, or raise the response length in full SillyTavern.',
         gone: "This recording isn't on your SillyTavern anymore.",
@@ -138,6 +142,8 @@
         /** The last request for a voice note asked for marks. Another voice may be in use by the time its reply is there. */
         let hasAskedForMarks = false;
         let isListening = false;
+        /** The user wants to see the marks in a character's opened note. Kept by the app. */
+        let showsEmotions = false;
 
         function isObject(value) {
             return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -186,7 +192,7 @@
         function report() {
             const inUse = service();
             const acting = services.acting();
-            kit.post('voiceSettings', Object.assign({ service: inUse, canDirect: acting !== null && acting.directions }, services.state(), hearing.state(), services.choicesOf(inUse)));
+            kit.post('voiceSettings', Object.assign({ service: inUse, canAct: acting !== null, canDirect: acting !== null && acting.directions }, services.state(), hearing.state(), services.choicesOf(inUse)));
         }
 
         function answerChange(requestId, change) {
@@ -322,6 +328,17 @@
             return spoken ? Object.assign(mark, { spoken: spoken }) : mark;
         }
 
+        /** [mark], for the text [message] has now: when it was asked for with marks and came without, that stays known. */
+        function keepBare(mark, message) {
+            return isBare(message) ? Object.assign(mark, { bare: true }) : mark;
+        }
+
+        /** [message] is a character's note that was asked for with marks and came without any. */
+        function isBare(message) {
+            const mark = markOf(message);
+            return mark !== null && mark.from === 'character' && mark.bare === true;
+        }
+
         /** What [holder], a message or one of its swipes with the text [text], says with its marks. Null without any, or once the text is another one. */
         function spokenOf(holder, text) {
             const mark = savedMark(holder);
@@ -369,7 +386,10 @@
             const isAsWritten = known !== null || (raw === written && !hasAskedForMarks && services.acting() === null);
             const text = isAsWritten ? undefined : safely(function () { return words.withoutMarks(raw); });
             const isChanged = typeof text === 'string' && text !== raw;
-            return { text: isChanged ? text : written, mark: plainMark(known || (isChanged ? raw : null)) };
+            const mark = plainMark(known || (isChanged ? raw : null));
+            // Brackets that are still there may be a mark of a kind this app doesn't know.
+            if (hasAskedForMarks && !mark.spoken && raw.indexOf('[') < 0) mark.bare = true;
+            return { text: isChanged ? text : written, mark: mark };
         }
 
         /** Gives the reply [message] its mark and its text without marks, in the swipe it shows too, and draws it. [raw]: see [replyFrom]. */
@@ -381,7 +401,7 @@
             if (!isChanged) return;
             if (Array.isArray(message[M.swipes]) && shownSwipe(message) < message[M.swipes].length) message[M.swipes][shownSwipe(message)] = reply.text;
             const id = messages().indexOf(message);
-            if (id >= 0) safely(function () { kit.context()[S.context.updateMessageBlock](id, message); });
+            if (id >= 0) redraw(id, message);
         }
 
         /** [message]'s text isn't what its audio says anymore: the audio goes, and Play makes it anew. */
@@ -647,7 +667,7 @@
             const clip = clips.get(key);
             if (clip && !clip.isKept) dropUnkept(key, clip);
             else dropClip(key);
-            if (message && !isOwn) setShownMark(message, plainMark(spokenOf(message, message[M.text])));
+            if (message && !isOwn) setShownMark(message, keepBare(plainMark(spokenOf(message, message[M.text])), message));
             fail(key, isOwn ? GONE : FAILED);
         }
 
@@ -928,7 +948,7 @@
             const note = noteOf(message);
             if (!note || note.path !== clip.path) {
                 const old = savedMark(message);
-                setShownMark(message, withSpoken(markFor(clip), spokenOf(message, message[M.text])));
+                setShownMark(message, keepBare(withSpoken(markFor(clip), spokenOf(message, message[M.text])), message));
                 // The audio of the text it had before.
                 if (old && old.path && old.path !== clip.path) deleteUnnamed(message, old.path);
                 draw();
@@ -1108,7 +1128,7 @@
             if (card.ttVoice) return card.ttVoice;
             const text = card.querySelector(V.messageText);
             const row = el('div', 'tt-voice');
-            const parts = { row: row, key: null };
+            const parts = { row: row, key: null, text: text };
             parts.play = button('tt-voice-play', row, function () { tapPlay(parts.key); });
             parts.wave = el('div', 'tt-voice-wave', row);
             parts.bars = Array.from({ length: WAVE_BARS }, function () { return el('span', '', parts.wave); });
@@ -1119,6 +1139,7 @@
             setIcon(parts.arrow, 'arrow');
             parts.dots = el('div', 'tt-voice-dots');
             for (let i = 0; i < 3; i++) el('span', '', parts.dots);
+            parts.none = el('div', 'tt-voice-none');
             parts.problem = el('div', 'tt-voice-problem');
             setIcon(el('span', 'tt-voice-problem-icon', parts.problem), 'problem');
             parts.reason = el('span', '', parts.problem);
@@ -1132,7 +1153,7 @@
             parts.fix.textContent = 'Fix the text';
             parts.record = button('tt-voice-record', parts.redo, function () { tapRedo('again', parts.key); });
             parts.record.textContent = 'Record again';
-            text.after(parts.problem, parts.help, parts.redo);
+            text.after(parts.none, parts.problem, parts.help, parts.redo);
             card.ttVoice = parts;
             return parts;
         }
@@ -1215,6 +1236,7 @@
             row.problem.hidden = !problem;
             row.redo.hidden = !(isOpen && note.from === 'user');
             row.record.hidden = row.redo.hidden || fixing.replyTo(id) === undefined;
+            drawEmotions(row, message, id, isOpen && !isWithoutWords && note.from === 'character');
 
             const played = isPlaying ? player.audio.currentTime / about.seconds * WAVE_BARS : 0;
             row.bars.forEach(function (bar, i) {
@@ -1223,6 +1245,60 @@
                 bar.ttHeight = height;
                 bar.classList.toggle('tt-played', i < played);
             });
+        }
+
+        /** Shows the marks of the character's note [message] in its text, or that it has none, when the user wants to see them and [isOpen]. */
+        function drawEmotions(row, message, id, isOpen) {
+            const extra = message[M.extra] || {};
+            // Full SillyTavern shows the text as it is, and so does a translation.
+            const isWanted = showsEmotions && isOpen && document.body.classList.contains(S.cleanClass) && !extra[V.displayText];
+            const spoken = isWanted ? spokenOf(message, message[M.text]) : null;
+            const shown = spoken ? words.withLabels(spoken, services.acting()) : null;
+            const hasLabels = shown !== null && Object.keys(shown.labels).length > 0;
+            row.none.hidden = !isWanted || hasLabels || !(spoken || isBare(message));
+            setTextOf(row.none, row.none.hidden ? '' : spoken ? TEXTS.notForThisVoice : TEXTS.noEmotions);
+
+            const isDrawn = row.text.querySelector('.' + EMOTION_CLASS) !== null;
+            if (row.text.querySelector(S.chatScreen.editTextarea)) return;
+            if (!hasLabels) {
+                row.emotions = null;
+                if (isDrawn) redraw(id, message);
+            } else if (!row.emotions || row.emotions.text !== shown.text || (row.emotions.isDrawn && !isDrawn)) {
+                redraw(id, Object.assign({}, message, { [M.extra]: Object.assign({}, extra, { [V.displayText]: shown.text }) }));
+                // A text rule of the user's may have taken all of them out: that isn't tried again and again.
+                row.emotions = { text: shown.text, isDrawn: putLabels(row.text, shown.labels) };
+            }
+        }
+
+        /** Has SillyTavern draw the text of message [id] as [message] has it. */
+        function redraw(id, message) {
+            safely(function () { kit.context()[S.context.updateMessageBlock](id, message); });
+        }
+
+        /** Puts a label in the place of each stand-in in [element] that [labels] knows; false when there was none. */
+        function putLabels(element, labels) {
+            const texts = [];
+            const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+            while (walker.nextNode()) texts.push(walker.currentNode);
+            const isStandIn = function (part) { return Object.prototype.hasOwnProperty.call(labels, part); };
+            return texts.filter(function (node) {
+                const parts = node.data.split(/([\ue000-\uf8ff])/);
+                if (!parts.some(isStandIn)) return false;
+                node.replaceWith.apply(node, parts.filter(Boolean).map(function (part) {
+                    if (!isStandIn(part)) return part;
+                    const label = el('span', EMOTION_CLASS);
+                    label.textContent = labels[part];
+                    return label;
+                }));
+                return true;
+            }).length > 0;
+        }
+
+        /** Whether a character's opened note shows the marks its text came with. The app sends it with every page load. */
+        function setShowEmotions(isOn) {
+            if (showsEmotions === (isOn === true)) return;
+            showsEmotions = isOn === true;
+            safely(function () { kit.keepReadingPlace(draw); });
         }
 
         function playLabel(message, isMaking, isPlaying) {
@@ -1236,6 +1312,7 @@
                 setVoiceService: setVoiceService,
                 chooseServiceVoice: chooseServiceVoice,
                 setAnswersInVoice: setAnswersInVoice,
+                setShowEmotions: setShowEmotions,
                 setTextService: setTextService,
                 voiceAudioPiece: voiceAudioPiece,
                 voiceAudioDone: voiceAudioDone,
@@ -1244,7 +1321,10 @@
             }, services.actions, own.actions, fixing.actions, hearing.actions),
             onReady: onReady,
             onDecorate: function () { safely(draw); },
-            onFullSillyTavern: function () { safely(quiet); },
+            onFullSillyTavern: function () {
+                safely(quiet);
+                safely(draw);
+            },
             onAppHidden: function () { safely(quiet); },
             beforeDelete: function (id) { return safely(function () { return own.beforeDelete(id); }); },
             writesChat: function () { return Array.from(clips.values()).some(function (clip) { return clip.isSaving; }); },

@@ -16,6 +16,15 @@
      #PersonaManagement       drawer: persona management
      #right-nav-panel         drawer: character management (list and editor)
      #extensionTopBar         TopInfoBar extension's chat bar (chat name, search, new/rename/delete chat)
+     #movingDivs              floating panels: Author's Note, CFG scale, token probabilities, enlarged pictures
+     #options, #extensionsMenu  the two menus of the input area
+     #character_popup         advanced definitions of a character
+     #shadow_select_chat_popup  list of a character's chats
+     #export_format_popup, #character_context_menu, #sd_dropdown, .ctx-blocker  small menus (export, characters,
+                              image generation, Quick Replies)
+     .select2-container--open, .ui-autocomplete  open lists of a drawer's or panel's fields
+     #stmb-narrator-cast-drawer  Memory Books' floating list of characters (this and the eleven above verified on 1.20.1
+                              and Memory Books 9.7.0)
      #chat .drawer-opener     shortcut buttons inside the chat (welcome screen) that open a hidden drawer
      #sheld                   main column: chat + input; offset by the toolbar's height
      #chat                    message list; .chat_opened while a chat is open, whose ::before is SillyTavern's text for
@@ -64,6 +73,7 @@
      .tt-voice-note           a message shown as a voice note (voice.js): .tt-voice is its row (.tt-voice-play, -wave,
                               -label, -time, -arrow), .tt-voice-problem and .tt-voice-help say what went wrong,
                               .tt-voice-redo has the buttons that put one of the user's right;
+                              .tt-voice-emotion is a mark shown in the text, .tt-voice-none the line that there is none;
                               .tt-voice-open on the message while its text shows
      .tt-voice-writing        a voice note that is being written: .tt-voice-dots instead of its text
      .tt-picture              a message with a picture the app made (pictures.js); .tt-picture-missing is the tile
@@ -78,9 +88,12 @@
      .tt-latest-name          the latest message's name as an element (its ::after is hidden there)
      .mes.last_mes            SillyTavern's mark on the latest message (laid out as card / action line / name)
      dialog.tt-driven         a Memory Books pop-up the app is filling (memory-books.js): never seen
+     dialog.tt-asked          a Memory Books pop-up whose question the app asks (memory-questions.js): never seen
+     dialog.tt-put-aside      a pop-up left open in full SillyTavern (left-open.js): not drawn until it shows there again
      body.tt-edit-guard       a message is edited, or was a second ago: no Regenerate or Continue */
 
-/* Toolbar, its drawers, the TopInfoBar chat bar and the input area: the app provides these natively. */
+/* Toolbar, its drawers, the TopInfoBar chat bar and the input area: the app provides these natively. Menus and
+   floating panels left open in full SillyTavern stay open there and don't cover the chat (pop-ups: left-open.js). */
 body.tt-clean #top-bar,
 body.tt-clean #top-settings-holder,
 body.tt-clean #left-nav-panel,
@@ -93,6 +106,18 @@ body.tt-clean #rm_extensions_block,
 body.tt-clean #PersonaManagement,
 body.tt-clean #right-nav-panel,
 body.tt-clean #extensionTopBar,
+body.tt-clean #movingDivs,
+body.tt-clean #options,
+body.tt-clean #extensionsMenu,
+body.tt-clean #character_popup,
+body.tt-clean #shadow_select_chat_popup,
+body.tt-clean #export_format_popup,
+body.tt-clean #character_context_menu,
+body.tt-clean #sd_dropdown,
+body.tt-clean .ctx-blocker,
+body.tt-clean > .select2-container--open,
+body.tt-clean > .ui-autocomplete,
+body.tt-clean #stmb-narrator-cast-drawer,
 body.tt-clean #chat .drawer-opener,
 body.tt-clean #form_sheld {
     display: none !important;
@@ -362,6 +387,7 @@ body.tt-clean:is(.tt-has-bg, .tt-vn) #chat .mes.tt-side[is_system="true"] .mes_t
 
 .tt-voice,
 .tt-voice-dots,
+.tt-voice-none,
 .tt-voice-problem,
 .tt-voice-help,
 .tt-voice-redo {
@@ -516,6 +542,26 @@ body.tt-clean #chat .tt-voice-arrow svg {
 
 body.tt-clean #chat .tt-voice-open .tt-voice-arrow svg {
     transform: rotate(180deg);
+}
+
+/* How the AI wants a word said, where it stands in the text. */
+body.tt-clean #chat .mes_text .tt-voice-emotion {
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--tt-on-surface) 14%, transparent);
+    color: color-mix(in srgb, var(--tt-on-surface) 78%, transparent);
+    font-size: 0.8125em;
+    font-style: normal;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+}
+
+body.tt-clean #chat .mes.tt-voice-note:not(:has(#curEditTextarea)) .tt-voice-none:not([hidden]) {
+    display: block;
+    padding: 0 8px 8px;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--tt-on-surface-variant);
 }
 
 body.tt-clean #chat .mes.tt-voice-note .tt-voice-problem:not([hidden]) {
@@ -1030,9 +1076,15 @@ body.tt-clean #chat .mes.tt-pick-faded .mes_block {
     opacity: 0.45;
 }
 
-/* A Memory Books pop-up the app opened and is filling itself (Make a summary). */
+dialog.tt-put-aside {
+    display: none !important;
+}
+
+/* A Memory Books pop-up the app opened and is filling itself (Make a summary), or whose question it asks in a sheet of its own. */
 body.tt-clean dialog.tt-driven,
-body.tt-clean dialog.tt-driven::backdrop {
+body.tt-clean dialog.tt-driven::backdrop,
+body.tt-clean dialog.tt-asked,
+body.tt-clean dialog.tt-asked::backdrop {
     opacity: 0 !important;
     pointer-events: none !important;
 }

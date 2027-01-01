@@ -184,7 +184,7 @@ Not required by the app, but it makes SillyTavern a whole lot better.
 
 | Extension | What it does | Why it helps on the phone |
 |---|---|---|
-| [Memory Books](https://github.com/aikohanasaki/SillyTavern-MemoryBooks) | Turns stretches of a chat into lorebook entries, so characters remember past events | Long chats keep their history without a huge context. The app has its own screens for it: review and edit memories and summaries before they're saved, pick the messages for a memory yourself, browse a chat's memories, make a summary (an Arc, a Chapter and higher) from them, and edit prompts, side prompts and profiles. Works with Memory Books 9.4, 9.5 and 9.6 (side prompts need 9.6). Its job queue, and the app's Memory jobs icon and sheet, also need [Chat Top Bar](https://github.com/SillyTavern/Extension-TopInfoBar) |
+| [Memory Books](https://github.com/aikohanasaki/SillyTavern-MemoryBooks) | Turns stretches of a chat into lorebook entries, so characters remember past events | Long chats keep their history without a huge context. The app has its own screens for it: review and edit memories and summaries before they're saved, pick the messages for a memory yourself, browse a chat's memories, make a summary (an Arc, a Chapter and higher) from them, and edit prompts, side prompts and profiles. Works with Memory Books 9.4 to 9.7 (side prompts need 9.6 or 9.7). Its job queue, and the app's Memory jobs icon and sheet, also need [Chat Top Bar](https://github.com/SillyTavern/Extension-TopInfoBar) |
 
 > [!IMPORTANT]
 > The app can only install its own extension. Install others in full SillyTavern: on your computer, or in the app with **Settings → Open full SillyTavern**. Open the Extensions panel, tap **Install extension** and paste the link.

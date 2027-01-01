@@ -76,6 +76,7 @@ class VoiceContentTest {
                 onOpenDefaultVoice = { calls += "default" },
                 onOpenYourVoice = { calls += "yours" },
                 onOpenPrompt = { calls += it },
+                onShowEmotions = { calls += it },
                 serverError = VoiceServerErrorActions(onRetry = { calls += "retry" })
             )
         )
@@ -90,6 +91,7 @@ class VoiceContentTest {
         text(R.string.voice_yours_by_phone).performClick()
         text(R.string.app_prompts_original).performClick()
         text(R.string.voice_tone_prompt).assertDoesNotExist()
+        text(R.string.voice_show_emotions).assertDoesNotExist()
         assertEquals(listOf<Any?>("characters", "yours", AppPromptKind.VoiceNote), calls)
     }
 
@@ -110,6 +112,14 @@ class VoiceContentTest {
         text(R.string.app_prompts_original).assertIsDisplayed()
         text(R.string.voice_tone_prompt).performScrollTo().performClick()
         assertEquals(listOf<Any?>(AppPromptKind.Tone), calls)
+    }
+
+    @Test
+    fun voice_thatCanAct_offersToShowTheEmotions() {
+        showVoice(VoiceSettingsUiState.Content(VoiceService.OpenRouter, showsEmotions = false, editedPrompts = emptySet()))
+        text(R.string.voice_tone_prompt).assertDoesNotExist()
+        text(R.string.voice_show_emotions).performScrollTo().assertIsOff().performClick()
+        assertEquals(listOf<Any?>(true), calls)
     }
 
     @Test

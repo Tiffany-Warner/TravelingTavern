@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.ui.session.lease
 
 import com.tiffles.travelingtavern.domain.FakeLastingSaves
+import com.tiffles.travelingtavern.domain.FakePageRepository
 import com.tiffles.travelingtavern.domain.FakeLeaseRepository
 import com.tiffles.travelingtavern.domain.model.session.LeaseAction
 import com.tiffles.travelingtavern.domain.model.session.LeaseStatus
@@ -42,7 +43,7 @@ class LeaseGuardViewModelTest {
     }
 
     private fun TestScope.collecting(): LeaseGuardViewModel {
-        val viewModel = LeaseGuardViewModel(repository, FakeLastingSaves())
+        val viewModel = LeaseGuardViewModel(repository, FakeLastingSaves(), FakePageRepository())
         backgroundScope.launch { viewModel.uiState.collect {} }
         return viewModel
     }

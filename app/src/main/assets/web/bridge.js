@@ -3194,6 +3194,7 @@
             name: String(message[S.message.name] || ''),
             isHidden: isHidden,
             isPicture: isPicture(message),
+            deletesMemory: parts.some(function (part) { return !!part.deletesMemory && part.deletesMemory(id); }),
         };
     }
 
@@ -3242,10 +3243,10 @@
     }
 
     /**
-     * Deletes chat [chatFile] of character [index] with SillyTavern's own function. It reports
-     * nothing, so this resolves true only if CHAT_DELETED fired for that file (server said OK).
+     * Runs [work], in which SillyTavern deletes chat [chatFile]. It reports nothing when the server refuses, so this
+     * resolves true only if CHAT_DELETED fired for that file (server said OK).
      */
-    function deleteChatFile(ctx, index, chatFile) {
+    async function isChatDeletedBy(ctx, chatFile, work) {
         const events = ctx[S.context.eventSource];
         const name = eventName(ctx, S.events.chatDeleted);
         let deleted = false;
@@ -3253,10 +3254,46 @@
             if (file === chatFile) deleted = true;
         }
         events.on(name, onDeleted);
-        return scriptModule()
-            .then(function (script) { return script[S.deleteCharacterChatByName](String(index), chatFile); })
-            .then(function () { return deleted; })
-            .finally(function () { events.removeListener(name, onDeleted); });
+        try {
+            await work();
+            return deleted;
+        } finally {
+            events.removeListener(name, onDeleted);
+        }
+    }
+
+    /** Deletes chat [chatFile] of character [index] with SillyTavern's own function; true once the server did it. */
+    function deleteChatFile(ctx, index, chatFile) {
+        return isChatDeletedBy(ctx, chatFile, async function () {
+            const script = await scriptModule();
+            await script[S.deleteCharacterChatByName](String(index), chatFile);
+        });
+    }
+
+    /**
+     * SillyTavern draws its start page, with the latest chats, as the open chat is closed, so before that chat is
+     * deleted. Draws it again without the chat, as SillyTavern does after a delete on that page.
+     */
+    function refreshStartPage() {
+        import(new URL(S.welcomeModulePath, location.href).href)
+            .then(function (module) { return module[S.openWelcomeScreen]({ force: true }); })
+            .catch(function (e) { postError('Start page not refreshed: ' + (e && e.name)); });
+    }
+
+    /**
+     * Restart chat: SillyTavern starts a new chat, then deletes the open one. Null when both worked, `notDeleted` when
+     * the new chat is there but the old one wasn't deleted, `failed` when no new chat was started.
+     */
+    async function restartChat(script, characterId) {
+        const ctx = context();
+        const old = currentChatFile(ctx);
+        try {
+            const isDeleted = await isChatDeletedBy(ctx, old, function () { return script[S.doNewChat]({ deleteCurrentChat: true }); });
+            if (isDeleted) return null;
+        } catch (e) {
+            postError('Restart chat failed: ' + e);
+        }
+        return showsCharacter(characterId) && currentChatFile(context()) !== old ? 'notDeleted' : 'failed';
     }
 
     const M = S.model;
@@ -4397,6 +4434,8 @@
 
     /** How often the app has stopped what is written ([interruptReply]); the user's own Stop doesn't count. */
     let appStops = 0;
+    /** Full SillyTavern is on view: clean mode is off. */
+    let isFullSillyTavern = false;
 
     const chatActions = {
         /** The page's view of the app (foreground, open chat). Nothing reads it yet; kept for the desktop Bridge. */
@@ -4633,7 +4672,8 @@
          * [expectedId], so Restart chat can't delete that character's chat. `busy` while a reply
          * generates or isn't saved yet: SillyTavern's doNewChat() clears the chat without saving it;
          * `loading` while the chat is being read: its messages would land in the new one; `unsaved` when the last save of the
-         * chat to keep failed and another try fails too ([savedBeforeLeaving]).
+         * chat to keep failed and another try fails too ([savedBeforeLeaving]); `notDeleted` when Restart chat
+         * started the new chat but the old one is still there.
          */
         newChat: function (requestId, deleteCurrent, expectedId) {
             if (!showsCharacter(expectedId)) {
@@ -4654,7 +4694,8 @@
                 .then(function (ready) {
                     if (!ready[1]) return 'unsaved';
                     if (!showsCharacter(expectedId)) return 'stale';
-                    return Promise.resolve(ready[0][S.doNewChat]({ deleteCurrentChat: deleteCurrent === true })).then(function () { return null; });
+                    if (deleteCurrent === true) return restartChat(ready[0], currentCharacterId(context()));
+                    return Promise.resolve(ready[0][S.doNewChat]({ deleteCurrentChat: false })).then(function () { return null; });
                 })
                 .then(function (error) { postChatResult(requestId, !error, error); }, function (e) {
                     postError('New chat failed: ' + e);
@@ -4694,6 +4735,7 @@
                     }
                     return deleteChatFile(ctx, index, chatFile).then(function (deleted) {
                         postChatResult(requestId, deleted, deleted ? null : 'failed');
+                        if (deleted && isOpen) refreshStartPage();
                     });
                 })
                 .catch(function (e) {
@@ -5317,12 +5359,12 @@
         return isSillyTavernBusy(ctx) || replySettling || chatSavePending() || !!(scriptExports && scriptExports[S.isSendPress]);
     }
 
-    // ---- Parts: other bridge scripts (memory-books.js, character-draft.js, character-import.js, continue-chat.js, delete-chat-lorebook.js, app-prompts.js, scene.js, voice.js with voice-words.js, voice-own.js, voice-fix.js, voice-services.js and voice-to-text.js, picture-services.js, pictures.js with picture-request.js, picture-routes.js, picture-maker.js, picture-own.js, picture-view.js, picture-offer.js and picture-ask.js, gallery.js, expressions.js, emotions.js, real-time.js, presets.js, visual-novel.js), injected before
+    // ---- Parts: other bridge scripts (memory-books.js, memory-questions.js, character-draft.js, character-import.js, continue-chat.js, delete-chat-lorebook.js, app-prompts.js, scene.js, voice.js with voice-words.js, voice-own.js, voice-fix.js, voice-services.js and voice-to-text.js, picture-services.js, pictures.js with picture-request.js, picture-routes.js, picture-maker.js, picture-own.js, picture-view.js, picture-offer.js and picture-ask.js, gallery.js, expressions.js, emotions.js, real-time.js, presets.js, visual-novel.js, left-open.js), injected before
     // this one, each push a factory to window.__ttBridgeParts. Each is called once with the kit and returns
-    // `{ actions, onReady, busy?, isWorking?, onChange?, onFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate?, writesChat?, onAppHidden?, voiceNotes?, replies?, beforeDelete?, busyWith?, isAskingQuietly?, isPicture?, onTapped?, drafts?, pictureProfiles?, chatPictures?, expressionPictures?, onPlaceKept? }`: its actions join window.__ttBridge
+    // `{ actions, onReady, busy?, isWorking?, onChange?, onFullSillyTavern?, onLeftFullSillyTavern?, memoryBook?, isReplyStarting?, isReplyAwaited?, onDecorate?, writesChat?, onAppHidden?, voiceNotes?, replies?, beforeDelete?, busyWith?, isAskingQuietly?, isPicture?, onTapped?, drafts?, pictureProfiles?, chatPictures?, expressionPictures?, onPlaceKept?, deletesMemory? }`: its actions join window.__ttBridge
     // (a name this file already uses keeps this file's action), onReady(ctx) runs each time SillyTavern
     // reports ready, busy() / onChange(fn) hold a page reload while the part is in the middle of
-    // something, onFullSillyTavern() runs when the user opens full SillyTavern, memoryBook is what
+    // something, onFullSillyTavern() runs when the user opens full SillyTavern, onLeftFullSillyTavern() when they leave it, memoryBook is what
     // memory-books.js lets the other parts use (kit.memoryBook()), isReplyStarting() / isReplyAwaited() tell
     // of a reply the part started, onDecorate() runs whenever the drawn messages may have changed and when a reply, a swipe or a chat save is over,
     // writesChat() holds a re-read of the open chat while the part makes something that ends in a save of it,
@@ -5332,7 +5374,7 @@
     // part asks the model for something that is no reply; isPicture, chatPictures, drafts and pictureProfiles are what pictures.js, character-draft.js and
     // picture-services.js let the others use, expressionPictures is what expressions.js does after a rename, and onTapped(message) returns true for a message whose tap the part has dealt with.
     // chatPlace is what chat-place.js lets bridge.js use: whether the chat is as saved, and the message being read.
-    // onPlaceKept() runs after keepReadingPlace.
+    // onPlaceKept() runs after keepReadingPlace. deletesMemory(id) tells that deleting that message also deletes a memory, without a question.
 
     /**
      * Lorebook [name]'s data to be changed, read fresh from the server; null when there is no such lorebook. Throws when it
@@ -5424,6 +5466,11 @@
     const partKit = Object.freeze({
         post: post, postError: postError, context: context, openChat: openChatRef,
         memoryBooksOn: memoryBooksOn, memoryBooksVersion: memoryBooksVersion, translate: translateText,
+        /** SillyTavern's `translate(text, key)` itself, for a part that can't wait for each text. */
+        translator: function () { return i18nApi().then(function (module) { return module[A.translate]; }); },
+        /** () → the names of the lorebooks the page knows at that moment. */
+        lorebookLister: function () { return worldInfo().then(function (wi) { return function () { return lorebookNames(wi); }; }); },
+        learnLorebook: learnLorebook,
         readLorebook: readLorebook, popupModule: popupModule, scriptModule: scriptModule,
         modelConnected: isModelConnected, replyRunning: isReplyRunning, refusesReply: refusesReply, postJson: postJson, whileAsking: whileAsking,
         /** Reads the characters from the server again and sends them to the app. */
@@ -5440,7 +5487,7 @@
         appStops: function () { return appStops; },
         /** What character-import.js shares: a file the app handed over in pieces. */
         handedFile: function () { return parts.map(function (part) { return part.handedFile; }).find(Boolean); },
-        /** What memory-books.js shares: which book is Manual mode's, and an entry's kind. */
+        /** What memory-books.js shares: which book is Manual mode's, an entry's kind, and which pop-ups are the app's to show. */
         memoryBook: function () { return parts.map(function (part) { return part.memoryBook; }).find(Boolean); },
         /** What voice.js shares: a voice note's prompt, and what becomes of its reply. */
         voiceNotes: function () { return parts.map(function (part) { return part.voiceNotes; }).find(Boolean); },
@@ -5643,7 +5690,10 @@
             else change();
             if (enabled !== true) {
                 parts.forEach(function (part) { if (typeof part.onFullSillyTavern === 'function') part.onFullSillyTavern(); });
+            } else if (isFullSillyTavern) {
+                parts.forEach(function (part) { if (typeof part.onLeftFullSillyTavern === 'function') part.onLeftFullSillyTavern(); });
             }
+            isFullSillyTavern = enabled !== true;
             refreshChatDecorations();
         },
 

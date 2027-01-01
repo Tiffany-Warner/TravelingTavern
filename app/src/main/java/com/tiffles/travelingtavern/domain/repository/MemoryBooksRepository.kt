@@ -1,5 +1,6 @@
 package com.tiffles.travelingtavern.domain.repository
 
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryAnswer
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksAvailability
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksDisplay
@@ -7,6 +8,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryCommand
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJob
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreviewAnswer
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryQuestion
 import com.tiffles.travelingtavern.domain.model.memorybooks.PendingReview
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryPreviewAnswer
 import kotlinx.coroutines.flow.Flow
@@ -88,9 +90,22 @@ interface MemoryBooksRepository {
     suspend fun answerSummaries(id: Long, answer: SummaryPreviewAnswer): Result<Unit>
 
     /**
+     * What Memory Books asks about the open chat, or null: nothing, answered, another chat opened, the page
+     * reloaded, or parked by the session lease.
+     */
+    val question: StateFlow<MemoryQuestion?>
+
+    /**
+     * Hands [answer] to Memory Books for question [id]. A failure other than [MemoryBooksFailure.Busy] and
+     * [MemoryBooksFailure.ChatLoading] can mean that Memory Books shows its own window again. Only from a user tap.
+     */
+    suspend fun answerQuestion(id: Long, answer: MemoryAnswer): Result<Unit>
+
+    /**
      * Memory Books' jobs for the chat the page has open, in its drawer's order; empty when there are
      * none, before the page reports them, after a reload, or while parked. Memory Books lists only
-     * the open chat's jobs, so another chat's jobs show again once that chat is open.
+     * the open chat's jobs, so another chat's jobs show again once that chat is open. Without failed ones
+     * the user dismissed.
      */
     val jobs: StateFlow<List<MemoryJob>>
 
@@ -99,6 +114,9 @@ interface MemoryBooksRepository {
 
     /** Closes the notice for job [id]. */
     fun dismissJobNotice(id: String)
+
+    /** Takes failed job [id] off the app's list (this app session). Memory Books' own list keeps it. */
+    fun dismissFailedJob(id: String)
 
     /** Presses Memory Books' Cancel for job [id]: it stops, and nothing is saved. */
     suspend fun cancelJob(id: String): Result<Unit>

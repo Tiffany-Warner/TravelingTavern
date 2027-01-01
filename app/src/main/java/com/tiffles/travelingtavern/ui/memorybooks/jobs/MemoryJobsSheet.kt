@@ -22,6 +22,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +45,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobState
 import com.tiffles.travelingtavern.ui.components.SheetErrorLine
 import com.tiffles.travelingtavern.ui.components.SheetMessage
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDialog
+import com.tiffles.travelingtavern.ui.components.outlinedButtonColors
 import com.tiffles.travelingtavern.ui.components.rememberExpandedSheetState
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import kotlin.time.Duration
@@ -55,6 +57,7 @@ import kotlinx.coroutines.delay
 data class MemoryJobsSheetActions(
     val onCancel: (jobId: String) -> Unit = {},
     val onRetry: (jobId: String) -> Unit = {},
+    val onDismissFailed: (jobId: String) -> Unit = {},
     val onOpenReview: (previewId: Long) -> Unit = {},
     val onOpenFullSillyTavern: () -> Unit = {}
 )
@@ -120,18 +123,13 @@ private fun JobRow(job: MemoryJob, retrying: Boolean, actions: MemoryJobsSheetAc
         name = chatName(job.chat),
         detail = jobDetail(job, elapsed),
         // Memory Books' own words for it name a review; there is none to open.
-        error = if (job.sourcesChanged) stringResource(R.string.memory_jobs_changed) else job.error
+        error = if (job.sourcesChanged) stringResource(R.string.memory_jobs_changed) else job.error,
+        answers = if (job.state == MemoryJobState.Failed) ({ FailedJobButtons(job, retrying, actions) }) else null
     ) {
         when (job.state) {
-            MemoryJobState.Making -> OutlinedButton(onClick = { actions.onCancel(job.id) }) { Text(stringResource(R.string.memory_jobs_cancel)) }
+            MemoryJobState.Making -> OutlinedButton(onClick = { actions.onCancel(job.id) }, colors = outlinedButtonColors()) { Text(stringResource(R.string.memory_jobs_cancel)) }
             MemoryJobState.Waiting -> Unit
-            MemoryJobState.Failed -> {
-                // Trying again can't help once the memories changed: only a new summary can.
-                if (!job.sourcesChanged) {
-                    OutlinedButton(onClick = { actions.onRetry(job.id) }, enabled = !retrying) { Text(stringResource(R.string.memory_jobs_retry)) }
-                }
-                FailedJobMenu(onOpenFullSillyTavern = actions.onOpenFullSillyTavern)
-            }
+            MemoryJobState.Failed -> FailedJobMenu(onOpenFullSillyTavern = actions.onOpenFullSillyTavern)
         }
     }
 }
@@ -145,11 +143,24 @@ private fun ReviewRow(row: MemoryJobRow.Review, actions: MemoryJobsSheetActions)
         detail = row.summaryTier ?: stringResource(R.string.memory_jobs_kind_memory),
         error = null
     ) {
-        OutlinedButton(onClick = { actions.onOpenReview(row.previewId) }) { Text(stringResource(R.string.memory_jobs_open_chat)) }
+        OutlinedButton(onClick = { actions.onOpenReview(row.previewId) }, colors = outlinedButtonColors()) { Text(stringResource(R.string.memory_jobs_open_chat)) }
     }
 }
 
-/** One row: state label, chat name, detail line and error text on the left; [buttons] on the right. */
+/** Retry, unless it can't help: once the memories changed, only a new summary can. Dismiss takes the job off the list. */
+@Composable
+private fun FailedJobButtons(job: MemoryJob, retrying: Boolean, actions: MemoryJobsSheetActions) {
+    Row(modifier = Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!job.sourcesChanged) {
+            OutlinedButton(onClick = { actions.onRetry(job.id) }, enabled = !retrying, colors = outlinedButtonColors()) {
+                Text(stringResource(R.string.memory_jobs_retry))
+            }
+        }
+        TextButton(onClick = { actions.onDismissFailed(job.id) }, enabled = !retrying) { Text(stringResource(R.string.memory_jobs_dismiss)) }
+    }
+}
+
+/** One row: state label, chat name, detail line and error text on the left, with [answers] under them; [buttons] on the right. */
 @Composable
 private fun RowLayout(
     state: String,
@@ -157,6 +168,7 @@ private fun RowLayout(
     name: String,
     detail: String,
     error: String?,
+    answers: (@Composable () -> Unit)? = null,
     buttons: @Composable () -> Unit
 ) {
     Row(
@@ -169,6 +181,7 @@ private fun RowLayout(
             Text(text = name, style = MaterialTheme.typography.titleMedium)
             Text(text = detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             error?.let { Text(text = it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, maxLines = 4) }
+            answers?.invoke()
         }
         buttons()
     }

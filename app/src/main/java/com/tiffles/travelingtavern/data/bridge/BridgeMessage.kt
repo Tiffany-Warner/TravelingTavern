@@ -66,14 +66,15 @@ sealed interface BridgeMessage {
     @Serializable
     data class PageStuck(val cause: String? = null) : BridgeMessage
 
-    /** A message was tapped in clean mode. [sendDate] identifies it for the stale check. */
+    /** A message was tapped in clean mode. [sendDate] identifies it for the stale check. [deletesMemory]: Memory Books deletes a memory along with it, without asking. */
     @Serializable
     data class MessageTapped(
         val messageId: Int,
         val sendDate: String,
         val name: String = "",
         val isHidden: Boolean = false,
-        val isPicture: Boolean = false
+        val isPicture: Boolean = false,
+        val deletesMemory: Boolean = false
     ) : BridgeMessage
 
     /**
@@ -335,7 +336,7 @@ sealed interface BridgeMessage {
      * the address Other's is for). [everyone] and [characters] are the voices chosen for the service in use. Posted at
      * the start and after each change. [toText]: who turns the user's own voice notes into text, `phone`, `elevenlabs`,
      * `groq`, `mistral` or `openai`; [textKeys]: the ones SillyTavern has a key for.
-     * [canDirect]: the voice in use follows directions such as `[softly]`. [toString] shows only the service.
+     * [canAct]: the voice in use can do at least some sounds, such as a laugh. [canDirect]: it follows directions such as `[softly]`. [toString] shows only the service.
      */
     @Serializable
     data class VoiceSettings(
@@ -354,6 +355,7 @@ sealed interface BridgeMessage {
         val characters: Map<String, String> = emptyMap(),
         val toText: String = "phone",
         val textKeys: List<String> = emptyList(),
+        val canAct: Boolean = false,
         val canDirect: Boolean = false,
         val answersInVoice: List<String> = emptyList()
     ) : BridgeMessage {
@@ -981,6 +983,41 @@ sealed interface BridgeMessage {
     data class MemoryPreviewResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
 
     /**
+     * Memory Books asks something about [chat] (`memory-questions.js`). [kind]: `needsLorebook` ([manual], [book], and
+     * [start]–[end] when a memory is due), `confirmMemory` ([start]–[end], [isLong], [tokens], [profile]), `suggestSummary`
+     * ([tier], [count]), `progressPending` ([start]–[end], [next]), `unfinishedSummary` ([tier], [book], [title],
+     * [unsure]), `rollBackMemories` ([count]) or `rollBackSummaries` ([titles]). [waits]: its own pop-up waits, unseen, for the answer.
+     */
+    @Serializable
+    data class MemoryQuestion(
+        val id: Int,
+        val chat: MemoryChatDto,
+        val kind: String,
+        val waits: Boolean = false,
+        val manual: Boolean = false,
+        val book: String? = null,
+        val start: Int? = null,
+        val end: Int? = null,
+        val isLong: Boolean = false,
+        val tokens: Int? = null,
+        val profile: String? = null,
+        val tier: Int? = null,
+        val count: Int? = null,
+        val next: Int? = null,
+        val title: String? = null,
+        val unsure: Boolean = false,
+        val titles: List<String> = emptyList()
+    ) : BridgeMessage
+
+    /** Question [id] is over: answered, closed by Memory Books, or about a chat that isn't open any more. */
+    @Serializable
+    data class MemoryQuestionClosed(val id: Int) : BridgeMessage
+
+    /** The answer to `answerMemoryQuestion`, tagged [requestId]. [error] is `gone`, `busy`, `loading` or `failed`. */
+    @Serializable
+    data class MemoryQuestionResult(val requestId: String, val ok: Boolean, val error: String? = null) : BridgeMessage
+
+    /**
      * Memory Books' jobs for the page's open chat [chat] (null when there are none), as its Jobs
      * drawer lists them. Sent again whenever the list changes in anything but the elapsed times.
      */
@@ -1123,6 +1160,9 @@ sealed interface BridgeMessage {
     /** Whether a SillyTavern pop-up the app doesn't show itself is open in the page. */
     @Serializable
     data class PopupWaiting(val waiting: Boolean = false) : BridgeMessage
+
+    /** Full SillyTavern was left with a pop-up open that has unsaved text or may wait for an answer (`left-open.js`). */
+    data object WindowLeftOpen : BridgeMessage
 
     /**
      * The answer to `requestSummarySources`, tagged [requestId]: the open chat's [book] (null: none),

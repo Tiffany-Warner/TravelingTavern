@@ -74,6 +74,32 @@ test('Start new chat keeps the old one, Restart chat deletes it', async () => {
     assert.deepEqual(saved(app), WHOLE);
 });
 
+test('Restart chat says so when the server did not delete the old chat', async () => {
+    const app = await openKai();
+    app.server.down['/api/chats/delete'] = 500;
+    assert.deepEqual(await app.ask('newChat', [true, KAI], 5000), { ok: false, error: 'notDeleted' });
+    assert.equal(files(app).includes('Kai - 1'), true);
+    assert.notEqual(app.st.characters[app.st.characterId].chat, 'Kai - 1');
+});
+
+test('Restart chat that never started a new chat is not reported as done', async () => {
+    const app = await openKai();
+    app.st.modules['/script.js'].doNewChat = async () => {};
+    assert.deepEqual(await app.ask('newChat', [true, KAI], 5000), { ok: false, error: 'failed' });
+    assert.deepEqual(files(app), ['Kai - 1', 'Kai - 2']);
+});
+
+test("SillyTavern's start page is drawn again once the open chat is deleted, not for another chat", async () => {
+    const app = await openKai();
+    await app.ask('deleteChat', [KAI, 'Kai - 2']);
+    assert.equal(app.st.startPages.length, 0);
+    await app.ask('deleteChat', [KAI, 'Kai - 1'], 20000);
+    await app.wait(100);
+    assert.equal(app.st.startPages.length, 1);
+    assert.equal(app.st.startPages[0].force, true);
+    assert.equal(app.st.startPages[0].files.includes('Kai - 1'), false);
+});
+
 test('no chat or character is thrown away while a reply is written', async () => {
     const app = await openKai();
     await app.ask('sendMessage', ['First', KAI]);

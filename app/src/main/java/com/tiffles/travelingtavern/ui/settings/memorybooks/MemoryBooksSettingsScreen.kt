@@ -21,6 +21,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -28,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -46,6 +50,8 @@ import com.tiffles.travelingtavern.ui.components.Choice
 import com.tiffles.travelingtavern.ui.components.ChoiceSheet
 import com.tiffles.travelingtavern.ui.components.ConnectionBanner
 import com.tiffles.travelingtavern.ui.components.EmptyState
+import com.tiffles.travelingtavern.ui.components.InfoIcon
+import com.tiffles.travelingtavern.ui.components.InfoSheet
 import com.tiffles.travelingtavern.ui.components.InlineBanner
 import com.tiffles.travelingtavern.ui.components.SettingsGroupHeader
 import com.tiffles.travelingtavern.ui.components.SwitchRow
@@ -242,6 +248,43 @@ private fun MakingGroup(settings: MemoryBooksSettings, actions: MemoryBooksSetti
         value = settings.reviewSummaries,
         writable = settings.writable
     ) { actions.onSet(MemoryBooksSettingChange.ReviewSummaries(it)) }
+    var info by rememberSaveable { mutableStateOf<MemoryBooksInfo?>(null) }
+    SettingSwitch(
+        label = stringResource(R.string.mb_settings_suggest_summaries),
+        detail = stringResource(R.string.mb_settings_suggest_summaries_detail),
+        value = settings.suggestSummaries,
+        writable = settings.writable,
+        info = { InfoIcon(stringResource(R.string.mb_settings_suggest_summaries_info), onClick = { info = MemoryBooksInfo.SuggestSummaries }) }
+    ) { actions.onSet(MemoryBooksSettingChange.SuggestSummaries(it)) }
+    SettingSwitch(
+        label = stringResource(R.string.mb_settings_roll_back),
+        detail = stringResource(R.string.mb_settings_roll_back_detail),
+        value = settings.rollBack,
+        writable = settings.writable,
+        info = { InfoIcon(stringResource(R.string.mb_settings_roll_back_info), onClick = { info = MemoryBooksInfo.RollBack }) }
+    ) { actions.onSet(MemoryBooksSettingChange.RollBack(it)) }
+    info?.let { SettingInfoSheet(it, onDismiss = { info = null }) }
+}
+
+/** The switches with an info icon. */
+private enum class MemoryBooksInfo { SuggestSummaries, RollBack }
+
+@Composable
+private fun SettingInfoSheet(info: MemoryBooksInfo, onDismiss: () -> Unit) = when (info) {
+    MemoryBooksInfo.SuggestSummaries -> InfoSheet(
+        title = stringResource(R.string.mb_settings_suggest_summaries),
+        paragraphs = listOf(R.string.mb_settings_suggest_summaries_info_what, R.string.mb_settings_suggest_summaries_info_how)
+            .map { AnnotatedString(stringResource(it)) },
+        onDismiss = onDismiss,
+        note = stringResource(R.string.mb_settings_suggest_summaries_info_note)
+    )
+    MemoryBooksInfo.RollBack -> InfoSheet(
+        title = stringResource(R.string.mb_settings_roll_back),
+        paragraphs = listOf(R.string.mb_settings_roll_back_info_what, R.string.mb_settings_roll_back_info_newest, R.string.mb_settings_roll_back_info_middle)
+            .map { AnnotatedString(stringResource(it)) },
+        onDismiss = onDismiss,
+        note = stringResource(R.string.mb_settings_roll_back_info_note)
+    )
 }
 
 @Composable
@@ -271,13 +314,21 @@ private fun QualityGroup(settings: MemoryBooksSettings, actions: MemoryBooksSett
 
 /** A switch; off with "Set in full SillyTavern" when its [value] can't be read or the version wasn't checked. */
 @Composable
-private fun SettingSwitch(label: String, detail: String, value: Boolean?, writable: Boolean, onChange: (Boolean) -> Unit) {
+private fun SettingSwitch(
+    label: String,
+    detail: String,
+    value: Boolean?,
+    writable: Boolean,
+    info: (@Composable () -> Unit)? = null,
+    onChange: (Boolean) -> Unit
+) {
     SwitchRow(
         label = label,
         supporting = if (value == null) stringResource(R.string.mb_settings_in_full) else detail,
         checked = value == true,
         enabled = value != null && writable,
         onCheckedChange = onChange,
+        info = info,
         modifier = Modifier.padding(horizontal = 16.dp)
     )
 }
@@ -384,7 +435,8 @@ internal fun previewSetup(settings: MemoryBooksSettings = previewSettings()) = M
 
 internal fun previewSettings(writable: Boolean = true) = MemoryBooksSettings(
     writable = writable, reviewMemories = true, autoMemories = true, autoCount = AutoMemoryCount.Messages, autoMessages = 50,
-    autoTokens = 4000, reviewSummaries = false, hide = HideAfterMemory.UpToLastMemory, keepVisible = 2, earlierMemories = 0, maxLength = 4000
+    autoTokens = 4000, reviewSummaries = false, hide = HideAfterMemory.UpToLastMemory, keepVisible = 2, earlierMemories = 0, maxLength = 4000,
+    suggestSummaries = true, rollBack = false
 )
 
 @Preview(name = "Memory Books · light", showBackground = true)

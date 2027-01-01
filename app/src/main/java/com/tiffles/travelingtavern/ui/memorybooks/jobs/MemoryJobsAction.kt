@@ -26,6 +26,7 @@ fun MemoryJobsAction(
                 actions = MemoryJobsSheetActions(
                     onCancel = viewModel::requestCancel,
                     onRetry = viewModel::retry,
+                    onDismissFailed = viewModel::dismissFailed,
                     onOpenReview = { id -> viewModel.openReview(id)?.let { onOpenChat(it.characterId, it.chatFile) } },
                     onOpenFullSillyTavern = {
                         viewModel.dismissSheet()

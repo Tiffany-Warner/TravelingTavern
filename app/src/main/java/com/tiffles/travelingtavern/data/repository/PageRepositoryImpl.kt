@@ -29,6 +29,8 @@ class PageRepositoryImpl @Inject constructor(
 
     override val filesNotSaved: Flow<Unit> = holder.filesNotSaved
 
+    override val windowLeftOpen: Flow<Unit> = bridge.messages.filter { it is BridgeMessage.WindowLeftOpen }.map { }
+
     /**
      * Listens for the new page's ready before reloading, so a ready from the page being replaced
      * (the bridge's ready flag stays true until the reload starts) is never taken for it.

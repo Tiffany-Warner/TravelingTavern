@@ -46,6 +46,7 @@ class MemoryJobsContentTest {
                 actions = MemoryJobsSheetActions(
                     onCancel = { calls += "cancel $it" },
                     onRetry = { calls += "retry $it" },
+                    onDismissFailed = { calls += "dismiss $it" },
                     onOpenReview = { calls += "review $it" },
                     onOpenFullSillyTavern = { calls += "full" }
                 )
@@ -81,6 +82,15 @@ class MemoryJobsContentTest {
         composeRule.onNodeWithText(context.getString(R.string.memory_jobs_open_full)).performClick()
 
         assertEquals(listOf("cancel m", "review 3", "retry f", "full"), calls)
+    }
+
+    @Test
+    fun aFailedJobCanBeDismissed_evenWhenRetryCantHelp() {
+        showSheet(MemoryJobsUiState(rows = listOf(MemoryJobRow.Job(job("f", MemoryJobState.Failed, MemoryJobKind.Other, "Arc").copy(sourcesChanged = true)))))
+
+        composeRule.onAllNodesWithText(context.getString(R.string.memory_jobs_retry)).assertCountEquals(0)
+        composeRule.onNodeWithText(context.getString(R.string.memory_jobs_dismiss)).performClick()
+        assertEquals(listOf("dismiss f"), calls)
     }
 
     @Test

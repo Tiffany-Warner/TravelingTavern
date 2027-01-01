@@ -5,6 +5,7 @@ import com.tiffles.travelingtavern.data.bridge.BridgeClient
 import com.tiffles.travelingtavern.data.bridge.BridgeRepository
 import com.tiffles.travelingtavern.data.session.LeaseStateStore
 import com.tiffles.travelingtavern.domain.model.chats.OpenChat
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryAnswer
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksAvailability
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksDisplay
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPreview
@@ -15,6 +16,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryJobState
+import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryQuestion
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryScene
 import com.tiffles.travelingtavern.domain.model.memorybooks.EditedSummary
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryCard
@@ -331,6 +333,62 @@ class MemoryBooksRepositoryImplTest {
             """"jobs":[${rows.joinToString(",")}]}"""
     )
 
+    private fun ask(id: Int) = bridge.onRawMessage(
+        """{"v":1,"type":"memoryQuestion","id":$id,"kind":"rollBackMemories","count":2,""" +
+            """"chat":{"characterId":"Mara.png","chatFile":"Mara - 1","name":"Mara"}}"""
+    )
+
+    private fun answersWith(fields: String) {
+        coEvery { client.answerMemoryQuestion(any(), any(), any(), any()) } answers {
+            bridge.onRawMessage("""{"v":1,"type":"memoryQuestionResult","requestId":"${firstArg<String>()}",$fields}""")
+            true
+        }
+    }
+
+    @Test
+    fun `a question is open until it closes, not while parked and not after a page load`() = runTest {
+        val repository = repository()
+        ask(1)
+        val first = repository.question.value as MemoryQuestion.RollBackMemories
+        assertEquals(2, first.count)
+
+        leaseStatus.value = LeaseStatus.Parked(ParkReason.Unreadable)
+        assertNull(repository.question.value)
+        leaseStatus.value = LeaseStatus.Holder(busy = false, connected = true)
+        bridge.onRawMessage("""{"v":1,"type":"memoryQuestionClosed","id":2}""")
+        assertEquals(first, repository.question.value)
+        bridge.onRawMessage("""{"v":1,"type":"memoryQuestionClosed","id":1}""")
+        assertNull(repository.question.value)
+
+        ask(2)
+        bridge.onPageStarted()
+        assertNull(repository.question.value)
+        ask(1)
+        assertNotEquals(first.id, repository.question.value?.id)
+    }
+
+    @Test
+    fun `an answer goes to the page's question with its value, and its refusals are told apart`() = runTest {
+        val repository = repository()
+        ask(4)
+        val id = checkNotNull(repository.question.value).id
+
+        answersWith("\"ok\":true")
+        assertTrue(repository.answerQuestion(id, MemoryAnswer.Lorebook("Harbor")).isSuccess)
+        coVerify { client.answerMemoryQuestion(any(), 4, "lorebook", "Harbor") }
+        assertTrue(repository.answerQuestion(id, MemoryAnswer.DeleteAffected).isSuccess)
+        coVerify { client.answerMemoryQuestion(any(), 4, "affected", null) }
+
+        for ((error, failure) in listOf(
+            "gone" to MemoryBooksFailure.Gone, "busy" to MemoryBooksFailure.Busy,
+            "loading" to MemoryBooksFailure.ChatLoading, "failed" to MemoryBooksFailure.Failed
+        )) {
+            answersWith("\"ok\":false,\"error\":\"$error\"")
+            assertEquals(failure, failureOf(repository.answerQuestion(id, MemoryAnswer.DeleteAffected)))
+        }
+        assertEquals(MemoryBooksFailure.Gone, failureOf(repository.answerQuestion(id + 100, MemoryAnswer.Later)))
+    }
+
     @Test
     fun `jobs are mapped with their chat, ready-for-review and unknown states are left out`() = runTest {
         val repository = repository()
@@ -388,6 +446,17 @@ class MemoryBooksRepositoryImplTest {
         assertEquals(1, repository.jobs.value.size)
         bridge.onPageStarted()
         assertTrue(repository.jobs.value.isEmpty())
+    }
+
+    @Test
+    fun `a dismissed failure is off the list, also after the page reports again, and a new one shows`() = runTest {
+        val repository = repository()
+        jobs("{\"id\":\"a\",\"state\":\"failed\"}", "{\"id\":\"b\",\"state\":\"making\"}")
+        repository.dismissFailedJob("a")
+        assertEquals(listOf("b"), repository.jobs.value.map { it.id })
+
+        jobs("{\"id\":\"a\",\"state\":\"failed\"}", "{\"id\":\"b\",\"state\":\"failed\"}")
+        assertEquals(listOf("b"), repository.jobs.value.map { it.id })
     }
 
     @Test

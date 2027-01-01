@@ -28,7 +28,7 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
  * dialog with a red delete icon, [warning] (if any) as a bold red first line, then [message], and a red
  * button. While [isWorking] the buttons are disabled and the dialog can't be dismissed.
  * [canConfirm] false disables only the delete button (not allowed right now): Cancel, Back and
- * tapping outside still close it. [extra] goes under [message].
+ * tapping outside still close it. [extra] goes under [message]. [dismissLabel]: the other button, when Cancel wouldn't say what it does.
  */
 @Composable
 fun ConfirmDeleteDialog(
@@ -40,6 +40,7 @@ fun ConfirmDeleteDialog(
     onDismiss: () -> Unit,
     isWorking: Boolean = false,
     canConfirm: Boolean = true,
+    dismissLabel: String = stringResource(R.string.lorebook_cancel),
     extra: @Composable () -> Unit = {}
 ) {
     AlertDialog(
@@ -81,7 +82,7 @@ fun ConfirmDeleteDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isWorking) { Text(stringResource(R.string.lorebook_cancel)) }
+            TextButton(onClick = onDismiss, enabled = !isWorking) { Text(dismissLabel) }
         }
     )
 }

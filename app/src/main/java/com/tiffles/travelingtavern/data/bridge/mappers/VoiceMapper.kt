@@ -41,6 +41,7 @@ internal fun BridgeMessage.VoiceSettings.toDomain() = VoiceSettings(
     otherKeyAddress = otherKeyAddress,
     toText = textServiceOf(toText) ?: TextService.ThisPhone,
     textKeys = textKeys.mapNotNull(::textServiceOf).toSet(),
+    canAct = canAct,
     canDirect = canDirect,
     answersInVoice = answersInVoice.toSet()
 )

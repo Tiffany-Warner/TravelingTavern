@@ -276,6 +276,8 @@
             edited: 'MESSAGE_EDITED',
             /** A message's text in its card. */
             messageText: '.mes_text',
+            /** message.extra: a text to draw in place of the message's own (translations). */
+            displayText: 'display_text',
             /** script.js: what the Send button does, with the text in its box. Resolves when the reply is over. */
             send: 'sendTextareaMessage',
             /** chat_metadata: the chat this one is a branch or checkpoint of. message.extra: the ones made from that message. */
@@ -827,7 +829,14 @@
 
         /** script.js export for Start new chat / Restart chat (not on getContext()). */
         scriptModulePath: '/script.js',
+        /** Starts a new chat; with `deleteCurrentChat` it deletes the old one afterwards. A delete the server refuses is dropped without a word (success = CHAT_DELETED). Verified in 1.19.1's, 1.20.1's and 1.20.2's script.js. */
         doNewChat: 'doNewChat',
+        /**
+         * welcome-screen.js export: ({ force: true }) draws the start page with the latest chats again, and does nothing
+         * while a chat is open. Verified in 1.19.1, 1.20.1 and 1.20.2.
+         */
+        welcomeModulePath: '/scripts/welcome-screen.js',
+        openWelcomeScreen: 'openWelcomeScreen',
         /**
          * script.js live exports: selectCharacterById() returns without switching (a toast at most)
          * while either is true: a chat save is running, or a send / reply is still in progress.
@@ -1172,13 +1181,15 @@
             open: 'dialog[open]',
             /** SillyTavern's own loading overlay is a pop-up too (action-loader.js): nothing to answer in it. */
             loader: '#loader',
-            /** The module's kinds of pop-up (`POPUP_TYPE.TEXT`: something to read) and a pop-up's own. */
+            /** The module's kinds of pop-up (`POPUP_TYPE.TEXT`: something to read, `INPUT`: asks for a text) and a pop-up's own. */
             types: 'POPUP_TYPE',
             textType: 'TEXT',
+            inputType: 'INPUT',
             type: 'type',
             /** The buttons in a pop-up's dialog: those it doesn't have are there with `display: none`. */
             buttons: '.popup-controls .menu_button',
             okButton: '.popup-button-ok',
+            cancelButton: '.popup-button-cancel',
             /** () does what a tap on OK does. */
             pressOk: 'completeAffirmative',
         }),
@@ -1251,7 +1262,7 @@
          * `sceneLines`: "Messages: 120-160 (41 total)" (a 0 reads "?") and "Profile: Name", with
          * translated labels. `previewVersions`: the manifest versions (a version, or a major.minor
          * for its patches) whose preview is the one described here; the app leaves any other
-         * version's pop-up alone. The preview is unchanged in the source from 9.4.0 through 9.6.1.
+         * version's pop-up alone. The preview is unchanged in the source from 9.4.0 through 9.7.0.
          *
          * `summaries`: its consolidation preview, the same kind of pop-up with one `card` per summary
          * (Arc, Chapter …) in `list`. A card's `heading` is "Arc 2" (tier as in `jobs.summaryTitles`, place in the
@@ -1262,14 +1273,14 @@
          * memories no summary took; each is drawn only above 0. Buttons: Finish Review and Save (or
          * Save Entire Batch) `1`, Regenerate Batch `1004`, Cancel `0`. Memory Books cancels the whole
          * review when any card's title or content is empty. Unchanged in the source from 9.4.0
-         * through 9.6.1.
-         * Checked with Memory Books 9.4.0 and 9.6.1 on SillyTavern 1.19.1.
+         * through 9.7.0, which adds eleven kinds of summary above Epic; the app makes none of those.
+         * Checked with Memory Books 9.4.0 and 9.6.1 on SillyTavern 1.19.1, and 9.7.0 on 1.20.2.
          */
         memoryBooks: Object.freeze({
             extensionsModulePath: '/scripts/extensions.js',
             findExtension: 'findExtension',
             getManifest: 'getExtensionManifest',
-            previewVersions: Object.freeze(['9.4', '9.5', '9.6']),
+            previewVersions: Object.freeze(['9.4', '9.5', '9.6', '9.7']),
             folder: 'SillyTavern-MemoryBooks',
             settingsKey: 'STMemoryBooks',
             moduleSettings: 'moduleSettings',
@@ -1303,10 +1314,12 @@
              * memories 0–7, max length 0 or more (0: SillyTavern's own). `autoCount` is `messages`
              * or `tokens` (anything else reads as messages). `hide` is one of `hideModes`; without it
              * the old switches `hideLegacyAll` / `hideLegacyLast` decide, and a write removes them,
-             * as its panel does. `versions`: as `previewVersions`.
+             * as its panel does. `suggestSummaries`: it asks once there are enough memories for an Arc (or for
+             * the kinds picked in its panel). `rollBack`: after messages were deleted it also deletes their
+             * memories; for the newest messages without a question. `versions`: as `previewVersions`.
              */
             settings: Object.freeze({
-                versions: Object.freeze(['9.4', '9.5', '9.6']),
+                versions: Object.freeze(['9.4', '9.5', '9.6', '9.7']),
                 keys: Object.freeze({
                     reviewMemories: 'showMemoryPreviews',
                     autoMemories: 'autoSummaryEnabled',
@@ -1318,8 +1331,10 @@
                     keepVisible: 'unhiddenEntriesCount',
                     earlierMemories: 'defaultMemoryCount',
                     maxLength: 'maxTokens',
+                    suggestSummaries: 'autoConsolidationPromptEnabled',
+                    rollBack: 'autoRollbackEnabled',
                 }),
-                switches: Object.freeze(['reviewMemories', 'autoMemories', 'reviewSummaries']),
+                switches: Object.freeze(['reviewMemories', 'autoMemories', 'reviewSummaries', 'suggestSummaries', 'rollBack']),
                 numbers: Object.freeze({
                     autoMessages: Object.freeze([5, 200]),
                     autoTokens: Object.freeze([1, 1000000]),
@@ -1392,7 +1407,7 @@
              * its original text.
              */
             prompts: Object.freeze({
-                versions: Object.freeze(['9.4', '9.5', '9.6']),
+                versions: Object.freeze(['9.4', '9.5', '9.6', '9.7']),
                 fileName: 'stmb-summary-prompts.json',
                 uploadPath: '/api/files/upload',
                 version: 1,
@@ -1444,7 +1459,7 @@
              * `builtins`: the keys of its own side prompts.
              */
             sidePrompts: Object.freeze({
-                versions: Object.freeze(['9.6']),
+                versions: Object.freeze(['9.6', '9.7']),
                 file: '/user/files/stmb-side-prompts.json',
                 fileName: 'stmb-side-prompts.json',
                 uploadPath: '/api/files/upload',
@@ -1612,7 +1627,7 @@
              * unseen while the app fills them. `toastTitle`: the title of every error toast it shows.
              */
             summary: Object.freeze({
-                versions: Object.freeze(['9.4', '9.5', '9.6']),
+                versions: Object.freeze(['9.4', '9.5', '9.6', '9.7']),
                 menuItem: '#stmb-menu-item',
                 mainMark: '#stmb-profile-select',
                 customButtons: '.popup-controls > .popup-button-custom',
@@ -1636,6 +1651,96 @@
                 toastTitle: 'STMemoryBooks',
             }),
             /**
+             * The questions it asks in pop-ups of its own (memory-questions.js), checked in the source of 9.7.0. `asked`: the
+             * app's own class (clean-theme.css) on one the app asks itself. Each is known by its `title`, one of `titles`
+             * ([fallback, key] pairs), or by what is in it:
+             * - Lorebook missing: Cancel (no OK) ends what needed the lorebook, and an automatic memory asks again after the next
+             *   reply. In manual mode an automatic memory without a lorebook has a pop-up of its own, with `postpone` (a select of
+             *   10 to 50 messages) that its Cancel obeys. `retry`: a line only an automatic memory's has (manual mode's look the same).
+             *   Automatic memories, in either mode, wait until the chat has `nextPrompt` messages (chatMetadata); they leave out the
+             *   newest `buffer` messages (moduleSettings, 0–50).
+             * - Create Memory: `scene` holds "Start: Message #12 (…)" … and ends in the estimated tokens; `scenePrompt` tells it from
+             *   other pop-ups. `warning` is there when it is over the token limit; `profile` the profile's name. OK makes it.
+             * - Consolidation Available: `suggested` (chatMetadata) is "tier:count", set right before it opens. Cancel means later.
+             * - Pending progress: no title, one row per chat (`rowKey` its key) with Apply and Discard, in that order, when that chat
+             *   is open; the row goes once it is done. Its records are in the extension's settings (`key`, `records`): `end`, the last
+             *   message, and in `origin` where the memories ended before (`before`, null for none). Discard asks once more (`discard`).
+             * - Rollback scope: `rollBackBody` with the numbers in it; `all` and `affected` are its two buttons, Cancel keeps everything.
+             *   Asked only when messages in the middle were deleted. With `deletesMemories` (moduleSettings) off nothing is deleted.
+             * - Dependent consolidations: a list item per summary, "title — lorebook (tier 1)". OK deletes them and the memories, Cancel nothing.
+             * - Consolidation recovery (from 9.7): opens by itself as the page loads, when a summary was being saved as the page before ended.
+             *   One row per summary in `list` (`rowKey` its record's id) with `resume`, or `dismiss` once it isn't sure of it (`unsure`).
+             *   Its records are in the extension's settings (`key`). Resume asks the model for nothing: it adds the summary when the lorebook
+             *   hasn't got it and its sources are the same, and the row goes; the button works again when that failed. One that is `saved`
+             *   only needs that to be forgotten. Whether the `sources` are the same it tells by a hash of each entry (`hash`, and `contentHash`
+             *   without the two `offKeys`): `hashStart` and `hashStep` (FNV-1a) over its JSON with sorted keys. SillyTavern 1.20 rewrites an entry's
+             *   `filter` when it reads a lorebook again (none, or `{ isExclude, names, tags }`, becomes a list), which Memory Books takes
+             *   for a change of the user's: then it isn't sure. Cancel leaves everything for the next time the page loads.
+             */
+            questions: Object.freeze({
+                versions: Object.freeze(['9.6', '9.7']),
+                asked: 'tt-asked',
+                title: 'h3, h4',
+                titles: Object.freeze({
+                    lorebook: Object.freeze(['Memory Lorebook Missing', 'STMemoryBooks_MemoryLorebookMissingTitle']),
+                    summary: Object.freeze(['Consolidation Available', 'STMemoryBooks_AutoConsolidationPrompt_Title']),
+                    rollBack: Object.freeze(['Choose memory rollback scope', 'STMemoryBooks_AutoRollback_ScopeTitle']),
+                    rollBackSummaries: Object.freeze(['Delete dependent consolidations?', 'STMemoryBooks_AutoRollback_ConsolidationTitle']),
+                    discard: Object.freeze(['Discard pending update', 'STMemoryBooks_Progress_Discard']),
+                }),
+                postpone: '#stmb-postpone-messages',
+                retry: Object.freeze(['After selecting a lorebook, try again.', 'STMemoryBooks_AutoSummaryRetryAfterSelection']),
+                nextPrompt: 'autoSummaryNextPromptAt',
+                putOffBy: 20,
+                buffer: 'autoSummaryBuffer',
+                scene: '#stmb-scene-block',
+                scenePrompt: '#stmb-summary-prompt',
+                /** Only in its main window, which shows the marked messages and the prompt too. */
+                mainWindow: '#stmb-profile-select',
+                warning: '.info-block.warning',
+                profile: 'h5 .success',
+                suggested: 'autoConsolidationLastPromptKey',
+                progress: Object.freeze({
+                    status: 'p[role="status"]',
+                    rowKey: 'data-chat-key',
+                    key: 'pendingProgress',
+                    records: 'records',
+                    chatKey: 'chatKey',
+                    end: 'end',
+                    origin: 'origin',
+                    before: 'highest',
+                }),
+                recovery: Object.freeze({
+                    list: '#stmb-recovery-list',
+                    rowKey: 'data-checkpoint-id',
+                    resume: '.stmb-resume-consolidation',
+                    dismiss: '.stmb-dismiss-consolidation',
+                    key: 'consolidationCheckpoints',
+                    id: 'id',
+                    status: 'status',
+                    saved: 'completed',
+                    unsure: 'needsReview',
+                    book: 'lorebookName',
+                    candidate: 'candidate',
+                    title: 'title',
+                    options: 'options',
+                    tier: 'targetTier',
+                    sources: 'sources',
+                    uid: 'uid',
+                    hash: 'hash',
+                    contentHash: 'contentHash',
+                    offKeys: Object.freeze(['disable', 'disabledBySummaryId']),
+                    hashStart: 0x811c9dc5,
+                    hashStep: 0x01000193,
+                    filter: 'characterFilter',
+                }),
+                rollBackBody: Object.freeze(['Deleting {{count}} message(s) from the middle of the chat affects {{memories}} Memory entry or entries.', 'STMemoryBooks_AutoRollback_ScopeBody']),
+                all: '.popup-controls [data-result="1001"]',
+                affected: '.popup-controls [data-result="1002"]',
+                rows: 'ul li',
+                deletesMemories: 'autoRollbackDeleteLastMemory',
+            }),
+            /**
              * Its Jobs drawer (only while SillyTavern's Top Info Bar is there; without it Memory
              * Books makes memories directly, with no jobs). The drawer lists only the open chat's
              * jobs and redraws its rows every second. Each row: a tone class, the title (`strong`),
@@ -1651,7 +1756,7 @@
              * `versions`: as `previewVersions`. Checked with Memory Books 9.4.0 and 9.6.1.
              */
             jobs: Object.freeze({
-                versions: Object.freeze(['9.4', '9.5', '9.6']),
+                versions: Object.freeze(['9.4', '9.5', '9.6', '9.7']),
                 rows: '#stmb-jobs-rows',
                 row: '.stmb-jobs-row',
                 title: 'strong',

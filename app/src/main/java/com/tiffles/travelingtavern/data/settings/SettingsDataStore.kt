@@ -29,6 +29,9 @@ object SettingsKeys {
     /** The size of messages' text, as the name of a `MessageTextSize`. */
     val MESSAGE_TEXT_SIZE = stringPreferencesKey("message_text_size")
 
+    /** The marks for laughs and moods show in the text of a character's voice note. */
+    val SHOW_VOICE_EMOTIONS = booleanPreferencesKey("show_voice_emotions")
+
     /** Visual novel mode: on or off, and the names of a `MessageLook` and a `TextRoom`. */
     val VISUAL_NOVEL_ON = booleanPreferencesKey("visual_novel_on")
     val VISUAL_NOVEL_MESSAGES = stringPreferencesKey("visual_novel_messages")

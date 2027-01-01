@@ -52,7 +52,7 @@ import kotlin.coroutines.resume
  * Every command goes through the lease pre-check ([LeaseGate]) and returns whether it was
  * sent: `false` means it was refused and never reached the page. Exempt, because they touch
  * nothing but the page's DOM or CSS: [followPlace], [setCleanMode],
- * [setPageTheme], [setTextScale], [setVisualNovel] and [setChatBackground]. [useHere] and [onForeground] are the lease's own hooks and are never gated,
+ * [setPageTheme], [setTextScale], [setShowEmotions], [setVisualNovel] and [setChatBackground]. [useHere] and [onForeground] are the lease's own hooks and are never gated,
  * nor are [interruptReply] (the background reply's Stop), [stopDraft], [importPiece], [cancelImport],
  * [leaveNewChat], [stopCardLorebook], [voiceAudioPiece], [voiceAudioDone], [voiceNotePiece],
  * [cancelVoiceNote], [cancelVoiceText], [cancelVoiceRequest] and [stopVoiceNote], nor
@@ -655,6 +655,12 @@ class BridgeClient @Inject constructor(
         holder.webView.evaluateJavascript(BridgeScript.setTextScale(scale), null)
     }
 
+    /** Whether a character's opened voice note shows its marks for laughs and moods. Remembered, so it is re-applied after every reload. */
+    suspend fun setShowEmotions(isOn: Boolean) = withContext(Dispatchers.Main) {
+        pageTheme.showsEmotions = isOn
+        holder.webView.evaluateJavascript(BridgeScript.setShowEmotions(isOn), null)
+    }
+
     /** Visual novel mode's look in the clean layout, null for off. Remembered, so it is re-applied after every reload. */
     suspend fun setVisualNovel(look: PageVisualNovel?) = withContext(Dispatchers.Main) {
         if (pageTheme.visualNovel == look) return@withContext
@@ -963,6 +969,14 @@ class BridgeClient @Inject constructor(
             "keep" to JsonPrimitive(keep)
         )
     )
+
+    /**
+     * Answers Memory Books' question [questionId] with [answer], one of those `memory-questions.js` lists for its kind;
+     * [value] goes with `lorebook`, its name. Answered by `memoryQuestionResult` tagged [requestId]. User origin (the
+     * lease is checked first): an answer can save the chat, and delete entries.
+     */
+    suspend fun answerMemoryQuestion(requestId: String, questionId: Int, answer: String, value: String? = null) =
+        run(BridgeScript.call("answerMemoryQuestion", JsonPrimitive(requestId), JsonPrimitive(questionId), JsonPrimitive(answer), JsonPrimitive(value)))
 
     /**
      * Presses Memory Books' Cancel for job [jobId] in its Jobs drawer. Answered by `memoryJobResult`

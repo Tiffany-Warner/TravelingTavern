@@ -135,7 +135,7 @@ class MakeSummaryViewModel @Inject constructor(
     private val chatFile: String = checkNotNull(savedStateHandle[Routes.FullScreen.MakeSummary.ARG_CHAT_FILE])
 
     private val loaded = MutableStateFlow<Loaded>(Loaded.Loading)
-    private val choice = MutableStateFlow(Choice())
+    private val choice = MutableStateFlow(Choice(kind = savedStateHandle.get<String>(Routes.FullScreen.MakeSummary.ARG_KIND).toKind()))
     private val ownChat = OwnChat(characters, chat, characterId, chatFile, viewModelScope) { load(showLoading = loaded.value !is Loaded.Found) }
 
     /** What is in the way of a start right now, before looking at the entries. */
@@ -323,6 +323,8 @@ class MakeSummaryViewModel @Inject constructor(
     }
 
     private companion object {
+        fun String?.toKind(): SummaryKind = SummaryKind.entries.find { it.name == this } ?: SummaryKind.Arc
+
         /** The kinds offered even with nothing to make them from; a higher one shows once there is. */
         val ALWAYS_SHOWN = setOf(SummaryKind.Arc, SummaryKind.Chapter)
     }

@@ -61,6 +61,7 @@ import com.tiffles.travelingtavern.ui.components.InlineBanner
 import com.tiffles.travelingtavern.ui.components.SwitchRow
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteDialog
 import com.tiffles.travelingtavern.ui.components.dialogs.DiscardChangesDialog
+import com.tiffles.travelingtavern.ui.components.outlinedButtonColors
 import com.tiffles.travelingtavern.ui.settings.memorybooks.components.ValueRow
 import com.tiffles.travelingtavern.ui.settings.memorybooks.components.connectionName
 import com.tiffles.travelingtavern.ui.settings.memorybooks.components.promptName
@@ -300,7 +301,7 @@ private fun Notes(state: ProfileEditorUiState.Editing, actions: ProfileEditorAct
         )
     }
     if (state.mode == ProfileEditorMode.Edit && state.source.lock != null) {
-        OutlinedButton(onClick = actions.onOpenFullSillyTavern, modifier = Modifier.padding(horizontal = 16.dp)) {
+        OutlinedButton(onClick = actions.onOpenFullSillyTavern, modifier = Modifier.padding(horizontal = 16.dp), colors = outlinedButtonColors()) {
             Text(stringResource(R.string.mb_profile_edit_in_full))
         }
     }

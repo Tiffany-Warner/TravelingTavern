@@ -28,6 +28,7 @@ import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.ui.chat.continuechat.ContinueChatActions
 import com.tiffles.travelingtavern.ui.chat.continuechat.MemoriesCard
 import com.tiffles.travelingtavern.ui.chat.continuechat.MemoryFirst
+import com.tiffles.travelingtavern.ui.components.outlinedButtonColors
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import com.tiffles.travelingtavern.ui.theme.extendedColors
 
@@ -130,6 +131,7 @@ internal fun CardLine(text: String) = Text(text, style = MaterialTheme.typograph
 @Composable
 internal fun CardButton(text: String, onClick: () -> Unit, enabled: Boolean, isSmall: Boolean = false) {
     OutlinedButton(
+        colors = outlinedButtonColors(),
         onClick = onClick,
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,

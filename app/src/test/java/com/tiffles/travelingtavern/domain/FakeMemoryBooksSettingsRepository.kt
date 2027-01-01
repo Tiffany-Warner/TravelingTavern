@@ -275,7 +275,8 @@ class FakeMemoryBooksSettingsRepository(var current: MemoryBooksSetup = fakeSetu
 
 fun fakeSettings(writable: Boolean = true) = MemoryBooksSettings(
     writable = writable, reviewMemories = false, autoMemories = false, autoCount = AutoMemoryCount.Messages, autoMessages = 50,
-    autoTokens = 4000, reviewSummaries = false, hide = HideAfterMemory.UpToLastMemory, keepVisible = 2, earlierMemories = 0, maxLength = 4000
+    autoTokens = 4000, reviewSummaries = false, hide = HideAfterMemory.UpToLastMemory, keepVisible = 2, earlierMemories = 0, maxLength = 4000,
+    suggestSummaries = true, rollBack = false
 )
 
 fun fakeProfile(

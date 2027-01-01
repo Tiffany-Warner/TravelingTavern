@@ -144,7 +144,7 @@ class LargePictureViewModel @Inject constructor(
         ChatActionResult.Busy -> PictureStart.Busy
         ChatActionResult.Loading -> PictureStart.ChatLoading
         ChatActionResult.NotLoaded -> PictureStart.ChatNotLoaded
-        ChatActionResult.Unsaved, ChatActionResult.NotConnected, ChatActionResult.Failed, ChatActionResult.NotSent, ChatActionResult.TimedOut -> PictureStart.Failed
+        ChatActionResult.Unsaved, ChatActionResult.OldChatLeft, ChatActionResult.NotConnected, ChatActionResult.Failed, ChatActionResult.NotSent, ChatActionResult.TimedOut -> PictureStart.Failed
     }
 
     fun askToDelete() = state.update { it?.copy(asksToDelete = true) }

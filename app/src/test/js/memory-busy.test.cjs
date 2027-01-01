@@ -7,7 +7,7 @@ const { openSillyTavern } = require('./sillytavern.cjs');
 const KAI = 'Kai.png';
 
 /** Kai's chat, with Memory Books on. `showJob(tone)` draws its list of jobs with one job in it, or none. `kit` is what a page script gets. */
-async function openWithMemoryBooks() {
+async function openWithMemoryBooks(version = '9.6.1') {
     let kit = null;
     const presets = { Calm: { temperature: 1 }, Wild: { temperature: 2 } };
     let inUse = 'Calm';
@@ -15,7 +15,7 @@ async function openWithMemoryBooks() {
         scripts: ['memory-books.js', 'presets.js'],
         parts: [(own) => { kit = own; return {}; }],
         setUp(server, st) {
-            Object.assign(st.modules['/scripts/extensions.js'], { findExtension: () => ({ enabled: true }), getExtensionManifest: () => ({ version: '9.6.1' }) });
+            Object.assign(st.modules['/scripts/extensions.js'], { findExtension: () => ({ enabled: true }), getExtensionManifest: () => ({ version }) });
             st.modules['/scripts/openai.js'] = { settingsToUpdate: { temperature: ['#temp', 'temp_openai', false, false] }, getChatCompletionPreset: () => presets[inUse] };
             st.modules['/scripts/PromptManager.js'] = { chatCompletionDefaultPrompts: { prompts: [] } };
         },
@@ -53,4 +53,13 @@ test('a memory that is made, or is next, holds them up', async () => {
     await app.showJob(null);
     assert.notEqual((await app.ask('selectPreset', ['Wild', null])).error, 'busy');
     assert.equal(await app.kit.partWorking(), false);
+});
+
+test('the list of jobs is read in Memory Books 9.7, and left alone in a version the app does not know', async () => {
+    for (const [version, isRead] of [['9.7.0', true], ['9.8.0', false]]) {
+        const app = await openWithMemoryBooks(version);
+        await app.showJob('running', 'Generating');
+        const posted = app.posted('memoryJobs').filter((message) => message.jobs.length > 0);
+        assert.equal(posted.length > 0, isRead, version);
+    }
 });
