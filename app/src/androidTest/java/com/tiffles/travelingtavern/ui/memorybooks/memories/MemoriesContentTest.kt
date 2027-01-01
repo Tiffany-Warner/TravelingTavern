@@ -5,11 +5,14 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.lorebooks.Lorebook
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookCard
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryKind
@@ -86,7 +89,6 @@ class MemoriesContentTest {
     fun aCardShowsNumberTitleRangeKeywordsAndOff_andOpens() {
         show(MemoriesUiState.Ready(book(), listOf(MemoryKind.Memory), MemoryKind.Memory, listOf(keeper), MemoryCoverage(1, 160, 38)))
 
-        composeRule.onNodeWithText(context.getString(R.string.memories_book, "Harbor")).assertIsDisplayed()
         composeRule.onNodeWithText("#4").assertIsDisplayed()
         composeRule.onNodeWithText("Messages 120–160").assertIsDisplayed()
         composeRule.onNodeWithText("lighthouse · Tomas · Off").assertIsDisplayed()
@@ -106,11 +108,38 @@ class MemoriesContentTest {
         assertEquals(listOf("kind Summary"), calls)
     }
 
-    @Test
-    fun manualModeSaysThePickIsMemoryBooks() {
-        show(MemoriesUiState.Ready(book(manual = true), listOf(MemoryKind.Memory), MemoryKind.Memory, emptyList(), null))
+    private fun lorebook(name: String) = LorebookCard(Lorebook(name, 24, false, emptyList(), emptyList()), emptyList())
 
-        composeRule.onNodeWithText(context.getString(R.string.memories_book_manual, "Harbor")).assertIsDisplayed()
+    @Test
+    fun theChatsLorebookIsOnTop_andChangeOpensTheList() {
+        show(MemoriesUiState.Ready(book(), listOf(MemoryKind.Memory), MemoryKind.Memory, listOf(keeper), null, lorebook = lorebook("Harbor")))
+
+        composeRule.onNodeWithText("Harbor").assertIsDisplayed()
+        composeRule.onNodeWithText("24 entries").assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.memories_saved_in)).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.memories_lorebook_change_description)).performClick()
+        assertEquals(listOf("choose"), calls)
+    }
+
+    @Test
+    fun manualModeWithoutAMemoryBookStillShowsTheChatsLorebook() {
+        show(MemoriesUiState.NoBook(manual = true, lorebook = lorebook("Harbor City")))
+
+        composeRule.onNodeWithText(context.getString(R.string.memories_no_book_manual)).assertIsDisplayed()
+        composeRule.onNodeWithText("Harbor City").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.memories_lorebook_change_description)).performClick()
+        assertEquals(listOf("choose"), calls)
+    }
+
+    @Test
+    fun manualModeShowsBothBooks_andAChatWithoutOneCanChoose() {
+        show(MemoriesUiState.Ready(book(manual = true), listOf(MemoryKind.Memory), MemoryKind.Memory, emptyList(), null, separateBook = lorebook("Harbor")))
+
+        composeRule.onNodeWithText(context.getString(R.string.memories_saved_in)).assertIsDisplayed()
+        composeRule.onNodeWithText("Harbor").assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.chat_lorebook_none)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.memories_lorebook_choose_description)).performClick()
+        assertEquals(listOf("choose"), calls)
         composeRule.onNodeWithText(context.getString(R.string.memories_empty)).assertIsDisplayed()
     }
 

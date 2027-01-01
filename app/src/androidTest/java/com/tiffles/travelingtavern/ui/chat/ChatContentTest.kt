@@ -262,7 +262,7 @@ class ChatContentTest {
     fun whatSavesTheChatWaitsWhileGenerating() {
         show(ChatUiState.Ready(bob, generating = true))
         openMenu()
-        listOf(R.string.chat_new_title, R.string.chat_lorebook_menu, R.string.real_time_menu).forEach {
+        listOf(R.string.chat_new_title, R.string.memories_menu, R.string.real_time_menu).forEach {
             composeRule.onNodeWithText(string(it)).assertIsNotEnabled()
         }
         composeRule.onNodeWithText(string(R.string.edit_character_menu)).assertIsEnabled()
@@ -306,7 +306,7 @@ class ChatContentTest {
             TravelingTavernTheme { ChatContent(ChatUiState.Ready(bob), input = "", actions = actions, switches = switches) }
         }
         val tiles = listOf(
-            R.string.chat_lorebook_menu, R.string.chat_display_menu, R.string.edit_character_menu,
+            R.string.memories_menu, R.string.chat_display_menu, R.string.edit_character_menu,
             R.string.real_time_menu, R.string.auto_voice_title, R.string.auto_pictures_title
         )
         tiles.forEach { item ->
@@ -329,12 +329,12 @@ class ChatContentTest {
     }
 
     @Test
-    fun memoriesShowsWithMemoryBooks() {
+    fun memoriesOpensTheMemoriesPageWithMemoryBooks_alsoWhileGenerating() {
         composeRule.setContent {
-            TravelingTavernTheme { ChatContent(uiState = ChatUiState.Ready(bob), input = "", actions = actions, memoryBooksOn = true) }
+            TravelingTavernTheme { ChatContent(uiState = ChatUiState.Ready(bob, generating = true), input = "", actions = actions, memoryBooksOn = true) }
         }
         openMenu()
-        composeRule.onNodeWithText(string(R.string.memories_menu)).assertIsEnabled().performClick()
+        composeRule.onNodeWithText(string(R.string.memories_menu)).assert(hasText(string(R.string.memories_menu_line))).assertIsEnabled().performClick()
         assertEquals(listOf("memories"), calls)
     }
 
@@ -349,7 +349,6 @@ class ChatContentTest {
     fun chatDisplayIsThereWithoutMemoryBooks_alsoWhileGenerating() {
         show(ChatUiState.Ready(bob, generating = true))
         composeRule.onNodeWithContentDescription(string(R.string.chat_more)).performClick()
-        composeRule.onNodeWithText(string(R.string.memories_menu)).assertDoesNotExist()
         composeRule.onNodeWithText(string(R.string.chat_display_menu)).assertIsEnabled().performClick()
         assertEquals(listOf("chatDisplay"), calls)
     }

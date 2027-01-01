@@ -2,6 +2,7 @@ package com.tiffles.travelingtavern.ui.memorybooks.memories
 
 import androidx.lifecycle.SavedStateHandle
 import com.tiffles.travelingtavern.domain.FakeCharacterRepository
+import com.tiffles.travelingtavern.domain.FakeLorebookRepository
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
 import com.tiffles.travelingtavern.domain.FakeSummariesRepository
 import com.tiffles.travelingtavern.domain.model.chats.OpenChat
@@ -11,6 +12,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryRun
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryRunState
 import com.tiffles.travelingtavern.domain.memoryJob
 import com.tiffles.travelingtavern.domain.memoryPreview
+import com.tiffles.travelingtavern.domain.model.lorebooks.Lorebook
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
@@ -45,6 +47,7 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
+import com.tiffles.travelingtavern.domain.usecase.lorebooks.GetLorebooksUseCase
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MemoriesViewModelTest {
@@ -55,6 +58,7 @@ class MemoriesViewModelTest {
     private val generating = MutableStateFlow(false)
     private val pageChat = MutableStateFlow<OpenChat?>(OpenChat("Mara.png", "Mara - 1"))
     private val characters = FakeCharacterRepository()
+    private val lorebooks = FakeLorebookRepository()
     private val chat: ChatSessionRepository = mockk {
         every { generating } returns this@MemoriesViewModelTest.generating
         every { pageChat } returns this@MemoriesViewModelTest.pageChat
@@ -70,6 +74,7 @@ class MemoriesViewModelTest {
         SavedStateHandle(mapOf(Routes.FullScreen.Memories.ARG_CHARACTER_ID to "Mara.png", Routes.FullScreen.Memories.ARG_CHAT_FILE to "Mara - 1")),
         repository,
         summaries,
+        GetLorebooksUseCase(lorebooks, characters),
         characters,
         chat
     )
@@ -220,6 +225,25 @@ class MemoriesViewModelTest {
         val state = viewModel().uiState.value as MemoriesUiState.Ready
         assertNull(state.coverage)
         assertTrue(state.cards.isEmpty())
+    }
+
+    @Test
+    fun `the chat's lorebook, apart from the book of memories only in Manual mode`() = runTest(dispatcher) {
+        characters.characters.value = emptyList()
+        lorebooks.lorebooks.value = listOf(Lorebook("Harbor", 3, false, emptyList(), emptyList()), Lorebook("City", 24, false, emptyList(), emptyList()))
+        repository.book = book(emptyList()).copy(chatLorebook = "Harbor")
+        val automatic = viewModel().uiState.value as MemoriesUiState.Ready
+        assertEquals(3, automatic.lorebook?.lorebook?.entryCount)
+        assertNull(automatic.separateBook)
+
+        repository.book = book(emptyList(), manual = true).copy(chatLorebook = "City")
+        val manual = viewModel().uiState.value as MemoriesUiState.Ready
+        assertEquals("City", manual.lorebook?.lorebook?.name)
+        assertEquals("Harbor", manual.separateBook?.lorebook?.name)
+
+        // One the list doesn't have still shows, by its name.
+        repository.book = book(emptyList(), name = null, manual = true).copy(chatLorebook = "Gone")
+        assertEquals("Gone", (viewModel().uiState.value as MemoriesUiState.NoBook).lorebook?.lorebook?.name)
     }
 
     @Test

@@ -54,6 +54,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
+import com.tiffles.travelingtavern.domain.model.lorebooks.Lorebook
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookCard
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryKind
@@ -68,7 +70,9 @@ import com.tiffles.travelingtavern.ui.chat.components.ChatLorebookSheet
 import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.components.InlineBanner
 import com.tiffles.travelingtavern.ui.components.outlinedButtonColors
+import com.tiffles.travelingtavern.ui.memorybooks.memories.components.ChatLorebookCard
 import com.tiffles.travelingtavern.ui.memorybooks.memories.components.MemoryCard
+import com.tiffles.travelingtavern.ui.memorybooks.memories.components.SeparateBookCard
 import com.tiffles.travelingtavern.ui.memorybooks.questions.MemoryQuestionHost
 import com.tiffles.travelingtavern.ui.memorybooks.review.MemoryReviewEffect
 import com.tiffles.travelingtavern.ui.memorybooks.review.MemoryReviewEndNotice
@@ -93,8 +97,8 @@ data class MemoriesActions(
 )
 
 /**
- * A chat's Memories, over Chat. With no Memory Book yet, Choose a lorebook opens the chat's
- * lorebook sheet (the same one as Chat's ⋮ → Lorebook); in Manual mode Memory Books picks the book.
+ * A chat's Memories, over Chat, with the chat's lorebook at the top: Change, or Choose a lorebook without one,
+ * opens the chat's lorebook sheet. In Manual mode Memory Books picks the book for memories itself.
  * A memory preview for this chat opens Review memory here too, as it does over Chat.
  */
 @Composable
@@ -179,7 +183,7 @@ fun MemoriesContent(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { MemoriesTitle(uiState) },
+                title = { Text(stringResource(R.string.memories_title)) },
                 navigationIcon = {
                     IconButton(onClick = actions.onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.chat_back))
@@ -212,24 +216,16 @@ fun MemoriesContent(
 }
 
 @Composable
-private fun MemoriesTitle(uiState: MemoriesUiState) {
-    Column {
-        Text(stringResource(R.string.memories_title))
-        val ready = uiState as? MemoriesUiState.Ready ?: return@Column
-        val book = if (ready.book.manual) stringResource(R.string.memories_book_manual, ready.bookName)
-        else stringResource(R.string.memories_book, ready.bookName)
-        Text(book, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-    }
-}
-
-@Composable
 private fun NoBook(state: MemoriesUiState.NoBook, actions: MemoriesActions) {
     if (state.manual) {
-        EmptyState(
-            message = stringResource(R.string.memories_no_book_manual),
-            actionLabel = stringResource(R.string.memory_jobs_open_full),
-            onAction = actions.onOpenFullSillyTavern
-        )
+        Column {
+            ChatLorebookCard(state.lorebook, actions.onChooseLorebook, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
+            EmptyState(
+                message = stringResource(R.string.memories_no_book_manual),
+                actionLabel = stringResource(R.string.memory_jobs_open_full),
+                onAction = actions.onOpenFullSillyTavern
+            )
+        }
     } else {
         EmptyState(
             message = stringResource(R.string.memories_no_book),
@@ -246,6 +242,10 @@ private fun MemoryList(state: MemoriesUiState.Ready, actions: MemoriesActions) {
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        state.separateBook?.let { item(key = "memory book") { SeparateBookCard(it, Modifier.padding(top = 8.dp)) } }
+        item(key = "lorebook") {
+            ChatLorebookCard(state.lorebook, actions.onChooseLorebook, if (state.separateBook == null) Modifier.padding(top = 8.dp) else Modifier)
+        }
         item(key = "status") { StatusLine(state) }
         if (state.kinds.size > 1) item(key = "chips") { KindChips(state, actions.onSelectKind) }
         if (state.cards.isEmpty() && state.fromOtherChats.isEmpty()) {
@@ -321,7 +321,7 @@ private fun StatusLine(state: MemoriesUiState.Ready) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
         shape = MaterialTheme.shapes.large,
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+        modifier = Modifier.fillMaxWidth()
     ) {
         Text(
             text = buildAnnotatedString {
@@ -422,9 +422,10 @@ private fun MemoriesContentPreview() {
     )
     val otherChat = MemoryEntry(2, MemoryKind.Memory, MemoryTitle("[002] - ", "A ship with no crew", "", 2), "The Gull drifted in at dawn.", emptyList(), true, chatFile = "Mara - 2")
     val book = MemoryBook("Harbor Story", manual = false, boundary = 160, messageCount = 199, processing = false, previews = false, overlapAllowed = false, profile = "Main", entries = entries, canMakeSummary = true)
+    val lorebook = LorebookCard(Lorebook("Harbor Story", 3, false, emptyList(), emptyList()), emptyList())
     TravelingTavernTheme {
         MemoriesContent(
-            uiState = MemoriesUiState.Ready(book, listOf(MemoryKind.Memory, MemoryKind.Summary), MemoryKind.Memory, entries.take(1), MemoryCoverage(1, 160, 38), fromOtherChats = listOf(otherChat)),
+            uiState = MemoriesUiState.Ready(book, listOf(MemoryKind.Memory, MemoryKind.Summary), MemoryKind.Memory, entries.take(1), MemoryCoverage(1, 160, 38), fromOtherChats = listOf(otherChat), lorebook = lorebook),
             actions = MemoriesActions()
         )
     }

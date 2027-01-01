@@ -45,3 +45,17 @@ test('without a chat open no memory is asked for', async () => {
     await app.wait(1000);
     assert.equal(asked, 1);
 });
+
+test('the chat\'s own lorebook is named apart from the book Memory Books saves into', async () => {
+    const app = await openWithBook();
+    await app.open('Kai.png', 'Kai - 1');
+    app.st.chatMetadata.world_info = 'Memories';
+    const automatic = await app.ask('requestMemoryBook', ['Kai.png', 'Kai - 1']);
+    assert.deepEqual([automatic.book, automatic.chatLorebook], ['Memories', 'Memories']);
+
+    app.st.extensionSettings.STMemoryBooks = { moduleSettings: { manualModeEnabled: true } };
+    app.st.chatMetadata.STMemoryBooks = { manualLorebook: 'Memories' };
+    app.st.chatMetadata.world_info = 'City';
+    const manual = await app.ask('requestMemoryBook', ['Kai.png', 'Kai - 1']);
+    assert.deepEqual([manual.book, manual.chatLorebook, manual.manual], ['Memories', 'City', true]);
+});

@@ -861,7 +861,8 @@
 
         /**
          * The Memory Book of character [characterId]'s chat [chatFile], which must be the open chat
-         * (`notOpen` otherwise): its name (null when none), the mode, the boundary, the chat's length,
+         * (`notOpen` otherwise): its name (null when none), the chat's own lorebook (in Manual mode it can
+         * be another one), the mode, the boundary, the chat's length,
          * whether Memory Books is making a memory, its previews and overlap settings, the name
          * of the profile the chat's memories use, whether the app can start a summary in this version,
          * and the book's Memory Books entries.
@@ -876,12 +877,14 @@
                 const metadata = ctx[S.context.chatMetadata] || {};
                 const mine = metadata[MB.chatMetadataKey] || {};
                 const manual = settings[MB.manualMode] === true;
-                const name = manual ? manualBook(own, mine, characterId) : (metadata[W.chatMetadataKey] || null);
+                const chatLorebook = metadata[W.chatMetadataKey] || null;
+                const name = manual ? manualBook(own, mine, characterId) : chatLorebook;
                 const data = typeof name === 'string' && name ? await kit.readLorebook(name) : null;
                 const profile = chatProfile(own, mine);
                 return {
                     ok: true,
                     book: data ? name : null,
+                    chatLorebook: typeof chatLorebook === 'string' ? chatLorebook : null,
                     manual: manual,
                     boundary: Number.isInteger(mine[MB.boundary]) ? mine[MB.boundary] : null,
                     messageCount: await kit.messageCount(),

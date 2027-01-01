@@ -150,11 +150,12 @@ class MemoryBooksMessageParserTest {
 
     @Test
     fun `a memory book answer with entries, and the state and change messages`() {
-        val raw = """{"v":1,"type":"memoryBook","requestId":"mbb1","ok":true,"book":"Harbor","manual":false,"boundary":29,""" +
+        val raw = """{"v":1,"type":"memoryBook","requestId":"mbb1","ok":true,"book":"Harbor","chatLorebook":"City","manual":true,"boundary":29,""" +
             """"messageCount":32,"processing":false,"previews":true,"overlapAllowed":false,"profile":"Main",""" +
             """"entries":[{"uid":3,"title":"004 - Sea","keys":["sea"],"content":"C","disabled":false,"kind":"memory","start":14,"end":15,"chatId":"Mara - 1"}]}"""
         val book = BridgeMessageParser.parse(raw) as BridgeMessage.MemoryBook
         assertEquals("Harbor", book.book)
+        assertEquals("City", book.chatLorebook)
         assertEquals(29, book.boundary)
         assertEquals(MemoryEntryDto(uid = 3, title = "004 - Sea", keys = listOf("sea"), content = "C", kind = "memory", start = 14, end = 15, chatId = "Mara - 1"), book.entries.single())
 

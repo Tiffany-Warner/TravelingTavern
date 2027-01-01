@@ -49,7 +49,7 @@ import com.tiffles.travelingtavern.ui.components.rememberExpandedSheetState
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
- * The chat's lorebook sheet from Chat's ⋮: the chat's lorebook on top with Remove, then every
+ * The chat's lorebook sheet, from Memories, or from Chat's ⋮ without Memory Books: the chat's lorebook on top with Remove, then every
  * other lorebook to pick from. Its confirmation dialogs show over it.
  */
 @OptIn(ExperimentalMaterial3Api::class)

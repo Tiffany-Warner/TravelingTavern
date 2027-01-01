@@ -644,7 +644,6 @@
     <string name="real_time_not_saved">That change wasn\'t saved. Try again.</string>
     <string name="real_time_busy">Wait until the reply is saved, then try again.</string>
     <string name="real_time_newer">This was set up in a newer version of the app.</string>
-    <string name="chat_lorebook_menu">Lorebook</string>
     <string name="chat_lorebook_title">This chat\'s lorebook</string>
     <string name="chat_lorebook_none">No lorebook for this chat</string>
     <string name="chat_lorebook_remove">Remove</string>
@@ -1579,11 +1578,18 @@
     <string name="summaries_waiting_unnamed">Summaries for another chat are waiting</string>
     <string name="memory_waiting_open_chat">Open that chat</string>
     <string name="memories_menu">Memories</string>
+    <string name="memories_menu_line">and lorebook</string>
     <string name="memories_title">Memories</string>
     <string name="memories_book">Book: %1$s</string>
     <string name="memories_book_manual">Book: %1$s · Picked in Memory Books</string>
+    <string name="memories_saved_in">Memories are saved in</string>
+    <string name="memories_picked_in_memory_books">Picked in Memory Books</string>
+    <string name="memories_lorebook_change">Change</string>
+    <string name="memories_lorebook_change_description">Change this chat\'s lorebook</string>
+    <string name="memories_lorebook_choose">Choose</string>
+    <string name="memories_lorebook_choose_description">Choose a lorebook for this chat</string>
     <string name="memories_load_failed">Couldn\'t read this chat\'s memories.</string>
-    <string name="memories_no_book">This chat has no Memory Book yet.</string>
+    <string name="memories_no_book">This chat has no lorebook yet. Its memories will be saved in the one you choose.</string>
     <string name="memories_no_book_manual">This chat has no Memory Book yet. Memory Books picks it in full SillyTavern.</string>
     <string name="memories_choose_lorebook">Choose a lorebook</string>
     <string name="memories_empty">No memories in this book yet.</string>

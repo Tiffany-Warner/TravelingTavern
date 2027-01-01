@@ -8,7 +8,8 @@ package com.tiffles.travelingtavern.domain.model.memorybooks
  * [previews]: it shows each memory for review first; [overlapAllowed]: it makes a memory that
  * overlaps an earlier one. [profile]: the name of the profile this chat's memories use (the
  * chat's own pick, else the default). [entries]: its entries in the book. [canMakeSummary]: a
- * Memory Books version the app can start a summary in.
+ * Memory Books version the app can start a summary in. [chatLorebook]: the lorebook tied to the chat
+ * (null: none), which in Manual mode can be another one than [name].
  */
 data class MemoryBook(
     val name: String?,
@@ -20,7 +21,8 @@ data class MemoryBook(
     val overlapAllowed: Boolean,
     val profile: String?,
     val entries: List<MemoryEntry>,
-    val canMakeSummary: Boolean = false
+    val canMakeSummary: Boolean = false,
+    val chatLorebook: String? = null
 ) {
     /** Messages after the boundary, which the next memory would cover. */
     val newMessages: Int get() = (messageCount - 1 - (boundary ?: -1)).coerceAtLeast(0)

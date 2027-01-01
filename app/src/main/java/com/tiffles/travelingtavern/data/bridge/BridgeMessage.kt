@@ -1146,6 +1146,7 @@ sealed interface BridgeMessage {
         val ok: Boolean,
         val error: String? = null,
         val book: String? = null,
+        val chatLorebook: String? = null,
         val manual: Boolean = false,
         val boundary: Int? = null,
         val messageCount: Int = 0,
