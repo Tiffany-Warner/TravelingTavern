@@ -167,7 +167,7 @@
 
 ## Testing
 - Unit (mockk, coroutines-test): ViewModels, use cases, `BridgeMessage` parsing incl. unknown/malformed
-- Compose UI tests (`androidTest/`, `createComposeRule`) for new/changed native screens/components with behavior worth guarding:
+- Compose UI tests (`androidTest/`, `createComposeRule` from `androidx.compose.ui.test.junit4.v2`, the other one is deprecated) for new/changed native screens/components with behavior worth guarding:
     - Test stateless `…Content` with fixed `UiState` + fake callbacks (no Hilt/ViewModel/server)
     - Cover each state (loading/error/empty/content), taps → right callback, enabled/disabled buttons
     - Find by text/content description; `testTag` only if neither works
