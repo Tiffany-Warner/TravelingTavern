@@ -42,6 +42,10 @@ jobs:
 
       - name: Set up Gradle (with caching)
         uses: gradle/actions/setup-gradle@v6
+        with:
+          # By default only runs on main save their downloads. Runs on dev save them too, so a new
+          # library isn't downloaded again every time (Maven Central refuses some: error 429).
+          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/dev' }}
 
       - name: Build
         run: ./gradlew assembleDebug
