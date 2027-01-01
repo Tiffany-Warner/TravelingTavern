@@ -15,6 +15,9 @@ internal fun BridgeMessage.MemoryQuestion.toDomain(id: Long): MemoryQuestion? {
         "confirmMemory" -> messages?.let { MemoryQuestion.ConfirmMemory(id, chat, it, isLong, tokens, profile, isWaiting = waits) }
         "suggestSummary" -> SummaryKind.entries.find { it.tier == tier }?.let { MemoryQuestion.SuggestSummary(id, chat, it, count ?: return null) }
         "progressPending" -> messages?.let { MemoryQuestion.ProgressPending(id, chat, it, next ?: return null) }
+        "unfinishedSummary" -> SummaryKind.entries.find { it.tier == tier }?.let {
+            MemoryQuestion.UnfinishedSummary(id, chat, it, title.orEmpty(), lorebook = book ?: return null, isUnsure = unsure)
+        }
         "rollBackMemories" -> count?.let { MemoryQuestion.RollBackMemories(id, chat, it) }
         "rollBackSummaries" -> MemoryQuestion.RollBackSummaries(id, chat, titles)
         else -> null
@@ -31,6 +34,8 @@ internal fun MemoryAnswer.toPage(): String = when (this) {
     MemoryAnswer.ChooseSources -> "choose"
     MemoryAnswer.MoveOn -> "move"
     MemoryAnswer.KeepPlace -> "keep"
+    MemoryAnswer.SaveSummary -> "save"
+    MemoryAnswer.ForgetSummary -> "forget"
     MemoryAnswer.DeleteAffected -> "affected"
     MemoryAnswer.DeleteAllNewer -> "all"
     MemoryAnswer.DeleteSummaries -> "remove"

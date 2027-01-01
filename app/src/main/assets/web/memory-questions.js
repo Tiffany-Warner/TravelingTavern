@@ -9,6 +9,7 @@
 //   confirmMemory     it asks before it makes a memory, most often because it is a long one
 //   suggestSummary    there are enough memories for an Arc, or enough of those for a Chapter …
 //   progressPending   a memory was saved, but where it ends couldn't be kept, as the chat changed meanwhile
+//   unfinishedSummary the page ended while an Arc (a Chapter …) was being saved; asked when the next page loads
 //   rollBackMemories  messages in the middle of the chat were deleted, and they are part of memories
 //   rollBackSummaries those memories are part of summaries, which would go too
 //
@@ -51,6 +52,8 @@
         let confirmed = null;
         /** Pop-ups that opened in full SillyTavern: the user may have asked for them there. */
         const openedInFull = new WeakSet();
+        /** Recovery pop-ups whose saved summaries are being ticked off. */
+        const settling = new WeakSet();
         /** Pop-ups given back to the page: Memory Books shows them itself. */
         const givenBack = new WeakSet();
 
@@ -94,6 +97,8 @@
         function take(dialog) {
             if (givenBack.has(dialog) || kit.memoryBook().ownsPopup(dialog)) return false;
             const chat = kit.openChat();
+            if (settling.has(dialog)) return true;
+            if (chat && settleSaved(dialog)) return true;
             const found = chat ? read(dialog) : null;
             if (!found) return false;
             const isMemory = found.kind === 'needsLorebook' || found.kind === 'confirmMemory';
@@ -138,6 +143,12 @@
             kit.post('memoryQuestionClosed', { id: closed.id });
         }
 
+        /** The shown question is over, but its pop-up has more to ask: the next `check` asks it. */
+        function askAnew() {
+            shown.dialog.classList.remove(M.asked);
+            closeShown();
+        }
+
         /** Memory Books' own pop-up shows again as it is, and the app's sheet goes. */
         function giveBack(isForGood) {
             if (!shown) return;
@@ -149,12 +160,18 @@
             kit.memoryBook().checkPopups();
         }
 
-        /** A question is about the chat it was asked in: in another one it can't be answered any more. */
+        /** A question is about the chat it was asked in: in another one it can't be answered any more. An unfinished summary can. */
         function onChatChanged() {
-            if (!shown || isAnswering) return;
+            if (isAnswering) return;
+            // One that opened before any chat did can be asked now.
+            if (!shown) return check();
             const chat = kit.openChat();
             if (chat && chat.characterId === shown.chat.characterId && chat.chatFile === shown.chat.chatFile) return;
             const dialog = shown.dialog;
+            if (shown.kind === 'unfinishedSummary') {
+                askAnew();
+                return check();
+            }
             closeShown();
             if (dialog) pressQuietly(dialog, Q.cancelButton);
         }
@@ -164,6 +181,7 @@
         function read(dialog) {
             // Its main window asks nothing: the user left it open, or the app opened it to make a summary.
             if (dialog.querySelector(M.mainWindow)) return null;
+            if (dialog.querySelector(M.recovery.list)) return unfinishedSummary(dialog);
             if (dialog.querySelector(M.postpone)) return needsLorebook(dialog);
             if (dialog.querySelector(M.scene) && dialog.querySelector(M.scenePrompt)) return confirmMemory(dialog);
             const title = textOf(dialog.querySelector(M.title));
@@ -284,6 +302,125 @@
             return dialog.querySelector(M.progress.status) && rows.length === 1 && rows[0].querySelectorAll('button').length === 2 ? rows[0] : null;
         }
 
+        /** The rows of a recovery pop-up with the record of each: `[{ row, record }]`. */
+        function unfinished(dialog) {
+            const records = settings().own[M.recovery.key];
+            return Array.from(dialog.querySelectorAll(M.recovery.list + ' [' + M.recovery.rowKey + ']')).map(function (row) {
+                const id = row.getAttribute(M.recovery.rowKey);
+                return { row: row, record: (Array.isArray(records) ? records : []).find(function (one) { return one && one[M.recovery.id] === id; }) };
+            });
+        }
+
+        /** `{ tier, book, title, unsure }` of the first summary in it; null for a kind the app doesn't know. */
+        function unfinishedSummary(dialog) {
+            const record = (unfinished(dialog)[0] || {}).record;
+            if (!record) return null;
+            const tier = Number((record[M.recovery.options] || {})[M.recovery.tier]);
+            const title = String((record[M.recovery.candidate] || {})[M.recovery.title] || '').trim();
+            if (!(tier >= 1 && tier <= MB.summary.tiers)) return null;
+            return { kind: 'unfinishedSummary', tier: tier, book: String(record[M.recovery.book]), title: title, unsure: record[M.recovery.status] === M.recovery.unsure };
+        }
+
+        /**
+         * True when [dialog] has summaries that are in their lorebook already: there is nothing to ask about them, so they are ticked
+         * off unseen. What is left is asked after that; a pop-up with nothing left, or where that failed, is closed.
+         */
+        function settleSaved(dialog) {
+            const saved = unfinished(dialog).filter(function (one) { return one.record && one.record[M.recovery.status] === M.recovery.saved; });
+            if (!saved.length) return false;
+            settling.add(dialog);
+            dialog.classList.add(M.asked);
+            (async function () {
+                let error = null;
+                for (const one of saved) error = await resume(dialog, one) || error;
+                if (error || !unfinished(dialog).length) await press(dialog, Q.cancelButton);
+            })().catch(function (e) {
+                kit.postError('Unfinished summaries failed: ' + e);
+            }).then(function () {
+                settling.delete(dialog);
+                if (isLive(dialog)) dialog.classList.remove(M.asked);
+                kit.memoryBook().checkPopups();
+                check();
+            });
+            return true;
+        }
+
+        /** Has Memory Books finish saving [one]. Null when that is over: its row is gone, or Memory Books isn't sure of it any more. */
+        async function resume(dialog, one) {
+            const button = one.row.querySelector(M.recovery.resume);
+            if (!button) return 'failed';
+            await followUpgrade(one.record);
+            button.click();
+            await until(function () { return !one.row.isConnected || !isLive(dialog) || !button.disabled; }, PROGRESS_LIMIT);
+            return !one.row.isConnected || one.record[M.recovery.status] === M.recovery.unsure ? null : 'failed';
+        }
+
+        /**
+         * SillyTavern may have rewritten the character filter of the entries [record]'s summary is made of since it noted their
+         * hashes. Where that is all that changed, the hashes follow, or Memory Books would give the summary up. Nothing else is touched.
+         */
+        async function followUpgrade(record) {
+            const R = M.recovery;
+            const book = await (await kit.worldInfoModule())[S.worldInfo.module.load](record[R.book]);
+            const entries = Object.values((book || {}).entries || {});
+            (record[R.sources] || []).forEach(function (source) {
+                const entry = entries.find(function (one) { return String(one.uid) === String(source[R.uid]); });
+                if (!entry || contentHash(entry) === source[R.contentHash]) return;
+                const before = beforeUpgrade(entry).find(function (one) { return contentHash(one) === source[R.contentHash]; });
+                if (!before) return;
+                if (hash(before) === source[R.hash]) source[R.hash] = hash(entry);
+                source[R.contentHash] = contentHash(entry);
+            });
+        }
+
+        /** What [entry] can have been before SillyTavern rewrote its filter: without one, or with the old kind of one. */
+        function beforeUpgrade(entry) {
+            const filter = entry[M.recovery.filter];
+            if (!Array.isArray(filter)) return [];
+            const without = Object.assign({}, entry);
+            delete without[M.recovery.filter];
+            const names = filter.map(function (one) { return one.name; });
+            return [without].concat([false, true].map(function (isExclude) {
+                return Object.assign({}, entry, { [M.recovery.filter]: { isExclude: isExclude, names: names, tags: [] } });
+            }));
+        }
+
+        function contentHash(entry) {
+            const content = Object.assign({}, entry);
+            M.recovery.offKeys.forEach(function (key) { delete content[key]; });
+            return hash(content);
+        }
+
+        /** Memory Books' own hash of an entry. */
+        function hash(entry) {
+            const text = JSON.stringify(entry, function (key, value) {
+                if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+                return Object.fromEntries(Object.keys(value).sort().map(function (name) { return [name, value[name]]; }));
+            });
+            let result = M.recovery.hashStart;
+            for (let i = 0; i < text.length; i++) result = Math.imul(result ^ text.charCodeAt(i), M.recovery.hashStep);
+            return (result >>> 0).toString(16).padStart(8, '0');
+        }
+
+        /** Saves the summary [question] is about (`save`), or has Memory Books forget about it (`forget`). Then the next one is asked. */
+        async function settleSummary(question, answer) {
+            const one = unfinished(question.dialog)[0];
+            if (!one) return 'failed';
+            if (answer === 'save') {
+                const error = await resume(question.dialog, one);
+                if (error) return error;
+            } else {
+                const button = one.row.querySelector(M.recovery.dismiss);
+                // Without the button it became unsure just now; Memory Books has it from the next time on.
+                if (!button) return finish(question, Q.cancelButton);
+                button.click();
+                if (!await until(function () { return !one.row.isConnected; }, PROGRESS_LIMIT)) return 'failed';
+            }
+            if (!unfinished(question.dialog).length) return finish(question, Q.cancelButton);
+            if (shown === question) askAnew();
+            return null;
+        }
+
         /** `{ count }`: the memories the deleted messages are part of. Null when Memory Books is set to keep them. */
         function rollBackMemories(dialog) {
             if (settings().module[M.deletesMemories] !== true) return null;
@@ -323,7 +460,7 @@
         /**
          * Answers question [id] with [answer], a tap of the user's: `later` for each kind, and `lorebook` (with [value], its name) or
          * `again` for needsLorebook, `make` or `fewer` for confirmMemory, `choose` for suggestSummary, `move` or `keep` for
-         * progressPending, `affected` or `all` for rollBackMemories, `remove` for rollBackSummaries. Answers `memoryQuestionResult`
+         * progressPending, `save` or `forget` for unfinishedSummary, `affected` or `all` for rollBackMemories, `remove` for rollBackSummaries. Answers `memoryQuestionResult`
          * tagged [requestId], once Memory Books has closed its pop-up: `gone` when it isn't open any more, `busy`, `loading` while the
          * chat is being read, or `failed`; Memory Books then shows its own pop-up, unless nothing was pressed yet.
          */
@@ -347,6 +484,7 @@
             if (HARMLESS.indexOf(answer) < 0 && kit.chatIncomplete()) return 'loading';
             isAnswering = true;
             if (question.kind === 'progressPending' && answer !== 'later') return settleProgress(question, answer);
+            if (question.kind === 'unfinishedSummary' && answer !== 'later') return settleSummary(question, answer);
             if (question.kind === 'needsLorebook' && answer === 'lorebook') return useLorebook(question, value);
             if (question.kind === 'needsLorebook' && answer === 'again' && question.data.book) await kit.learnLorebook(question.data.book);
             const button = answer === 'later' ? Q.cancelButton : BUTTONS[question.kind][answer];

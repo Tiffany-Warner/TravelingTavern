@@ -236,3 +236,133 @@ test('the delete dialog learns when a memory would go without a question', async
         assert.equal(app.posted('messageTapped').pop().deletesMemory, expected, JSON.stringify([settings, boundary]));
     }
 });
+
+/** Memory Books' Consolidation recovery with a row per record; `resume(record)` is what its Resume does. */
+function recovery(app, records, resume = () => 'completed') {
+    app.own.consolidationCheckpoints = records.map((one) => ({
+        id: one.id, status: one.status || 'pending', lorebookName: 'Harbor', candidate: { title: one.title }, options: { targetTier: one.tier || 1 },
+    }));
+    return app.popUp('Consolidation recovery', {
+        ok: false,
+        fill(dialog, add) {
+            const list = add('div#stmb-recovery-list', dialog);
+            for (const record of app.own.consolidationCheckpoints) {
+                const row = add('div.info_block', list);
+                row.setAttribute('data-checkpoint-id', record.id);
+                const isUnsure = record.status === 'needsReview';
+                const button = add(isUnsure ? 'button.stmb-dismiss-consolidation' : 'button.stmb-resume-consolidation', row);
+                button.addEventListener('click', () => {
+                    app.pressed.push((isUnsure ? 'dismiss ' : 'resume ') + record.id);
+                    button.disabled = true;
+                    app.page.setTimeout(() => {
+                        if (!isUnsure) record.status = resume(record);
+                        if (isUnsure || record.status === 'completed') row.remove();
+                        else button.disabled = false;
+                    }, 50);
+                });
+            }
+        },
+    });
+}
+const unfinished = (app) => app.posted('memoryQuestion').map(({ kind, tier, book, title, unsure, waits }) => JSON.parse(JSON.stringify({ kind, tier, book, title, unsure, waits })));
+
+test('an Arc that was cut off while it was saved is asked about, and only saved after a yes', async () => {
+    const app = await openChat();
+    const dialog = recovery(app, [{ id: 'a', title: 'Act one' }]);
+    await app.wait(300);
+    assert.deepEqual(unfinished(app), [{ kind: 'unfinishedSummary', tier: 1, book: 'Harbor', title: 'Act one', unsure: false, waits: true }]);
+    assert.ok(dialog.classList.contains('tt-asked'));
+    assert.deepEqual(app.pressed, []);
+    assert.equal((await app.answer('save')).ok, true);
+    assert.deepEqual(app.pressed, ['resume a', 'cancel']);
+    assert.equal(app.posted('memoryQuestionClosed').length, 1);
+});
+
+test('Not now leaves a cut-off Arc for the next time', async () => {
+    const app = await openChat();
+    recovery(app, [{ id: 'a', title: 'Act one' }]);
+    await app.wait(300);
+    assert.equal((await app.answer('later')).ok, true);
+    assert.deepEqual(app.pressed, ['cancel']);
+});
+
+test('several cut-off summaries are asked about one after the other', async () => {
+    const app = await openChat();
+    recovery(app, [{ id: 'a', title: 'Act one' }, { id: 'b', title: 'Act two', tier: 2 }]);
+    await app.wait(300);
+    assert.equal((await app.answer('save')).ok, true);
+    assert.deepEqual(unfinished(app).map((one) => one.title), ['Act one', 'Act two']);
+    assert.equal((await app.answer('save')).ok, true);
+    assert.deepEqual(app.pressed, ['resume a', 'resume b', 'cancel']);
+});
+
+test('one that could not be saved stays open, and one Memory Books is not sure of any more asks that', async () => {
+    const app = await openChat();
+    let status = 'pending';
+    const dialog = recovery(app, [{ id: 'a', title: 'Act one' }], () => status);
+    await app.wait(300);
+    assert.equal((await app.answer('save')).error, 'failed');
+    assert.equal(unfinished(app).length, 1);
+    assert.equal(dialog.open, true);
+    status = 'needsReview';
+    assert.equal((await app.answer('save')).ok, true);
+    assert.deepEqual(unfinished(app).map((one) => one.unsure), [false, true]);
+    assert.equal((await app.answer('forget')).ok, true);
+    assert.deepEqual(app.pressed, ['resume a', 'resume a', 'cancel']);
+});
+
+test('one Memory Books is not sure of is forgotten after Got it', async () => {
+    const app = await openChat();
+    recovery(app, [{ id: 'a', title: 'Act one', status: 'needsReview' }]);
+    await app.wait(300);
+    assert.equal(unfinished(app)[0].unsure, true);
+    assert.equal((await app.answer('forget')).ok, true);
+    assert.deepEqual(app.pressed, ['dismiss a', 'cancel']);
+});
+
+test('one that is in its lorebook already is ticked off without asking', async () => {
+    const app = await openChat();
+    const dialog = recovery(app, [{ id: 'a', title: 'Act one', status: 'completed' }, { id: 'b', title: 'Act two' }]);
+    await app.wait(600);
+    assert.deepEqual(app.pressed, ['resume a']);
+    assert.deepEqual(unfinished(app).map((one) => one.title), ['Act two']);
+    assert.ok(dialog.classList.contains('tt-asked'));
+});
+
+test('a cut-off Arc is asked about in whichever chat is open', async () => {
+    const app = await openChat();
+    const dialog = recovery(app, [{ id: 'a', title: 'Act one' }]);
+    await app.wait(300);
+    app.server.chats[KAI + '/Kai - 2'] = app.server.chats[KAI + '/Kai - 1'];
+    await app.open(KAI, 'Kai - 2');
+    await app.wait(300);
+    assert.deepEqual(app.posted('memoryQuestion').map((one) => one.chat.chatFile), ['Kai - 1', 'Kai - 2']);
+    assert.deepEqual(app.pressed, []);
+    assert.equal((await app.answer('save')).ok, true);
+    assert.equal(dialog.open, false);
+});
+
+/** Memory Books' hash of an entry without the two fields that turn it off. */
+function contentHash({ disable, disabledBySummaryId, ...entry }) {
+    const sorted = (value) => Array.isArray(value) ? value.map(sorted)
+        : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, sorted(value[key])])) : value;
+    let hash = 0x811c9dc5;
+    for (const char of JSON.stringify(sorted(entry))) hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193);
+    return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+test('a memory whose character filter SillyTavern rewrote counts as the same, one the user changed does not', async () => {
+    const memory = (uid, filter, more) => ({ uid, key: ['bridge'], content: 'They met', disable: false, ...(filter ? { characterFilter: filter } : {}), ...more });
+    const old = { isExclude: false, names: ['Kai'], tags: [] };
+    const before = [memory(0), memory(1, old), memory(2)];
+    const now = [memory(0, []), memory(1, [{ type: 'character', name: 'Kai', state: 'oneOf' }]), memory(2, [], { content: 'Edited' })];
+    const app = await openChat();
+    app.server.books.Harbor = { entries: Object.fromEntries(now.map((entry) => [entry.uid, entry])) };
+    recovery(app, [{ id: 'a', title: 'Act one' }]);
+    const record = app.own.consolidationCheckpoints[0];
+    record.sources = before.map((entry) => ({ uid: String(entry.uid), hash: 'other', contentHash: contentHash(entry) }));
+    await app.wait(300);
+    assert.equal((await app.answer('save')).ok, true);
+    assert.deepEqual(record.sources.map((source) => source.contentHash), [contentHash(now[0]), contentHash(now[1]), contentHash(before[2])]);
+    assert.deepEqual(record.sources.map((source) => source.hash), ['other', 'other', 'other']);
+});

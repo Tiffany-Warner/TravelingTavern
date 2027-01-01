@@ -34,6 +34,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.SummarySource
 import com.tiffles.travelingtavern.ui.components.InfoIcon
 import com.tiffles.travelingtavern.ui.components.SwitchRow
 import com.tiffles.travelingtavern.ui.components.TextWithInfo
+import com.tiffles.travelingtavern.ui.components.outlinedButtonColors
 import com.tiffles.travelingtavern.ui.memorybooks.summaries.make.MakeSummaryActions
 import com.tiffles.travelingtavern.ui.memorybooks.summaries.make.MakeSummaryUiState
 import com.tiffles.travelingtavern.ui.memorybooks.summaries.manyNoun
@@ -120,7 +121,7 @@ private fun MinimumCard(state: MakeSummaryUiState.Ready, onLower: () -> Unit) {
                 stringResource(R.string.make_summary_minimum, state.minimum, source.noun(state.minimum), inSentence, state.available),
                 style = MaterialTheme.typography.bodyLarge
             )
-            OutlinedButton(onClick = onLower, enabled = !state.working, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = onLower, enabled = !state.working, modifier = Modifier.fillMaxWidth(), colors = outlinedButtonColors()) {
                 Text(stringResource(R.string.make_summary_lower, state.available))
             }
             Text(

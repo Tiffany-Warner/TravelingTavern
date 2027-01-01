@@ -449,6 +449,17 @@ class MemoryBooksRepositoryImplTest {
     }
 
     @Test
+    fun `a dismissed failure is off the list, also after the page reports again, and a new one shows`() = runTest {
+        val repository = repository()
+        jobs("{\"id\":\"a\",\"state\":\"failed\"}", "{\"id\":\"b\",\"state\":\"making\"}")
+        repository.dismissFailedJob("a")
+        assertEquals(listOf("b"), repository.jobs.value.map { it.id })
+
+        jobs("{\"id\":\"a\",\"state\":\"failed\"}", "{\"id\":\"b\",\"state\":\"failed\"}")
+        assertEquals(listOf("b"), repository.jobs.value.map { it.id })
+    }
+
+    @Test
     fun `cancel and retry press the job's button, gone, failed and unknown jobs`() = runTest {
         val repository = repository()
         jobs("""{"id":"a","state":"making"}""", """{"id":"b","state":"failed"}""")

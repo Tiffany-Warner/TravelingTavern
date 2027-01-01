@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.tiffles.travelingtavern.domain.FakeCharacterRepository
 import com.tiffles.travelingtavern.domain.FakeLorebookRepository
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
+import com.tiffles.travelingtavern.domain.FakeSummariesRepository
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryAnswer
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryChat
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryQuestion
@@ -53,7 +54,7 @@ class MemoryQuestionViewModelTest {
             SavedStateHandle(mapOf(Routes.FullScreen.Chat.ARG_CHARACTER_ID to "Mara.png")),
             memoryBooks,
             GetLorebooksUseCase(lorebooks, FakeCharacterRepository()),
-            AnswerMemoryQuestionUseCase(memoryBooks, lorebooks),
+            AnswerMemoryQuestionUseCase(memoryBooks, lorebooks, FakeSummariesRepository()),
             CreateLorebookUseCase(lorebooks)
         )
     }

@@ -144,13 +144,18 @@ class MemoryBooksRepositoryImpl @Inject constructor(
         return outcome("Memory question", ok = reply?.ok, error = reply?.error)
     }
 
+    private val dismissedFailures = MutableStateFlow<Set<String>>(emptySet())
+
     override val jobs: StateFlow<List<MemoryJob>> =
-        combine(bridge.memoryJobs, lease.status) { page, status ->
-            if (status is LeaseStatus.Parked || page?.chat == null) emptyList() else page.jobs.mapNotNull { it.toDomain(page.chat) }
+        combine(bridge.memoryJobs, lease.status, dismissedFailures) { page, status, dismissed ->
+            if (status is LeaseStatus.Parked || page?.chat == null) emptyList()
+            else page.jobs.mapNotNull { it.toDomain(page.chat) }.filterNot { it.state == MemoryJobState.Failed && it.id in dismissed }
         }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     private val _dismissedJobNotices = MutableStateFlow<Set<String>>(emptySet())
     override val dismissedJobNotices: StateFlow<Set<String>> = _dismissedJobNotices.asStateFlow()
+
+    override fun dismissFailedJob(id: String) = dismissedFailures.update { it + id }
 
     override fun dismissJobNotice(id: String) = _dismissedJobNotices.update { it + id }
 

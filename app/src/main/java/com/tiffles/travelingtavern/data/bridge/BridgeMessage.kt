@@ -984,8 +984,8 @@ sealed interface BridgeMessage {
     /**
      * Memory Books asks something about [chat] (`memory-questions.js`). [kind]: `needsLorebook` ([manual], [book], and
      * [start]–[end] when a memory is due), `confirmMemory` ([start]–[end], [isLong], [tokens], [profile]), `suggestSummary`
-     * ([tier], [count]), `progressPending` ([start]–[end], [next]), `rollBackMemories` ([count]) or `rollBackSummaries`
-     * ([titles]). [waits]: its own pop-up waits, unseen, for the answer.
+     * ([tier], [count]), `progressPending` ([start]–[end], [next]), `unfinishedSummary` ([tier], [book], [title],
+     * [unsure]), `rollBackMemories` ([count]) or `rollBackSummaries` ([titles]). [waits]: its own pop-up waits, unseen, for the answer.
      */
     @Serializable
     data class MemoryQuestion(
@@ -1003,6 +1003,8 @@ sealed interface BridgeMessage {
         val tier: Int? = null,
         val count: Int? = null,
         val next: Int? = null,
+        val title: String? = null,
+        val unsure: Boolean = false,
         val titles: List<String> = emptyList()
     ) : BridgeMessage
 

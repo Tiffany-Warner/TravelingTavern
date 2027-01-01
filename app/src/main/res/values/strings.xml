@@ -1719,6 +1719,7 @@
     <string name="memory_jobs_cancel">Cancel</string>
     <string name="memory_jobs_open_chat">Open chat</string>
     <string name="memory_jobs_retry">Retry</string>
+    <string name="memory_jobs_dismiss">Dismiss</string>
     <string name="memory_jobs_more">More for this job</string>
     <string name="memory_jobs_open_full">Open in full SillyTavern</string>
     <string name="memory_jobs_cancel_title">Stop making this memory?</string>
@@ -1782,6 +1783,14 @@
     <string name="memory_question_progress_keep">No, leave it as it was</string>
     <string name="memory_question_progress_later">Ask me later</string>
     <string name="memory_question_progress_note">The saved memory stays either way.</string>
+    <string name="memory_question_unfinished_title">Finish saving your %1$s?</string>
+    <string name="memory_question_unfinished_text">\"%1$s\" is written, but the app was interrupted before it was saved in %2$s.</string>
+    <string name="memory_question_unfinished_save">Save it</string>
+    <string name="memory_question_unfinished_note">Nothing is sent to the AI.</string>
+    <string name="memory_question_unsure_title">Was your %1$s saved?</string>
+    <string name="memory_question_unsure_text">\"%1$s\" was interrupted while it was being saved in %2$s, and something there has changed since. Look for it in your memories. If it\'s missing, make it again.</string>
+    <string name="memory_question_unsure_forget">Got it, don\'t ask again</string>
+    <string name="memory_question_unsure_later">Ask me later</string>
     <string name="memory_question_delete_title">Delete memories too?</string>
     <string name="memory_question_delete_warning">Deleted memories can\'t be brought back.</string>
     <plurals name="memory_question_delete_text">

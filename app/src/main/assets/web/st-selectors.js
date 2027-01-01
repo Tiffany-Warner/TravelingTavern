@@ -1659,6 +1659,14 @@
              * - Rollback scope: `rollBackBody` with the numbers in it; `all` and `affected` are its two buttons, Cancel keeps everything.
              *   Asked only when messages in the middle were deleted. With `deletesMemories` (moduleSettings) off nothing is deleted.
              * - Dependent consolidations: a list item per summary, "title — lorebook (tier 1)". OK deletes them and the memories, Cancel nothing.
+             * - Consolidation recovery (from 9.7): opens by itself as the page loads, when a summary was being saved as the page before ended.
+             *   One row per summary in `list` (`rowKey` its record's id) with `resume`, or `dismiss` once it isn't sure of it (`unsure`).
+             *   Its records are in the extension's settings (`key`). Resume asks the model for nothing: it adds the summary when the lorebook
+             *   hasn't got it and its sources are the same, and the row goes; the button works again when that failed. One that is `saved`
+             *   only needs that to be forgotten. Whether the `sources` are the same it tells by a hash of each entry (`hash`, and `contentHash`
+             *   without the two `offKeys`): `hashStart` and `hashStep` (FNV-1a) over its JSON with sorted keys. SillyTavern 1.20 rewrites an entry's
+             *   `filter` when it reads a lorebook again (none, or `{ isExclude, names, tags }`, becomes a list), which Memory Books takes
+             *   for a change of the user's: then it isn't sure. Cancel leaves everything for the next time the page loads.
              */
             questions: Object.freeze({
                 versions: Object.freeze(['9.6', '9.7']),
@@ -1692,6 +1700,30 @@
                     end: 'end',
                     origin: 'origin',
                     before: 'highest',
+                }),
+                recovery: Object.freeze({
+                    list: '#stmb-recovery-list',
+                    rowKey: 'data-checkpoint-id',
+                    resume: '.stmb-resume-consolidation',
+                    dismiss: '.stmb-dismiss-consolidation',
+                    key: 'consolidationCheckpoints',
+                    id: 'id',
+                    status: 'status',
+                    saved: 'completed',
+                    unsure: 'needsReview',
+                    book: 'lorebookName',
+                    candidate: 'candidate',
+                    title: 'title',
+                    options: 'options',
+                    tier: 'targetTier',
+                    sources: 'sources',
+                    uid: 'uid',
+                    hash: 'hash',
+                    contentHash: 'contentHash',
+                    offKeys: Object.freeze(['disable', 'disabledBySummaryId']),
+                    hashStart: 0x811c9dc5,
+                    hashStep: 0x01000193,
+                    filter: 'characterFilter',
                 }),
                 rollBackBody: Object.freeze(['Deleting {{count}} message(s) from the middle of the chat affects {{memories}} Memory entry or entries.', 'STMemoryBooks_AutoRollback_ScopeBody']),
                 all: '.popup-controls [data-result="1001"]',

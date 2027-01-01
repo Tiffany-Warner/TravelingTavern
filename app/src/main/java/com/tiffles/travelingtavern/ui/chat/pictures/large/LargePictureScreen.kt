@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -38,6 +37,7 @@ import com.tiffles.travelingtavern.domain.model.pictures.PictureToChange
 import com.tiffles.travelingtavern.domain.model.pictures.ShownPicture
 import com.tiffles.travelingtavern.ui.chat.pictures.change.ChangePictureHost
 import com.tiffles.travelingtavern.ui.chat.pictures.change.ChangePictureViewModel
+import com.tiffles.travelingtavern.ui.components.outlinedButtonColors
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /** A picture of the chat, large. Both view models are the chat's own, whose taps opened it. */
@@ -128,7 +128,7 @@ private fun ChangeButton(onClick: () -> Unit) {
     OutlinedButton(
         onClick = onClick,
         shape = MaterialTheme.shapes.medium,
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+        colors = outlinedButtonColors(),
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)
     ) {
         Icon(painterResource(R.drawable.ic_edit), contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(20.dp))

@@ -104,7 +104,8 @@ interface MemoryBooksRepository {
     /**
      * Memory Books' jobs for the chat the page has open, in its drawer's order; empty when there are
      * none, before the page reports them, after a reload, or while parked. Memory Books lists only
-     * the open chat's jobs, so another chat's jobs show again once that chat is open.
+     * the open chat's jobs, so another chat's jobs show again once that chat is open. Without failed ones
+     * the user dismissed.
      */
     val jobs: StateFlow<List<MemoryJob>>
 
@@ -113,6 +114,9 @@ interface MemoryBooksRepository {
 
     /** Closes the notice for job [id]. */
     fun dismissJobNotice(id: String)
+
+    /** Takes failed job [id] off the app's list (this app session). Memory Books' own list keeps it. */
+    fun dismissFailedJob(id: String)
 
     /** Presses Memory Books' Cancel for job [id]: it stops, and nothing is saved. */
     suspend fun cancelJob(id: String): Result<Unit>

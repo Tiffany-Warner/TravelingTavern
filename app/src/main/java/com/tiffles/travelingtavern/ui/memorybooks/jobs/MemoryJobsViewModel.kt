@@ -136,6 +136,9 @@ class MemoryJobsViewModel @Inject constructor(
         }
     }
 
+    /** Failed job [jobId] isn't shown any more. Nothing is made or deleted. */
+    fun dismissFailed(jobId: String) = memoryBooks.dismissFailedJob(jobId)
+
     /**
      * Open chat on a Ready to review row: the review opens there even if it was left once before.
      * Returns the chat to open, or null when that review isn't waiting any more.

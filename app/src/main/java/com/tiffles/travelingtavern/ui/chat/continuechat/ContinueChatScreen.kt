@@ -59,6 +59,7 @@ import com.tiffles.travelingtavern.ui.components.TextWithInfo
 import com.tiffles.travelingtavern.ui.components.boldStart
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDialog
 import com.tiffles.travelingtavern.ui.components.dialogs.DiscardChangesDialog
+import com.tiffles.travelingtavern.ui.components.outlinedButtonColors
 import com.tiffles.travelingtavern.ui.memorybooks.questions.MemoryQuestionHost
 import com.tiffles.travelingtavern.ui.memorybooks.review.MemoryReviewEffect
 import com.tiffles.travelingtavern.ui.memorybooks.review.MemoryReviewEndNotice
@@ -262,7 +263,7 @@ private fun FirstMessage(uiState: ContinueChatUiState, onTextChange: (String) ->
             modifier = Modifier.fillMaxWidth()
         )
         if (uiState.greetings.isNotEmpty()) {
-            OutlinedButton(onClick = onUseGreeting, enabled = !uiState.isStarting, shape = MaterialTheme.shapes.medium) {
+            OutlinedButton(onClick = onUseGreeting, enabled = !uiState.isStarting, shape = MaterialTheme.shapes.medium, colors = outlinedButtonColors()) {
                 Text(stringResource(R.string.continue_chat_greeting))
             }
         }

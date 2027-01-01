@@ -67,6 +67,7 @@ import com.tiffles.travelingtavern.ui.chat.ChatMemoryReviewViewModel
 import com.tiffles.travelingtavern.ui.chat.components.ChatLorebookSheet
 import com.tiffles.travelingtavern.ui.components.EmptyState
 import com.tiffles.travelingtavern.ui.components.InlineBanner
+import com.tiffles.travelingtavern.ui.components.outlinedButtonColors
 import com.tiffles.travelingtavern.ui.memorybooks.memories.components.MemoryCard
 import com.tiffles.travelingtavern.ui.memorybooks.questions.MemoryQuestionHost
 import com.tiffles.travelingtavern.ui.memorybooks.review.MemoryReviewEffect
@@ -364,11 +365,11 @@ private fun MakeMemoryBar(make: MakeMemoryState, canMakeSummary: Boolean, action
                 Text(stringResource(R.string.memories_make))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = actions.onChooseMessages, contentPadding = TightButtonPadding, modifier = Modifier.weight(1f)) {
+                OutlinedButton(onClick = actions.onChooseMessages, contentPadding = TightButtonPadding, modifier = Modifier.weight(1f), colors = outlinedButtonColors()) {
                     Text(stringResource(R.string.choose_messages_button), textAlign = TextAlign.Center)
                 }
                 if (canMakeSummary) {
-                    OutlinedButton(onClick = actions.onMakeSummary, contentPadding = TightButtonPadding, modifier = Modifier.weight(1f)) {
+                    OutlinedButton(onClick = actions.onMakeSummary, contentPadding = TightButtonPadding, modifier = Modifier.weight(1f), colors = outlinedButtonColors()) {
                         Text(stringResource(R.string.memories_make_summary), textAlign = TextAlign.Center)
                     }
                 }

@@ -43,6 +43,7 @@ import com.tiffles.travelingtavern.domain.model.characters.CharacterCard
 import com.tiffles.travelingtavern.domain.model.characters.ReminderFrom
 import com.tiffles.travelingtavern.ui.components.FieldLabel
 import com.tiffles.travelingtavern.ui.components.SpokenLabel
+import com.tiffles.travelingtavern.ui.components.outlinedButtonColors
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /** "Goes above the last [4] messages": the box takes whole numbers up to SillyTavern's limit; empty shows the default. */
@@ -90,6 +91,7 @@ fun ReminderFromRow(from: ReminderFrom, onFromChange: (ReminderFrom) -> Unit, en
         LabelWithInfo(label, CharacterInfo.ReminderFrom, onInfo, modifier = Modifier.weight(1f))
         Box {
             OutlinedButton(
+                colors = outlinedButtonColors(),
                 onClick = { open = true },
                 enabled = enabled,
                 shape = MaterialTheme.shapes.small,

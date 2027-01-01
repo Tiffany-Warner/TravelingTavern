@@ -16,6 +16,7 @@ import com.tiffles.travelingtavern.ui.memorybooks.questions.MemoryQuestionAction
 import com.tiffles.travelingtavern.ui.memorybooks.questions.MemoryQuestionUiState
 import com.tiffles.travelingtavern.ui.memorybooks.summaries.manySourcesNoun
 import com.tiffles.travelingtavern.ui.memorybooks.summaries.sourceNoun
+import com.tiffles.travelingtavern.ui.memorybooks.summaries.nameRes
 import com.tiffles.travelingtavern.ui.memorybooks.summaries.withArticleRes
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 import java.text.NumberFormat
@@ -98,6 +99,31 @@ internal fun ProgressPendingContent(question: MemoryQuestion.ProgressPending, st
     }
 }
 
+/** An Arc, a Chapter … was cut off while it was being saved: whether to save it now. One Memory Books isn't sure of, only the user can look after. */
+@Composable
+internal fun UnfinishedSummaryContent(question: MemoryQuestion.UnfinishedSummary, state: MemoryQuestionUiState, actions: MemoryQuestionActions) {
+    val kind = stringResource(question.kind.nameRes())
+    val name = question.title.ifBlank { kind }
+    val unsure = question.isUnsure
+    QuestionSheetContent(
+        title = stringResource(if (unsure) R.string.memory_question_unsure_title else R.string.memory_question_unfinished_title, kind),
+        text = emphasized(
+            stringResource(if (unsure) R.string.memory_question_unsure_text else R.string.memory_question_unfinished_text, name, question.lorebook),
+            name, question.lorebook
+        ),
+        laterLabel = stringResource(if (unsure) R.string.memory_question_unsure_later else R.string.memory_question_not_now),
+        isWorking = state.isWorking,
+        error = state.error,
+        onLater = actions.onLater,
+        note = if (unsure) null else stringResource(R.string.memory_question_unfinished_note)
+    ) {
+        QuestionButton(
+            stringResource(if (unsure) R.string.memory_question_unsure_forget else R.string.memory_question_unfinished_save),
+            enabled = !state.isWorking
+        ) { actions.onAnswer(if (unsure) MemoryAnswer.ForgetSummary else MemoryAnswer.SaveSummary) }
+    }
+}
+
 private val previewChat = MemoryChat("wren.png", "Wren - 1", "Wren")
 
 @Preview(name = "Long memory · light", showBackground = true)
@@ -122,4 +148,19 @@ private fun SuggestSummaryPreview() {
 private fun ProgressPendingPreview() {
     val question = MemoryQuestion.ProgressPending(1, previewChat, 51..90, next = 91)
     TravelingTavernTheme { Surface { ProgressPendingContent(question, MemoryQuestionUiState(question), MemoryQuestionActions()) } }
+}
+
+@Preview(name = "Cut off while saving", showBackground = true)
+@Preview(name = "Cut off while saving · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun UnfinishedSummaryPreview() {
+    val question = MemoryQuestion.UnfinishedSummary(1, previewChat, SummaryKind.Arc, "The harbor in winter", "Wren memories", isUnsure = false)
+    TravelingTavernTheme { Surface { UnfinishedSummaryContent(question, MemoryQuestionUiState(question), MemoryQuestionActions()) } }
+}
+
+@Preview(name = "Not sure it was saved", showBackground = true)
+@Composable
+private fun UnsureSummaryPreview() {
+    val question = MemoryQuestion.UnfinishedSummary(1, previewChat, SummaryKind.Arc, "The harbor in winter", "Wren memories", isUnsure = true)
+    TravelingTavernTheme { Surface { UnfinishedSummaryContent(question, MemoryQuestionUiState(question), MemoryQuestionActions()) } }
 }

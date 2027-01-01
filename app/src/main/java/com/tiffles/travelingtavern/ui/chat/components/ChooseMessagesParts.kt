@@ -33,6 +33,7 @@ import com.tiffles.travelingtavern.ui.chat.ChatPickUiState
 import com.tiffles.travelingtavern.ui.chat.PickOverlap
 import com.tiffles.travelingtavern.ui.components.BannerTone
 import com.tiffles.travelingtavern.ui.components.InlineBanner
+import com.tiffles.travelingtavern.ui.components.outlinedButtonColors
 import com.tiffles.travelingtavern.ui.memorybooks.memories.MakeMemoryBlock
 import com.tiffles.travelingtavern.ui.navigation.ChatChromeHeight
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -89,7 +90,7 @@ fun ChooseMessagesBar(state: ChatPickUiState, onClear: () -> Unit, onMakeMemory:
             val (line, color) = barLine(state)
             Text(line, style = MaterialTheme.typography.bodyMedium, color = color)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onClear, enabled = state.first != null && !state.working, modifier = Modifier.weight(1f)) {
+                OutlinedButton(onClick = onClear, enabled = state.first != null && !state.working, modifier = Modifier.weight(1f), colors = outlinedButtonColors()) {
                     Text(stringResource(R.string.choose_messages_clear))
                 }
                 Button(onClick = onMakeMemory, enabled = state.canMake, modifier = Modifier.weight(2f)) {

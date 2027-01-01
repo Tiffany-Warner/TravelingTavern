@@ -60,6 +60,7 @@ import com.tiffles.travelingtavern.ui.components.PhotoCropDialog
 import com.tiffles.travelingtavern.ui.components.PicturesProblem
 import com.tiffles.travelingtavern.ui.components.PicturesProblemBanner
 import com.tiffles.travelingtavern.ui.components.dialogs.ConfirmDeleteDialog
+import com.tiffles.travelingtavern.ui.components.outlinedButtonColors
 import com.tiffles.travelingtavern.ui.components.rememberFilePicker
 import com.tiffles.travelingtavern.ui.components.rememberImagePickers
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -222,6 +223,7 @@ private fun Header(state: ExpressionsUiState, count: Int, actions: ExpressionsAc
         state.preparation?.let { EmotionPreparationCard(it, onTryAgain = actions.onPrepareAgain) }
         if (state.asksAi) AsksAiCard(onOpenFullSillyTavern = actions.onOpenFullSillyTavern)
         OutlinedButton(
+            colors = outlinedButtonColors(),
             onClick = actions.onChooseZip,
             enabled = !state.isChanging,
             shape = MaterialTheme.shapes.medium,

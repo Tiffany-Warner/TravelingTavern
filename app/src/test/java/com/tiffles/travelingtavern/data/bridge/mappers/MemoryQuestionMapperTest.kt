@@ -34,6 +34,10 @@ class MemoryQuestionMapperTest {
         )
         assertEquals(MemoryQuestion.SuggestSummary(7, chat, SummaryKind.Chapter, 5), question("suggestSummary", ""","tier":2,"count":5"""))
         assertEquals(MemoryQuestion.ProgressPending(7, chat, 1..50, 51), question("progressPending", ""","start":1,"end":50,"next":51"""))
+        assertEquals(
+            MemoryQuestion.UnfinishedSummary(7, chat, SummaryKind.Arc, "Act one", "Harbor", isUnsure = true),
+            question("unfinishedSummary", ""","tier":1,"book":"Harbor","title":"Act one","unsure":true""")
+        )
         assertEquals(MemoryQuestion.RollBackMemories(7, chat, 2), question("rollBackMemories", ""","count":2"""))
         assertEquals(MemoryQuestion.RollBackSummaries(7, chat, listOf("A")), question("rollBackSummaries", ""","titles":["A"]"""))
     }
@@ -46,6 +50,7 @@ class MemoryQuestionMapperTest {
         assertNull(question("suggestSummary", ""","tier":99,"count":5"""))
         assertNull(question("suggestSummary", ""","tier":1"""))
         assertNull(question("progressPending", ""","start":1,"end":50"""))
+        assertNull(question("unfinishedSummary", ""","tier":1,"title":"Act one""""))
         assertNull(question("rollBackMemories"))
     }
 }

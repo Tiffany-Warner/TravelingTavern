@@ -23,6 +23,7 @@ import com.tiffles.travelingtavern.ui.memorybooks.questions.components.ProgressP
 import com.tiffles.travelingtavern.ui.memorybooks.questions.components.RollBackMemoriesDialog
 import com.tiffles.travelingtavern.ui.memorybooks.questions.components.RollBackSummariesDialog
 import com.tiffles.travelingtavern.ui.memorybooks.questions.components.SuggestSummaryContent
+import com.tiffles.travelingtavern.ui.memorybooks.questions.components.UnfinishedSummaryContent
 import com.tiffles.travelingtavern.ui.memorybooks.questions.components.textRes
 
 /** The taps on a question, grouped so previews and tests stay readable. [onChooseMessages] null: this screen can't open that. */
@@ -98,6 +99,7 @@ fun MemoryQuestionSheetContent(state: MemoryQuestionUiState, actions: MemoryQues
         is MemoryQuestion.ConfirmMemory -> ConfirmMemoryContent(question, state, actions)
         is MemoryQuestion.SuggestSummary -> SuggestSummaryContent(question, state, actions)
         is MemoryQuestion.ProgressPending -> ProgressPendingContent(question, state, actions)
+        is MemoryQuestion.UnfinishedSummary -> UnfinishedSummaryContent(question, state, actions)
         is MemoryQuestion.RollBackMemories, is MemoryQuestion.RollBackSummaries -> Unit
     }
 }

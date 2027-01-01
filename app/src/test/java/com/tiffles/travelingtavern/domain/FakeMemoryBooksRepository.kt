@@ -78,6 +78,8 @@ class FakeMemoryBooksRepository : MemoryBooksRepository {
     val canceled = mutableListOf<String>()
     val retried = mutableListOf<String>()
 
+    override fun dismissFailedJob(id: String) = jobs.update { list -> list.filterNot { it.id == id } }
+
     override fun dismissJobNotice(id: String) = dismissedJobNotices.update { it + id }
 
     override suspend fun cancelJob(id: String): Result<Unit> {

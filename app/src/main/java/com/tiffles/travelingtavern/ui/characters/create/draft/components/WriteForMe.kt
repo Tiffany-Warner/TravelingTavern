@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -26,6 +25,7 @@ import com.tiffles.travelingtavern.domain.model.characters.draft.DraftFailure
 import com.tiffles.travelingtavern.domain.model.characters.draft.DraftFailureCause
 import com.tiffles.travelingtavern.domain.usecase.characters.DraftBlocker
 import com.tiffles.travelingtavern.ui.chat.pictures.momentTextRes
+import com.tiffles.travelingtavern.ui.components.outlinedButtonColors
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /** Write it for me, for a text about how a character looks: what went wrong last time, the button, and what it costs or what stands in its way. */
@@ -37,7 +37,7 @@ internal fun WriteForMe(enabled: Boolean, blocker: DraftBlocker?, failure: Draft
             onClick = onWrite,
             enabled = enabled,
             shape = MaterialTheme.shapes.medium,
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+            colors = outlinedButtonColors(),
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
         ) {
             Icon(painterResource(R.drawable.ic_edit), contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(20.dp))

@@ -140,6 +140,26 @@ class MemoryQuestionContentTest {
     }
 
     @Test
+    fun aCutOffArc_canBeSaved_andIsNamedWithItsLorebook() {
+        show(MemoryQuestionUiState(MemoryQuestion.UnfinishedSummary(1, chat, SummaryKind.Arc, "Act one", "Harbor", isUnsure = false)))
+
+        composeRule.onNodeWithText(text(R.string.memory_question_unfinished_text, "Act one", "Harbor")).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.memory_question_unfinished_save)).performClick()
+        composeRule.onNodeWithText(text(R.string.memory_question_not_now)).performClick()
+        assertEquals(listOf<MemoryAnswer>(MemoryAnswer.SaveSummary), answers)
+        assertEquals(1, laters)
+    }
+
+    @Test
+    fun anArcThatMayBeLost_canOnlyBeLookedAfter() {
+        show(MemoryQuestionUiState(MemoryQuestion.UnfinishedSummary(1, chat, SummaryKind.Arc, "Act one", "Harbor", isUnsure = true)))
+
+        composeRule.onAllNodesWithText(text(R.string.memory_question_unfinished_save)).assertCountEquals(0)
+        composeRule.onNodeWithText(text(R.string.memory_question_unsure_forget)).performClick()
+        assertEquals(listOf<MemoryAnswer>(MemoryAnswer.ForgetSummary), answers)
+    }
+
+    @Test
     fun deletingMemories_startsWithOnlyTheAffectedOnes() {
         show(MemoryQuestionUiState(MemoryQuestion.RollBackMemories(1, chat, count = 2)))
 

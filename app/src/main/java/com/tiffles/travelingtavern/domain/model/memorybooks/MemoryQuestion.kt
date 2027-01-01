@@ -51,6 +51,19 @@ sealed interface MemoryQuestion {
         val next: Int
     ) : MemoryQuestion
 
+    /**
+     * SillyTavern's page ended while the summary [title], maybe made in another chat, was being saved in [lorebook].
+     * [isUnsure]: Memory Books can't tell any more whether it is there, so it can't finish it either.
+     */
+    data class UnfinishedSummary(
+        override val id: Long,
+        override val chat: MemoryChat,
+        val kind: SummaryKind,
+        val title: String,
+        val lorebook: String,
+        val isUnsure: Boolean
+    ) : MemoryQuestion
+
     /** Messages that [count] memories were made from are deleted: whether those memories go too. */
     data class RollBackMemories(override val id: Long, override val chat: MemoryChat, val count: Int) : MemoryQuestion
 
@@ -83,6 +96,12 @@ sealed interface MemoryAnswer {
 
     /** [MemoryQuestion.ProgressPending]: the next memory starts where it would have before. */
     data object KeepPlace : MemoryAnswer
+
+    /** [MemoryQuestion.UnfinishedSummary]: save it. Nothing is sent to the model. */
+    data object SaveSummary : MemoryAnswer
+
+    /** [MemoryQuestion.UnfinishedSummary]: the user looks after it; don't ask again. */
+    data object ForgetSummary : MemoryAnswer
 
     /** [MemoryQuestion.RollBackMemories]: delete only the memories the messages are part of. */
     data object DeleteAffected : MemoryAnswer

@@ -4,6 +4,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryAnswer
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryQuestion
 import com.tiffles.travelingtavern.domain.repository.LorebookRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
+import com.tiffles.travelingtavern.domain.repository.SummariesRepository
 import javax.inject.Inject
 
 /**
@@ -12,7 +13,8 @@ import javax.inject.Inject
  */
 class AnswerMemoryQuestionUseCase @Inject constructor(
     private val memoryBooks: MemoryBooksRepository,
-    private val lorebooks: LorebookRepository
+    private val lorebooks: LorebookRepository,
+    private val summaries: SummariesRepository
 ) {
     suspend operator fun invoke(question: MemoryQuestion, answer: MemoryAnswer): Result<Unit> {
         // In Manual mode the page saves it in Memory Books' own setting.
@@ -20,6 +22,8 @@ class AnswerMemoryQuestionUseCase @Inject constructor(
             lorebooks.setChatLorebook(question.chat.characterId, question.chat.chatFile, answer.name).onFailure { return Result.failure(it) }
         }
         return memoryBooks.answerQuestion(question.id, answer).mapCatching {
+            // Memories said of this summary that it may not have been saved.
+            if (answer == MemoryAnswer.SaveSummary) summaries.dismissRun()
             val messages = question.messagesToMake(answer) ?: return@mapCatching
             memoryBooks.makeMemory(messages.first, messages.last).getOrThrow()
         }

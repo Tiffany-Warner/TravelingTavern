@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.memorybooks.SummaryKind
 import com.tiffles.travelingtavern.ui.components.KeywordDraft
+import com.tiffles.travelingtavern.ui.components.outlinedButtonColors
 import com.tiffles.travelingtavern.ui.memorybooks.summaries.ReviewSummariesUiState
 import com.tiffles.travelingtavern.ui.memorybooks.summaries.SummaryDraft
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
@@ -44,7 +45,7 @@ fun ReviewSummariesButtons(
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             ModelLine(pluralStringResource(R.plurals.summary_review_try_again_note, state.cards.size), Modifier.weight(1f))
-            OutlinedButton(onClick = onTryAgain, enabled = !state.busy) { Text(stringResource(R.string.summary_review_try_again)) }
+            OutlinedButton(onClick = onTryAgain, enabled = !state.busy, colors = outlinedButtonColors()) { Text(stringResource(R.string.summary_review_try_again)) }
         }
         if (state.saveWritesAgain) ModelLine(stringResource(R.string.summary_review_save_again_note))
         if (state.saveAsksForKeywords) ModelLine(stringResource(R.string.summary_review_save_keywords_note))

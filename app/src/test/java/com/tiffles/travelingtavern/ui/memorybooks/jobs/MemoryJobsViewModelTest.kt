@@ -205,6 +205,16 @@ class MemoryJobsViewModelTest {
     }
 
     @Test
+    fun `dismissing the only failure takes the icon away, and asks for nothing`() = runTest(dispatcher) {
+        val vm = viewModel()
+        repository.jobs.value = listOf(memoryJob(id = "f", state = MemoryJobState.Failed))
+        vm.dismissFailed("f")
+
+        assertEquals(0, vm.uiState.value.count)
+        assertTrue(repository.retried.isEmpty() && repository.canceled.isEmpty())
+    }
+
+    @Test
     fun `a retry that fails again can be retried`() = runTest(dispatcher) {
         val vm = viewModel()
         repository.jobs.value = listOf(memoryJob(id = "f", state = MemoryJobState.Failed))
