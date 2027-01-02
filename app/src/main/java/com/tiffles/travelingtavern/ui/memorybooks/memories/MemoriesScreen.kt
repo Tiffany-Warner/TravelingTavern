@@ -162,11 +162,8 @@ fun MemoriesScreen(
             onRemove = lorebookViewModel::requestRemove,
             onConfirm = lorebookViewModel::confirm,
             onCancelConfirm = lorebookViewModel::cancelConfirm,
-            onDismiss = {
-                lorebookViewModel.dismiss()
-                // A chat lorebook change saves the chat, not a lorebook: read the book again.
-                viewModel.refresh()
-            }
+            // A chat lorebook change saves the chat, not a lorebook: read the book again, once that has ended.
+            onDismiss = { lorebookViewModel.dismiss(onSettled = viewModel::refresh) }
         )
     }
 }
