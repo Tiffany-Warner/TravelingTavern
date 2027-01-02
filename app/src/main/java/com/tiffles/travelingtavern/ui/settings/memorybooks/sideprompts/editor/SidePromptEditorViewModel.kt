@@ -9,6 +9,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.SidePromptList
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsRepository
+import com.tiffles.travelingtavern.domain.repository.PageRepository
 import com.tiffles.travelingtavern.ui.components.EditorDraft
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import com.tiffles.travelingtavern.ui.settings.memorybooks.failure
@@ -93,7 +94,8 @@ private data class UnsavedSidePrompt(val typed: SidePromptTexts, val loaded: Sid
 @HiltViewModel
 class SidePromptEditorViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    private val repository: MemoryBooksSettingsRepository
+    private val repository: MemoryBooksSettingsRepository,
+    page: PageRepository
 ) : ViewModel() {
 
     private val key: String = checkNotNull(savedStateHandle[Routes.FullScreen.SidePrompt.ARG_KEY])
@@ -111,6 +113,8 @@ class SidePromptEditorViewModel @Inject constructor(
 
     init {
         load()
+        // Retry in the connection banner loads the page; the editor then loads by itself.
+        viewModelScope.launch { page.pageReady.collect { if (_uiState.value is SidePromptEditorUiState.LoadFailed) load() } }
         viewModelScope.launch {
             _uiState.filterIsInstance<SidePromptEditorUiState.Editing>().collect { state -> unsaved.keep(if (state.hasChanges) state.unsaved() else null) }
         }

@@ -1,6 +1,7 @@
 package com.tiffles.travelingtavern.ui.personas
 
 import androidx.lifecycle.SavedStateHandle
+import com.tiffles.travelingtavern.domain.FakePageRepository
 import com.tiffles.travelingtavern.domain.FakePersonaRepository
 import com.tiffles.travelingtavern.domain.FakeTokenCounter
 import com.tiffles.travelingtavern.domain.model.personas.PersonaChanges
@@ -29,6 +30,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class PersonaEditorViewModelTest {
 
+    private val page = FakePageRepository()
     private val repository = FakePersonaRepository()
     private val tokens = FakeTokenCounter().apply { tokenCount = 7 }
     private val dispatcher = StandardTestDispatcher()
@@ -48,7 +50,8 @@ class PersonaEditorViewModelTest {
     private fun viewModel(avatarId: String?) = PersonaEditorViewModel(
         SavedStateHandle(if (avatarId == null) emptyMap() else mapOf(Routes.FullScreen.PersonaEditor.ARG_AVATAR_ID to avatarId)),
         repository,
-        tokens
+        tokens,
+        page
     )
 
     private val PersonaEditorViewModel.editing get() = uiState.value as PersonaEditorUiState.Editing
@@ -114,6 +117,22 @@ class PersonaEditorViewModelTest {
 
         assertEquals(listOf("1-Mira.png" to PersonaChanges(description = "Hums {{user}} to sleep.")), repository.saved)
         assertEquals(1, done.size)
+    }
+
+    @Test
+    fun `after a read that failed, the page being ready again reads it, and never what was typed`() = runTest(dispatcher) {
+        repository.failure = PersonaFailure.Failed
+        val vm = viewModel("1-Mira.png")
+        runCurrent()
+        assertEquals(PersonaEditorUiState.LoadFailed, vm.uiState.value)
+
+        repository.failure = null
+        page.pageReady.emit(Unit)
+        runCurrent()
+        vm.update(vm.editing.form.copy(description = "Typed"))
+        page.pageReady.emit(Unit)
+        runCurrent()
+        assertEquals("Typed", vm.editing.form.description)
     }
 
     @Test

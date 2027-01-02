@@ -13,6 +13,7 @@ import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileRules
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksSettingsRepository
+import com.tiffles.travelingtavern.domain.repository.PageRepository
 import com.tiffles.travelingtavern.ui.components.EditorDraft
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -119,7 +120,8 @@ sealed interface ProfileEditorUiState {
 @HiltViewModel
 class ProfileEditorViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    private val repository: MemoryBooksSettingsRepository
+    private val repository: MemoryBooksSettingsRepository,
+    page: PageRepository
 ) : ViewModel() {
 
     private val mode = when (savedStateHandle.get<String>(Routes.FullScreen.MemoryBooksProfile.ARG_MODE)) {
@@ -143,6 +145,8 @@ class ProfileEditorViewModel @Inject constructor(
 
     init {
         load()
+        // Retry in the connection banner loads the page; the editor then loads by itself.
+        viewModelScope.launch { page.pageReady.collect { if (_uiState.value is ProfileEditorUiState.LoadFailed) load() } }
         viewModelScope.launch {
             _uiState.filterIsInstance<ProfileEditorUiState.Editing>().collect { state -> unsaved.keep(if (state.hasChanges) state.unsaved() else null) }
         }

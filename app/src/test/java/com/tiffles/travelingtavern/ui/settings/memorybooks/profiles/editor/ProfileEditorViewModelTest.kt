@@ -2,6 +2,7 @@ package com.tiffles.travelingtavern.ui.settings.memorybooks.profiles.editor
 
 import androidx.lifecycle.SavedStateHandle
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksSettingsRepository
+import com.tiffles.travelingtavern.domain.FakePageRepository
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileConnection
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileFields
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
@@ -26,6 +27,7 @@ import org.junit.Test
 class ProfileEditorViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
+    private val page = FakePageRepository()
     private val repository = FakeMemoryBooksSettingsRepository()
 
     @Before
@@ -35,7 +37,7 @@ class ProfileEditorViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun viewModel(mode: String = Route.MODE_EDIT, index: Int = 1, key: String = "k$index") =
-        ProfileEditorViewModel(handle(mode, index, key), repository)
+        ProfileEditorViewModel(handle(mode, index, key), repository, page)
 
     private fun handle(mode: String, index: Int, key: String) =
         SavedStateHandle(mapOf(Route.ARG_MODE to mode, Route.ARG_INDEX to index, Route.ARG_KEY to key))
@@ -221,16 +223,32 @@ class ProfileEditorViewModelTest {
     @Test
     fun `what was changed is there again after Android closed the app`() = runTest(dispatcher) {
         val handle = handle(Route.MODE_EDIT, 1, "k1")
-        val vm = ProfileEditorViewModel(handle, repository)
+        val vm = ProfileEditorViewModel(handle, repository, page)
         advanceUntilIdle()
         val changed = vm.editing().draft.copy(name = "Mine", connection = ProfileConnection.Provider("openai", "OpenAI"), model = "m")
         vm.update(changed)
         advanceUntilIdle()
 
-        val again = ProfileEditorViewModel(handle, repository)
+        val again = ProfileEditorViewModel(handle, repository, page)
         advanceUntilIdle()
 
         assertEquals(changed, again.editing().draft)
         assertTrue(again.editing().hasChanges)
+    }
+
+    @Test
+    fun `after a read that failed, the page being ready again reads it, and never what was typed`() = runTest(dispatcher) {
+        repository.failReads = true
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertEquals(ProfileEditorUiState.LoadFailed, vm.uiState.value)
+
+        repository.failReads = false
+        page.pageReady.emit(Unit)
+        advanceUntilIdle()
+        vm.update(vm.editing().draft.copy(name = "Typed"))
+        page.pageReady.emit(Unit)
+        advanceUntilIdle()
+        assertEquals("Typed", vm.editing().draft.name)
     }
 }

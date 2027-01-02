@@ -2,6 +2,7 @@ package com.tiffles.travelingtavern.ui.settings.memorybooks.sideprompts.editor
 
 import androidx.lifecycle.SavedStateHandle
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksSettingsRepository
+import com.tiffles.travelingtavern.domain.FakePageRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +26,7 @@ import org.junit.Test
 class SidePromptEditorViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
+    private val page = FakePageRepository()
     private val repository = FakeMemoryBooksSettingsRepository()
 
     @Before
@@ -35,7 +37,7 @@ class SidePromptEditorViewModelTest {
 
     private fun handle(key: String) = SavedStateHandle(mapOf(Routes.FullScreen.SidePrompt.ARG_KEY to key))
 
-    private fun viewModel(key: String = "assess") = SidePromptEditorViewModel(handle(key), repository)
+    private fun viewModel(key: String = "assess") = SidePromptEditorViewModel(handle(key), repository, page)
 
     private fun SidePromptEditorViewModel.editing() = uiState.value as SidePromptEditorUiState.Editing
 
@@ -143,18 +145,34 @@ class SidePromptEditorViewModelTest {
     @Test
     fun `what was typed is there again after Android closed the app, and a version saved elsewhere still asks`() = runTest(dispatcher) {
         val handle = handle("assess")
-        val vm = SidePromptEditorViewModel(handle, repository)
+        val vm = SidePromptEditorViewModel(handle, repository, page)
         advanceUntilIdle()
         vm.updateText("Mine")
         vm.updateFormat("My format")
         advanceUntilIdle()
         repository.sidePrompts[0] = repository.sidePrompts[0].copy(prompt = "Saved on the desktop")
 
-        val again = SidePromptEditorViewModel(handle, repository)
+        val again = SidePromptEditorViewModel(handle, repository, page)
         advanceUntilIdle()
         assertEquals(listOf("Assess", "Mine", "My format"), with(again.editing()) { listOf(name, text, format) })
         again.save()
         advanceUntilIdle()
         assertTrue(again.editing().confirmOverwrite)
+    }
+
+    @Test
+    fun `after a read that failed, the page being ready again reads it, and never what was typed`() = runTest(dispatcher) {
+        repository.failSideReads = MemoryBooksFailure.Failed
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertEquals(SidePromptEditorUiState.LoadFailed, vm.uiState.value)
+
+        repository.failSideReads = null
+        page.pageReady.emit(Unit)
+        advanceUntilIdle()
+        vm.updateText("Typed")
+        page.pageReady.emit(Unit)
+        advanceUntilIdle()
+        assertEquals("Typed", vm.editing().text)
     }
 }

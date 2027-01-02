@@ -13,6 +13,7 @@ import com.tiffles.travelingtavern.domain.repository.LorebookRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksException
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
+import com.tiffles.travelingtavern.domain.repository.PageRepository
 import com.tiffles.travelingtavern.ui.components.EditorDraft
 import com.tiffles.travelingtavern.ui.components.EntryDraft
 import com.tiffles.travelingtavern.ui.components.EntryForm
@@ -82,7 +83,8 @@ sealed interface MemoryEditorUiState {
 class MemoryEditorViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val memoryBooks: MemoryBooksRepository,
-    private val lorebooks: LorebookRepository
+    private val lorebooks: LorebookRepository,
+    page: PageRepository
 ) : ViewModel() {
 
     val book: String = checkNotNull(savedStateHandle[Routes.FullScreen.MemoryEditor.ARG_BOOK])
@@ -105,6 +107,8 @@ class MemoryEditorViewModel @Inject constructor(
 
     init {
         load()
+        // Retry in the connection banner loads the page; the editor then loads by itself.
+        viewModelScope.launch { page.pageReady.collect { if (_uiState.value is MemoryEditorUiState.LoadFailed) load() } }
         viewModelScope.launch {
             _uiState.filterIsInstance<MemoryEditorUiState.Editing>().collect { state ->
                 draft.keep(if (state.hasChanges) EntryDraft(state.form, state.original) else null)

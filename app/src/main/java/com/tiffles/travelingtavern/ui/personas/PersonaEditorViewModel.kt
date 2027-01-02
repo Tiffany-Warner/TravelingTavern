@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.tiffles.travelingtavern.domain.model.personas.CreatedPersona
 import com.tiffles.travelingtavern.domain.model.personas.Persona
 import com.tiffles.travelingtavern.domain.model.personas.PersonaChanges
+import com.tiffles.travelingtavern.domain.repository.PageRepository
 import com.tiffles.travelingtavern.domain.repository.PersonaException
 import com.tiffles.travelingtavern.domain.repository.PersonaFailure
 import com.tiffles.travelingtavern.domain.repository.PersonaRepository
@@ -72,7 +73,8 @@ sealed interface PersonaEditorUiState {
 class PersonaEditorViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: PersonaRepository,
-    private val tokens: TokenCounter
+    private val tokens: TokenCounter,
+    page: PageRepository
 ) : ViewModel() {
 
     /** The persona being edited; null for a new one until it is saved. */
@@ -94,6 +96,8 @@ class PersonaEditorViewModel @Inject constructor(
 
     init {
         avatarId?.let(::load)
+        // Retry in the connection banner loads the page; the editor then loads by itself.
+        viewModelScope.launch { page.pageReady.collect { if (_uiState.value is PersonaEditorUiState.LoadFailed) retry() } }
         countTokensWhileEditing()
     }
 

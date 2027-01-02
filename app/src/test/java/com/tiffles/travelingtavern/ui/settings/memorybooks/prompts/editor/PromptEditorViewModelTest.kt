@@ -2,6 +2,7 @@ package com.tiffles.travelingtavern.ui.settings.memorybooks.prompts.editor
 
 import androidx.lifecycle.SavedStateHandle
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksSettingsRepository
+import com.tiffles.travelingtavern.domain.FakePageRepository
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPrompt
 import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileFields
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksFailure
@@ -29,6 +30,7 @@ class PromptEditorViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val good = "Write it. Return JSON with title, content and keywords."
+    private val page = FakePageRepository()
     private val repository = FakeMemoryBooksSettingsRepository().apply {
         prompts.add(0, MemoryPrompt("mine", "Mine", good, usedBy = listOf("Main")))
         prompts.add(MemoryPrompt("sumup", "Sum Up", builtin = true))
@@ -43,7 +45,7 @@ class PromptEditorViewModelTest {
     private fun handle(key: String, isNew: Boolean = false) =
         SavedStateHandle(mapOf(Routes.FullScreen.MemoryPrompt.ARG_KEY to key, Routes.FullScreen.MemoryPrompt.ARG_NEW to isNew))
 
-    private fun viewModel(key: String = "mine", isNew: Boolean = false) = PromptEditorViewModel(handle(key, isNew), repository)
+    private fun viewModel(key: String = "mine", isNew: Boolean = false) = PromptEditorViewModel(handle(key, isNew), repository, page)
 
     private fun PromptEditorViewModel.editing() = uiState.value as PromptEditorUiState.Editing
 
@@ -244,13 +246,13 @@ class PromptEditorViewModelTest {
     @Test
     fun `what was typed is there again after Android closed the app, and a version saved elsewhere still asks`() = runTest(dispatcher) {
         val handle = handle("mine")
-        val vm = PromptEditorViewModel(handle, repository)
+        val vm = PromptEditorViewModel(handle, repository, page)
         advanceUntilIdle()
         vm.updateText("$good Mine.")
         advanceUntilIdle()
         repository.prompts[0] = repository.prompts[0].copy(text = "$good Saved on the desktop.")
 
-        val again = PromptEditorViewModel(handle, repository)
+        val again = PromptEditorViewModel(handle, repository, page)
         advanceUntilIdle()
         assertEquals("$good Mine.", again.editing().text)
         again.save()
@@ -261,8 +263,24 @@ class PromptEditorViewModelTest {
         assertFalse(again.editing().hasChanges)
 
         repository.prompts[0] = repository.prompts[0].copy(text = "$good Later.")
-        val afterSave = PromptEditorViewModel(handle, repository)
+        val afterSave = PromptEditorViewModel(handle, repository, page)
         advanceUntilIdle()
         assertEquals("$good Later.", afterSave.editing().text)
+    }
+
+    @Test
+    fun `after a read that failed, the page being ready again reads it, and never what was typed`() = runTest(dispatcher) {
+        repository.failPromptReads = MemoryBooksFailure.Failed
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertEquals(PromptEditorUiState.LoadFailed, vm.uiState.value)
+
+        repository.failPromptReads = null
+        page.pageReady.emit(Unit)
+        advanceUntilIdle()
+        vm.updateText("Typed")
+        page.pageReady.emit(Unit)
+        advanceUntilIdle()
+        assertEquals("Typed", vm.editing().text)
     }
 }

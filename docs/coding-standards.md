@@ -105,7 +105,7 @@
 
 ## JS bridge
 - Never answer that something was saved, created or deleted before the server has it: most of SillyTavern's own functions (`saveWorldInfo`, `saveSettingsDebounced`, `/persona-create`, `/persona-update`, …) don't say when the server refused. Watch the request (`watchUpload`, `saveLorebook`, `__ttSaveSettings`) or read it back. Exception: a switch or a choice in SillyTavern's settings, which stays in the page and goes along with its next save
-- An editor's save goes on when its screen is left: the repository runs it in `LastingSaves`, on the app's scope, and one that fails later is told in a snackbar on whatever screen shows then. Back never waits
+- An editor's save goes on when its screen is left: the repository (for a character, which is saved in two writes, its form) runs it in `LastingSaves`, on the app's scope, and one that fails later is told in a snackbar on whatever screen shows then. Back never waits
 - A lorebook entry or memory is saved or deleted only while the server's version is the one the editor opened (`loaded`); else the answer is `changed`, nothing is written, and the user is asked. The same goes for Memory Books' prompts
 - The app's changes to lorebooks run one after the other (`changeLorebook`). Each reads the server's file, but only once the server has what the page has (`evictSaved`): SillyTavern saves a lorebook whole, so reading it while Memory Books saves it would lose that memory
 - `WebViewCompat.addWebMessageListener`, allowed origin = configured server origin only. Never `addJavascriptInterface`

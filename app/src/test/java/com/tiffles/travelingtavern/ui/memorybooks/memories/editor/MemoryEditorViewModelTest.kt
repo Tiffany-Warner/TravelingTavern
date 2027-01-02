@@ -3,6 +3,7 @@ package com.tiffles.travelingtavern.ui.memorybooks.memories.editor
 import androidx.lifecycle.SavedStateHandle
 import com.tiffles.travelingtavern.domain.FakeLorebookRepository
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
+import com.tiffles.travelingtavern.domain.FakePageRepository
 import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookEntry
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
@@ -33,6 +34,7 @@ class MemoryEditorViewModelTest {
 
     private val dispatcher = UnconfinedTestDispatcher()
     private val memoryBooks = FakeMemoryBooksRepository()
+    private val page = FakePageRepository()
     private val lorebooks = FakeLorebookRepository()
 
     private val keeper = MemoryEntry(
@@ -52,7 +54,7 @@ class MemoryEditorViewModelTest {
     private val handle = SavedStateHandle(mapOf(Routes.FullScreen.MemoryEditor.ARG_BOOK to "Harbor", Routes.FullScreen.MemoryEditor.ARG_UID to 12))
 
     private fun TestScope.viewModel(): Pair<MemoryEditorViewModel, MutableList<Unit>> {
-        val vm = MemoryEditorViewModel(handle, memoryBooks, lorebooks)
+        val vm = MemoryEditorViewModel(handle, memoryBooks, lorebooks, page)
         val done = mutableListOf<Unit>()
         backgroundScope.launch(dispatcher) { vm.done.collect { done += it } }
         return vm to done
@@ -127,6 +129,17 @@ class MemoryEditorViewModelTest {
         assertFalse(vm.editing().isWorking)
         assertEquals("Changed", vm.editing().form.title)
         assertTrue(done.isEmpty())
+    }
+
+    @Test
+    fun `after a read that failed, the page being ready again reads it, and never what was typed`() = runTest(dispatcher) {
+        memoryBooks.bookFailure = MemoryBooksFailure.Failed
+        val (vm, _) = viewModel()
+        memoryBooks.bookFailure = null
+        page.pageReady.emit(Unit)
+        vm.update(vm.editing().form.copy(content = "Typed"))
+        page.pageReady.emit(Unit)
+        assertEquals("Typed", vm.editing().form.content)
     }
 
     @Test

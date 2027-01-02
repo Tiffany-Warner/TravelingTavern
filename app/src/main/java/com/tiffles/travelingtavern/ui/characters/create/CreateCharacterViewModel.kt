@@ -15,7 +15,9 @@ import com.tiffles.travelingtavern.domain.repository.CharacterDraftRepository
 import com.tiffles.travelingtavern.domain.repository.CharacterRepository
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterException
 import com.tiffles.travelingtavern.domain.repository.CreateCharacterFailure
+import com.tiffles.travelingtavern.domain.repository.LastingSaves
 import com.tiffles.travelingtavern.domain.repository.LorebookRepository
+import com.tiffles.travelingtavern.domain.repository.PageRepository
 import com.tiffles.travelingtavern.domain.repository.TokenCounter
 import com.tiffles.travelingtavern.domain.repository.UnsavedCharacterRepository
 import com.tiffles.travelingtavern.domain.usecase.characters.GetDraftBlockerUseCase
@@ -26,7 +28,6 @@ import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -42,7 +43,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
@@ -242,6 +242,8 @@ class CreateCharacterViewModel @Inject constructor(
     private val tokenCounter: TokenCounter,
     private val unsavedCharacter: UnsavedCharacterRepository,
     private val lorebooks: LorebookRepository,
+    private val saves: LastingSaves,
+    page: PageRepository,
     draftRepository: CharacterDraftRepository,
     draftBlocker: GetDraftBlockerUseCase,
     clock: TimeSource.WithComparableMarks,
@@ -298,6 +300,8 @@ class CreateCharacterViewModel @Inject constructor(
             viewModelScope.launch { offerKept() }
             keepWhileEditing()
         }
+        // Retry in the connection banner loads the page; the editor then loads by itself.
+        viewModelScope.launch { page.pageReady.collect { retryLoad() } }
         countedFields.forEach(::countTokensWhileEditing)
         countOpenListTokens()
         viewModelScope.launch {
@@ -377,30 +381,57 @@ class CreateCharacterViewModel @Inject constructor(
 
     /**
      * Saves the fields, then the other greetings in a write of their own, each only when it has to
-     * change. Not cancelled by leaving the screen meanwhile, or the second write would be missing.
+     * change. Goes on to its end when the screen is left meanwhile, or the second write would be missing;
+     * what isn't saved then is told wherever the user is.
      */
     fun save() {
         val state = _uiState.value
         if (!state.canSave) return
         _uiState.value = state.copy(isSaving = true, error = null)
+        if (!state.isEditing) ownsKept = true
         viewModelScope.launch {
-            withContext(NonCancellable) {
-                val saved = if (state.editingId == null) create(state) else update(state.editingId, state)
-                if (saved != null) saveGreetingsAndClose(saved, state)
-            }
+            saves.run(SavedForm::isWhole) { send(state) }
+                .onSuccess { onSaved(it, state) }
+                .onFailure { onNotSaved(it, state) }
         }
     }
 
-    /** The rest of a save whose fields are [saved]: the screen stays open with whatever is still missing. */
-    private suspend fun saveGreetingsAndClose(saved: CreatedCharacter, state: CreateCharacterUiState) {
-        val greetings = state.greetingsToSave
-        val areGreetingsSaved = greetings == null || repository.saveOtherGreetings(saved.id, greetings).isSuccess
-        if (!saved.isPictureSaved || !areGreetingsSaved) {
-            _uiState.update { it.withNotSaved(saved.id, picture = !saved.isPictureSaved, greetings = !areGreetingsSaved) }
+    /** What a save got to SillyTavern: the [character] with its fields, and whether its other greetings are there too. */
+    private class SavedForm(val character: CreatedCharacter, val areGreetingsSaved: Boolean) {
+        val isWhole: Boolean get() = character.isPictureSaved && areGreetingsSaved
+    }
+
+    /** Fails when the fields weren't saved; the greetings aren't sent then. */
+    private suspend fun send(state: CreateCharacterUiState): Result<SavedForm> {
+        val fields = when {
+            state.editingId == null -> unsavedCharacter.whileSaving(state.newCharacter) { repository.createCharacter(state.newCharacter) }
+            state.changes.isEmpty -> Result.success(CreatedCharacter(state.editingId))
+            else -> repository.updateCharacter(state.editingId, state.changes).map { CreatedCharacter(state.editingId) }
+        }
+        return fields.map { saved ->
+            val greetings = state.greetingsToSave
+            SavedForm(saved, areGreetingsSaved = greetings == null || repository.saveOtherGreetings(saved.id, greetings).isSuccess)
+        }
+    }
+
+    /** The screen stays open with whatever is still missing. */
+    private suspend fun onSaved(saved: SavedForm, state: CreateCharacterUiState) {
+        if (!state.isEditing) keepsUnsaved = false
+        val id = saved.character.id
+        if (!saved.isWhole) {
+            _uiState.update { it.withNotSaved(id, picture = !saved.character.isPictureSaved, greetings = !saved.areGreetingsSaved) }
             return
         }
         val opensChat = !state.isEditing || state.isNewlyCreated
-        _events.send(if (opensChat) CreateCharacterEvent.OpenChat(saved.id) else CreateCharacterEvent.Close)
+        _events.send(if (opensChat) CreateCharacterEvent.OpenChat(id) else CreateCharacterEvent.Close)
+    }
+
+    private fun onNotSaved(error: Throwable, state: CreateCharacterUiState) = _uiState.update {
+        if (state.isEditing) {
+            it.copy(isSaving = false, error = CreateCharacterError.Failed, unsureFields = it.unsureFields + state.changes.fields.keys)
+        } else {
+            it.copy(isSaving = false, error = error.toUiError())
+        }
     }
 
     /** Start chat, in place of Save while nothing was changed since the import. */
@@ -408,32 +439,6 @@ class CreateCharacterViewModel @Inject constructor(
         val state = _uiState.value
         val id = state.editingId ?: return
         if (state.showsImported) _events.trySend(CreateCharacterEvent.OpenChat(id))
-    }
-
-    /** The new character, or null when it failed. */
-    private suspend fun create(state: CreateCharacterUiState): CreatedCharacter? {
-        ownsKept = true
-        return unsavedCharacter.whileSaving(state.newCharacter) { repository.createCharacter(state.newCharacter) }
-            .onSuccess { keepsUnsaved = false }
-            .onFailure { error -> _uiState.update { it.copy(isSaving = false, error = error.toUiError()) } }
-            .getOrNull()
-    }
-
-    /** [id] once its fields and picture are saved or needed no saving, or null when that failed. */
-    private suspend fun update(id: String, state: CreateCharacterUiState): CreatedCharacter? {
-        if (state.changes.isEmpty) return CreatedCharacter(id)
-        return repository.updateCharacter(id, state.changes)
-            .onFailure {
-                _uiState.update {
-                    it.copy(
-                        isSaving = false,
-                        error = CreateCharacterError.Failed,
-                        unsureFields = it.unsureFields + state.changes.fields.keys
-                    )
-                }
-            }
-            .map { CreatedCharacter(id) }
-            .getOrNull()
     }
 
     /**

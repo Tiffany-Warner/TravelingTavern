@@ -4,7 +4,9 @@ import androidx.lifecycle.SavedStateHandle
 import com.tiffles.travelingtavern.domain.FakeApiConnectionRepository
 import com.tiffles.travelingtavern.domain.FakeCharacterDraftRepository
 import com.tiffles.travelingtavern.domain.FakeCharacterRepository
+import com.tiffles.travelingtavern.domain.FakeLastingSaves
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
+import com.tiffles.travelingtavern.domain.FakePageRepository
 import com.tiffles.travelingtavern.domain.FakeSummariesRepository
 import com.tiffles.travelingtavern.domain.FakeTokenCounter
 import com.tiffles.travelingtavern.domain.FakeUnsavedCharacterRepository
@@ -61,7 +63,7 @@ class CardLorebookOfferTest {
     )
 
     private fun TestScope.viewModel(saved: SavedStateHandle) = CreateCharacterViewModel(
-        repository, FakeTokenCounter(), FakeUnsavedCharacterRepository(), lorebooks, FakeCharacterDraftRepository(),
+        repository, FakeTokenCounter(), FakeUnsavedCharacterRepository(), lorebooks, FakeLastingSaves(), FakePageRepository(), FakeCharacterDraftRepository(),
         GetDraftBlockerUseCase(FakeApiConnectionRepository(), FakeMemoryBooksRepository(), FakeSummariesRepository()),
         testTimeSource, saved
     ).also { runCurrent() }

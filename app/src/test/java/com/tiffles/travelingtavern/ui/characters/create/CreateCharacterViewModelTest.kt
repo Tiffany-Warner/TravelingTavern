@@ -2,11 +2,13 @@ package com.tiffles.travelingtavern.ui.characters.create
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import com.tiffles.travelingtavern.data.repository.LastingSavesImpl
 import com.tiffles.travelingtavern.domain.FakeApiConnectionRepository
 import com.tiffles.travelingtavern.domain.FakeCharacterDraftRepository
 import com.tiffles.travelingtavern.domain.FakeCharacterRepository
 import com.tiffles.travelingtavern.domain.FakeLorebookRepository
 import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
+import com.tiffles.travelingtavern.domain.FakePageRepository
 import com.tiffles.travelingtavern.domain.FakeSummariesRepository
 import com.tiffles.travelingtavern.domain.FakeTokenCounter
 import com.tiffles.travelingtavern.domain.FakeUnsavedCharacterRepository
@@ -54,6 +56,8 @@ class CreateCharacterViewModelTest {
     private val framing = PhotoCrop(0.1f, 0f, 0.9f, 0.8f)
 
     private val repository = FakeCharacterRepository()
+    private val page = FakePageRepository()
+    private lateinit var lastingSaves: LastingSavesImpl
     private val tokenCounter = FakeTokenCounter()
     private val unsaved = FakeUnsavedCharacterRepository()
     private val dispatcher = StandardTestDispatcher()
@@ -73,6 +77,8 @@ class CreateCharacterViewModelTest {
         tokenCounter,
         unsaved,
         FakeLorebookRepository(),
+        LastingSavesImpl(backgroundScope).also { lastingSaves = it },
+        page,
         FakeCharacterDraftRepository(),
         GetDraftBlockerUseCase(FakeApiConnectionRepository(), FakeMemoryBooksRepository(), FakeSummariesRepository()),
         testTimeSource,
@@ -332,6 +338,20 @@ class CreateCharacterViewModelTest {
         assertEquals(CharacterCard("Ash", "A ranger.", "Hello there."), state.form)
         assertTrue(state.changes.isEmpty)
         assertFalse(state.canSave)
+    }
+
+    @Test
+    fun `after a failed load, the page being ready again reads the card, and never what was typed`() = runTest(dispatcher) {
+        repository.card = null
+        val vm = editViewModel()
+        repository.card = fullCard
+        page.pageReady.emit(Unit)
+        runCurrent()
+        assertEquals(CardLoad.Loaded, vm.uiState.value.load)
+        vm.update(vm.uiState.value.form.copy(description = "Typed"))
+        page.pageReady.emit(Unit)
+        runCurrent()
+        assertEquals("Typed", vm.uiState.value.form.description)
     }
 
     @Test
@@ -819,6 +839,42 @@ class CreateCharacterViewModelTest {
         runCurrent()
         assertEquals(1, repository.savedGreetings.size)
         assertNull(unsaved.kept)
+    }
+
+    /** Saves [vm] and leaves at once; answers how often the user was told of a failed save once [gate] lets it end. */
+    private fun TestScope.toldAfterLeaving(vm: CreateCharacterViewModel, gate: CompletableDeferred<Unit>): Int {
+        var told = 0
+        backgroundScope.launch { lastingSaves.failedLater.collect { told++ } }
+        vm.save()
+        runCurrent()
+        vm.back()
+        vm.viewModelScope.cancel()
+        gate.complete(Unit)
+        runCurrent()
+        return told
+    }
+
+    @Test
+    fun `an edit that failed after leaving is told, also when only the greetings failed`() = runTest(dispatcher) {
+        repository.card = fullCard
+        val edited = fullCard.copy(description = "New.", otherGreetings = listOf("New."))
+        fun left(): Int {
+            val gate = CompletableDeferred<Unit>()
+            repository.updateGate = gate
+            return toldAfterLeaving(editViewModel().apply { update(edited) }, gate)
+        }
+        assertEquals(0, left())
+        repository.greetingsSucceed = false
+        assertEquals(1, left())
+        repository.updateSucceeds = false
+        assertEquals(1, left())
+    }
+
+    @Test
+    fun `a new character without its picture is told after leaving`() = runTest(dispatcher) {
+        repository.createGate = CompletableDeferred()
+        repository.createSavesPicture = false
+        assertEquals(1, toldAfterLeaving(viewModel().apply { update(withGreetings) }, repository.createGate!!))
     }
 
     @Test
