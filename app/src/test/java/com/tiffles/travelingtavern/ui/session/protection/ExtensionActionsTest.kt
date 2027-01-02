@@ -7,6 +7,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -43,15 +44,19 @@ class ExtensionActionsTest {
     }
 
     @Test
-    fun `cancelling the confirmation runs nothing`() = runTest {
+    fun `cancelling the question before an update or an uninstall runs nothing`() = runTest {
         val actions = actions()
 
-        actions.askUpdate()
-        actions.dismiss()
-        runCurrent()
+        listOf(actions::askUpdate, actions::askUninstall).forEach { ask ->
+            ask()
+            assertNotNull(actions.dialog.value)
+            actions.dismiss()
+            runCurrent()
+            assertNull(actions.dialog.value)
+        }
 
-        assertNull(actions.dialog.value)
         assertEquals(0, updates)
+        assertEquals(0, uninstalls)
     }
 
     @Test
@@ -112,18 +117,6 @@ class ExtensionActionsTest {
         runCurrent()
         assertEquals(1, uninstalls)
         assertEquals(ExtensionDialog.Done(ExtensionOutcome.Uninstalled), actions.dialog.value)
-    }
-
-    @Test
-    fun `cancelling the uninstall confirmation runs nothing`() = runTest {
-        val actions = actions()
-
-        actions.askUninstall()
-        actions.dismiss()
-        runCurrent()
-
-        assertNull(actions.dialog.value)
-        assertEquals(0, uninstalls)
     }
 
     @Test

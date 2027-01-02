@@ -202,6 +202,8 @@ class CharacterLooksViewModelTest {
         assertEquals(LooksDialog.Replace, vm.state.dialog)
         assertTrue(drafts.prompts.isEmpty())
         vm.replace()
+        runCurrent()
+        assertNull(vm.state.dialog)
         vm.replace()
         runCurrent()
         write(vm)

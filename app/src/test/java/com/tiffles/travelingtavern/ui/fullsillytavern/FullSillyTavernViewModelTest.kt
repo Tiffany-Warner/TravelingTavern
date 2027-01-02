@@ -50,23 +50,13 @@ class FullSillyTavernViewModelTest {
     }
 
     @Test
-    fun `the first visit shows the banner and remembers it was seen`() {
+    fun `the first visit keeps the banner on screen even though it is saved as seen at once`() {
         val flag = FakeBannerFlag(seen = false)
 
         val viewModel = createViewModel(flag)
 
         assertTrue(viewModel.uiState.value.showBanner)
         assertTrue(flag.state.value)
-    }
-
-    @Test
-    fun `the banner stays for the whole first visit even though it's marked seen`() {
-        val flag = FakeBannerFlag(seen = false)
-        val viewModel = createViewModel(flag)
-
-        flag.state.value = true
-
-        assertTrue(viewModel.uiState.value.showBanner)
     }
 
     @Test

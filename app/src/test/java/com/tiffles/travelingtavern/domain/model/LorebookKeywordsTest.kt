@@ -90,16 +90,11 @@ class LorebookKeywordsTest {
     }
 
     @Test
-    fun `merge skips empty keywords and duplicates, case ignored`() {
+    fun `merge trims new keywords and skips empty ones and duplicates, whatever the capital letters`() {
         assertEquals(
             listOf("Wood", "forest", "glade"),
-            LorebookKeywords.merge(listOf("Wood", "forest"), listOf("wood", " ", "glade", "GLADE", "Forest"))
+            LorebookKeywords.merge(listOf("Wood", "forest"), listOf("wood", " ", "  glade ", "GLADE", "Forest"))
         )
-    }
-
-    @Test
-    fun `merge trims what it adds`() {
-        assertEquals(listOf("a", "b"), LorebookKeywords.merge(listOf("a"), listOf("  b ")))
     }
 
     @Test

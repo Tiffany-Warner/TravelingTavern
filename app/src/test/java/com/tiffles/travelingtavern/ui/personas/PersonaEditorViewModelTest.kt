@@ -159,7 +159,7 @@ class PersonaEditorViewModelTest {
     }
 
     @Test
-    fun `a create that may have saved reports it and keeps the form (B2)`() = runTest(dispatcher) {
+    fun `a create that may have saved reports it and keeps the form`() = runTest(dispatcher) {
         val vm = viewModel(null)
         val (done, failed) = events(vm)
         repository.failure = PersonaFailure.MaybeSaved

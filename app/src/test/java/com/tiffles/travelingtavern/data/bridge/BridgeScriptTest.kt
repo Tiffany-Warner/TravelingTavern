@@ -35,31 +35,22 @@ class BridgeScriptTest {
     }
 
     @Test
-    fun `quotes, backslashes and script breakers survive unchanged`() {
-        val ids = listOf(
+    fun `any text reaches the page unchanged and without a line break in the script`() {
+        val texts = listOf(
             "O'Brien \"The Bard\".png",
             "back\\slash.png",
             "\"); alert(1); (\"",
             "</script><script>alert(1)</script>",
-            "line\nbreak\ttab.png"
+            "line one\nline two\r\nline three\ttab",
+            "Seraphina the Kind Ангел 雪",
+            "emoji \uD83D\uDE00\uD83D\uDC4D\uD83C\uDFFD and line\u2028separator\u2029paragraph"
         )
-        ids.forEach { assertEquals(it, roundTrip(it)) }
-    }
+        texts.forEach { text ->
+            val script = BridgeScript.call("selectCharacter", JsonPrimitive(text))
 
-    @Test
-    fun `spaces and unicode survive unchanged`() {
-        val ids = listOf("Seraphina the Kind.png", "Ангел.png", "雪.png", "Rosé 🌹.png")
-        ids.forEach { assertEquals(it, roundTrip(it)) }
-    }
-
-    @Test
-    fun `line and paragraph separators are escaped`() {
-        val id = "a b c"
-        val script = BridgeScript.call("selectCharacter", JsonPrimitive(id))
-
-        assertFalse(script.contains(' '))
-        assertFalse(script.contains(' '))
-        assertEquals(id, roundTrip(id))
+            assertFalse("line break left in: $script", listOf('\n', '\r', '\u2028', '\u2029').any { it in script })
+            assertEquals(text, roundTrip(text))
+        }
     }
 
     @Test
@@ -79,26 +70,6 @@ class BridgeScriptTest {
     @Test(expected = IllegalArgumentException::class)
     fun `function names other than plain identifiers are rejected`() {
         BridgeScript.call("selectCharacter(1);alert")
-    }
-
-    @Test
-    fun `a message with quotes, backslashes, newlines, emoji and a slash command reaches the page unchanged`() {
-        val texts = listOf(
-            "She said \"hi\" and it's fine",
-            "a back\\slash and a </script> tag",
-            "line one\nline two\r\nline three",
-            "emoji \uD83D\uDE00\uD83D\uDC4D\uD83C\uDFFD and line\u2028separator\u2029paragraph",
-        )
-        texts.forEach { text ->
-            val script = BridgeScript.call("sendMessage", JsonPrimitive("s1"), JsonPrimitive(text))
-            val argument = script
-                .removePrefix("window.__ttBridge && window.__ttBridge.sendMessage(\"s1\",")
-                .removeSuffix(");")
-
-            val breaksLine = listOf('\n', '\r', '\u2028', '\u2029').any { it in script }
-            assertFalse("line break left in: $script", breaksLine)
-            assertEquals(text, Json.parseToJsonElement(argument).jsonPrimitive.content)
-        }
     }
 
     @Test

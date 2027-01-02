@@ -103,6 +103,7 @@ class LorebooksViewModelTest {
         viewModel.setQuery("sera")
         assertEquals(listOf("Eldoria"), success.cards.map { it.lorebook.name })
 
+        viewModel.setFilter(LorebookFilter.Unused)
         viewModel.clearFilters()
         assertEquals(3, success.cards.size)
         assertEquals("", viewModel.searchQuery.value)
@@ -135,6 +136,16 @@ class LorebooksViewModelTest {
 
         viewModel.setCreateName("Kingdoms")
         assertTrue(viewModel.createState.value.canCreate)
+    }
+
+    @Test
+    fun `the sheet for a new lorebook opens with an empty name, also after one was typed and not used`() = runTest {
+        viewModel.startCreate()
+        viewModel.setCreateName("Kingdoms")
+
+        viewModel.startCreate()
+
+        assertEquals("", viewModel.createState.value.name)
     }
 
     @Test
@@ -237,9 +248,16 @@ class LorebooksViewModelTest {
     }
 
     @Test
-    fun `refresh reports progress and ignores repeats`() = runTest {
+    fun `pull to refresh shows the indicator until the repository answers and ignores repeats`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        lorebooks.refreshGate = gate
+
         viewModel.refresh()
+        viewModel.refresh()
+        assertTrue(viewModel.isRefreshing.value)
         assertEquals(1, lorebooks.refreshCalls)
+
+        gate.complete(Unit)
         assertFalse(viewModel.isRefreshing.value)
     }
 

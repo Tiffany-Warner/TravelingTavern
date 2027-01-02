@@ -187,6 +187,8 @@ class MemoriesViewModelTest {
         val vm = viewModel()
         fun isTold() = (vm.uiState.value as MemoriesUiState.Ready).memoryFailed
         assertFalse("one that failed before", isTold())
+        repository.jobs.value = listOf(memoryJob(id = "arc", kind = MemoryJobKind.Other, state = MemoryJobState.Failed, chat = here))
+        assertFalse("a failed summary", isTold())
 
         vm.makeMemory()
         repository.jobs.value = listOf(memoryJob(id = "new", state = MemoryJobState.Making, chat = here))

@@ -11,7 +11,7 @@ class OwnPictureDraftTest {
     @Test
     fun `the request has the name and the description, and works without a name`() {
         val prompt = OwnPictureDraft.prompt(CharacterCard(name = "Theo", description = "{{char}} has a beard."))
-        assertTrue(prompt.toString(), prompt.user.contains("has a beard."))
+        assertTrue(prompt.user, "Theo" in prompt.user && "has a beard." in prompt.user)
         assertTrue(OwnPictureDraft.prompt(CharacterCard(description = "A beard.")).user.contains("the character"))
     }
 

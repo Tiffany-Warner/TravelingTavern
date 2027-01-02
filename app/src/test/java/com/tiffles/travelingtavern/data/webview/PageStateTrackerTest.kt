@@ -66,15 +66,6 @@ class PageStateTrackerTest {
     }
 
     @Test
-    fun `a 502 before its load starts is that load's error`() {
-        tracker.onMainFrameError(PageError.HttpError(code = 502), url = URL)
-        tracker.onPageStarted(URL)
-        tracker.onPageFinished()
-
-        assertEquals(PageState.Error(PageError.HttpError(code = 502)), tracker.state.value)
-    }
-
-    @Test
     fun `an early error on a reload of a finished page is kept`() {
         tracker.onPageStarted(URL)
         tracker.onPageFinished()

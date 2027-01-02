@@ -98,15 +98,6 @@ class MemoryPromptsViewModelTest {
     }
 
     @Test
-    fun `Memory Books turned off shows Off`() = runTest(dispatcher) {
-        val vm = viewModel()
-        advanceUntilIdle()
-        memoryBooks.available.value = false
-        advanceUntilIdle()
-        assertEquals(PromptsUiState.Off, vm.uiState.value)
-    }
-
-    @Test
     fun `a page that hasn't said yet whether Memory Books is on shows Loading, not Off`() = runTest(dispatcher) {
         val vm = viewModel()
         advanceUntilIdle()

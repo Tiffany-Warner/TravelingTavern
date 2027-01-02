@@ -47,6 +47,7 @@ class GalleryViewModelTest {
     private val events = mutableListOf<LargePictureEvent>()
     private val taken = mutableListOf<String>()
     private var phoneWorks = true
+    private var phoneGate: CompletableDeferred<Unit>? = null
 
     private val all = listOf("a", "b", "c").map { GalleryPicture(it, "/$it", "u$it") }
     private var result: GalleryResult = GalleryResult.Loaded(all)
@@ -71,7 +72,12 @@ class GalleryViewModelTest {
         }
     }
     private val phone = object : PhonePictureRepository {
-        override suspend fun savePhoto(path: String) = phoneWorks.also { taken += "save $path" }
+        override suspend fun savePhoto(path: String): Boolean {
+            taken += "save $path"
+            phoneGate?.await()
+            return phoneWorks
+        }
+
         override suspend fun copy(path: String) = phoneWorks.also { taken += "copy $path" }
     }
 
@@ -295,12 +301,17 @@ class GalleryViewModelTest {
         vm.onShown()
         vm.save()
         vm.open(all[1])
+        phoneGate = CompletableDeferred()
         vm.save()
+        assertTrue(vm.state.large.isTaking)
+        vm.save()
+        vm.copy()
+        phoneGate?.complete(Unit)
+        assertFalse(vm.state.large.isTaking)
         phoneWorks = false
         vm.copy()
         assertEquals(listOf("save /b", "copy /b"), taken)
         assertEquals(listOf(LargePictureEvent.Saved, LargePictureEvent.NotCopied), events)
-        assertFalse(vm.state.large.isTaking)
     }
 
     @Test

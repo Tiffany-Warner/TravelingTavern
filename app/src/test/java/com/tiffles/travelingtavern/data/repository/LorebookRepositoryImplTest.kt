@@ -310,7 +310,7 @@ class LorebookRepositoryImplTest {
     }
 
     @Test
-    fun `a create with no answer in time may have saved (B2)`() = runTest {
+    fun `a create with no answer in time may have saved`() = runTest {
         coEvery { client.createLorebook(any(), any()) } returns true
         coEvery { client.saveLorebookEntry(any(), any(), any(), any()) } returns true
 

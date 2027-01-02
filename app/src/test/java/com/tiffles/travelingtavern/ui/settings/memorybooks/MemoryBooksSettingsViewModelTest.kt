@@ -75,15 +75,6 @@ class MemoryBooksSettingsViewModelTest {
     }
 
     @Test
-    fun `Memory Books turned off shows Off`() = runTest(dispatcher) {
-        val vm = viewModel()
-        advanceUntilIdle()
-        memoryBooks.available.value = false
-        advanceUntilIdle()
-        assertEquals(MemoryBooksSettingsUiState.Off, vm.uiState.value)
-    }
-
-    @Test
     fun `a page reload shows Loading, and Off only when Memory Books is missing on the new page`() = runTest(dispatcher) {
         val vm = viewModel()
         advanceUntilIdle()

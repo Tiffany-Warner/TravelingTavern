@@ -296,7 +296,7 @@ class CharacterRepositoryImplTest {
     }
 
     @Test
-    fun `an unrelated bridge error doesn't end the wait for chatOpened (B4)`() = runTest {
+    fun `an unrelated bridge error doesn't end the wait for chatOpened`() = runTest {
         val repository = repository()
         pageReady()
         coEvery { client.selectCharacter(any(), any(), any(), any(), any()) } coAnswers { bridgeError("Persona sync failed: x") }
@@ -357,7 +357,7 @@ class CharacterRepositoryImplTest {
     }
 
     @Test
-    fun `refresh keeps waiting past an unrelated error and ends on the recent chats' own error (B4)`() = runTest {
+    fun `refresh keeps waiting past an unrelated error and ends on the recent chats' own error`() = runTest {
         val repository = repository()
         coEvery { client.requestRecentChats(any()) } coAnswers {
             // An unrelated error, and one with the right text but no source: neither ends the wait.

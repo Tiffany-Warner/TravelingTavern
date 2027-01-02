@@ -746,6 +746,7 @@ class ChatViewModelTest {
 
         viewModel.onMessageAction(MessageAction.Delete)
         assertEquals(ChatConfirmation.DeleteMessage(tappedMessage()), ready().confirmation)
+        assertNull(ready().sheet)
         assertTrue(chat.actions.isEmpty())
 
         viewModel.onConfirm()
@@ -1144,31 +1145,21 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `a busy send never puts the text over new typing`() = runTest {
+    fun `the text of a refused send never goes over new typing`() = runTest {
         openReadyChat()
-        chat.sendResult = ChatActionResult.Busy
-        chat.sendSuspends = true
-        viewModel.onInputChange("Good morning!")
-        viewModel.onSend()
+        val events = collectEvents()
+        listOf(ChatActionResult.Busy, ChatActionResult.NotConnected).forEach { refusal ->
+            chat.sendResult = refusal
+            chat.sendSuspends = true
+            viewModel.onInputChange("Good morning!")
+            viewModel.onSend()
 
-        viewModel.onInputChange("Something else")
-        chat.releaseSend()
+            viewModel.onInputChange("Something else")
+            chat.releaseSend()
 
-        assertEquals("Something else", viewModel.input)
-    }
-
-    @Test
-    fun `a not-connected send never puts the text over new typing`() = runTest {
-        openReadyChat()
-        chat.sendResult = ChatActionResult.NotConnected
-        chat.sendSuspends = true
-        viewModel.onInputChange("Good morning!")
-        viewModel.onSend()
-
-        viewModel.onInputChange("Something else")
-        chat.releaseSend()
-
-        assertEquals("Something else", viewModel.input)
+            assertEquals("$refusal", "Something else", viewModel.input)
+        }
+        assertEquals(listOf(ChatEvent.SendBusy, ChatEvent.NotConnected), events)
     }
 
     @Test
@@ -1731,29 +1722,19 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `Regenerate refused says it didn't work and keeps the text`() = runTest {
+    fun `a Regenerate that is refused or gets no answer says it didn't work and keeps the text`() = runTest {
         openReadyChat()
         val events = collectEvents()
         sendThatCouldNotStart()
-        chat.regenerateReplyResult = ChatActionResult.Failed
+        listOf(ChatActionResult.Failed, ChatActionResult.TimedOut).forEach { result ->
+            chat.regenerateReplyResult = result
 
-        viewModel.onRegenerateReply()
+            viewModel.onRegenerateReply()
 
-        assertEquals(listOf<ChatEvent>(ChatEvent.ActionFailed), events)
-        assertEquals("Good morning!", viewModel.input)
-    }
+            assertEquals("$result", "Good morning!", viewModel.input)
+        }
 
-    @Test
-    fun `Regenerate that timed out says it didn't work and keeps the text`() = runTest {
-        openReadyChat()
-        val events = collectEvents()
-        sendThatCouldNotStart()
-        chat.regenerateReplyResult = ChatActionResult.TimedOut
-
-        viewModel.onRegenerateReply()
-
-        assertEquals(listOf<ChatEvent>(ChatEvent.ActionFailed), events)
-        assertEquals("Good morning!", viewModel.input)
+        assertEquals(listOf<ChatEvent>(ChatEvent.ActionFailed, ChatEvent.ActionFailed), events)
     }
 
     @Test

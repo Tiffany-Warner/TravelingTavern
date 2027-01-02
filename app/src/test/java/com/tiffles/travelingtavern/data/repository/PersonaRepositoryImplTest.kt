@@ -153,7 +153,7 @@ class PersonaRepositoryImplTest {
     }
 
     @Test
-    fun `a create with no answer in time may have saved, a refused one failed (B2)`() = runTest {
+    fun `a create with no answer in time may have saved, a refused one failed`() = runTest {
         coEvery { client.createPersona(any(), any()) } returns true
         val timedOut = async { repository.create(PersonaChanges(name = "Ash", title = "", description = "")) }
         advanceTimeBy(PersonaRepositoryImpl.WRITE_TIMEOUT + 1.milliseconds)

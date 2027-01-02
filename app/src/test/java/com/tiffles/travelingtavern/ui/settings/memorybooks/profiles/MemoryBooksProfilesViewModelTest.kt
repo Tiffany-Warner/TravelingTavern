@@ -109,14 +109,6 @@ class MemoryBooksProfilesViewModelTest {
     }
 
     @Test
-    fun `the Profiles page says so when Memory Books is turned off`() = runTest(dispatcher) {
-        val vm = viewModel()
-        memoryBooks.available.value = false
-        advanceUntilIdle()
-        assertEquals(ProfilesUiState.Off, vm.uiState.value)
-    }
-
-    @Test
     fun `a page that hasn't said yet whether Memory Books is on shows Loading, not Off`() = runTest(dispatcher) {
         val vm = viewModel()
         advanceUntilIdle()

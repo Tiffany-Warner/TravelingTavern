@@ -269,6 +269,26 @@ class LorebookDetailViewModelTest {
     }
 
     @Test
+    fun `a failed delete says so, keeps the lorebook open and can be tried again`() = runTest {
+        val vm = collected(viewModel())
+        val closed = mutableListOf<Unit>()
+        val failures = mutableListOf<Unit>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.closed.collect { closed += it } }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.actionFailed.collect { failures += it } }
+        lorebooks.failure = LorebookFailure.Failed
+
+        vm.delete()
+
+        assertEquals(1, failures.size)
+        assertTrue(closed.isEmpty())
+
+        lorebooks.failure = null
+        vm.delete()
+
+        assertEquals(1, closed.size)
+    }
+
+    @Test
     fun `clearing deletes the entries shown, in one go, and leaves the lorebook open`() = runTest {
         val vm = collected(viewModel())
         val cleared = mutableListOf<Unit>()

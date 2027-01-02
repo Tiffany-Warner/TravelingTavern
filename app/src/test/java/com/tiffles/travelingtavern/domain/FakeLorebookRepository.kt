@@ -35,6 +35,9 @@ class FakeLorebookRepository : LorebookRepository {
     var actionGate: CompletableDeferred<Unit>? = null
 
     var refreshCalls = 0
+
+    /** When set, [refresh] suspends until it completes. */
+    var refreshGate: CompletableDeferred<Unit>? = null
     var retryCalls = 0
     var entriesCalls = 0
     val created = mutableListOf<String>()
@@ -65,6 +68,7 @@ class FakeLorebookRepository : LorebookRepository {
 
     override suspend fun refresh() {
         refreshCalls++
+        refreshGate?.await()
     }
 
     override fun retry() {

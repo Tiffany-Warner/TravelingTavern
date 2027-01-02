@@ -25,6 +25,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -110,6 +111,7 @@ class MemoryEditorViewModelTest {
         vm.requestDelete()
         assertTrue(vm.editing().confirmDelete)
         vm.cancelDelete()
+        assertFalse(vm.editing().confirmDelete)
         assertTrue(lorebooks.deletedEntries.isEmpty())
 
         vm.requestDelete()
@@ -183,6 +185,7 @@ class MemoryEditorViewModelTest {
         assertEquals(ChangedElsewhere.Deleting, vm.editing().changed)
         assertFalse(vm.editing().confirmDelete)
         vm.cancelChanged()
+        assertNull(vm.editing().changed)
         vm.save()
         assertEquals(ChangedElsewhere.Saving, vm.editing().changed)
         assertTrue(done.isEmpty())

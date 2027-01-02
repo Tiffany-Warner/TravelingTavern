@@ -274,6 +274,7 @@ class PictureViewModelsTest {
         edited.back()
         assertEquals(PictureProfileDialog.Discard, edited.content.dialog)
         edited.closeDialog()
+        assertNull(edited.content.dialog)
         edited.save()
         assertTrue(pictures.saves.single().first.id != "a")
     }
@@ -395,6 +396,7 @@ class PictureViewModelsTest {
         vm.askToDelete()
         vm.delete()
         assertEquals(PictureProfileProblem.NotDeleted, vm.content.problem)
+        assertNull(vm.content.dialog)
 
         vm.useByDefault()
         assertEquals(PictureProfileProblem.Failed, vm.content.problem)

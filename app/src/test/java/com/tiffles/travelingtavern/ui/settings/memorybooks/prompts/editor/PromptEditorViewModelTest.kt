@@ -133,6 +133,7 @@ class PromptEditorViewModelTest {
         advanceUntilIdle()
         assertTrue(vm.editing().useSheet)
         vm.closeUseSheet()
+        assertFalse(vm.editing().useSheet)
         vm.updateName("Archivist 2")
         vm.save()
         advanceUntilIdle()
@@ -144,9 +145,12 @@ class PromptEditorViewModelTest {
         val vm = viewModel()
         advanceUntilIdle()
         val main = vm.editing().profiles.first { it.name == "Main" }
+        val i = repository.prompts.indexOfFirst { it.key == "mine" }
+        repository.prompts[i] = repository.prompts[i].copy(usedBy = listOf("Main", "Side"))
         vm.useIn(main)
         advanceUntilIdle()
         assertEquals(listOf(Triple(main.ref, ProfileFields(prompt = "mine"), false)), repository.saved)
+        assertEquals(listOf("Main", "Side"), vm.editing().prompt.usedBy)
     }
 
     @Test
@@ -161,6 +165,12 @@ class PromptEditorViewModelTest {
         assertFalse(vm.editing().showDiscard)
         vm.discard()
         assertEquals(PromptEditorEvent.Done, done.await())
+
+        val untouched = viewModel()
+        advanceUntilIdle()
+        val left = backgroundScope.async { untouched.events.first() }
+        untouched.back()
+        assertEquals(PromptEditorEvent.Done, left.await())
     }
 
     @Test

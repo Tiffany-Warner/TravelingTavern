@@ -11,6 +11,7 @@ import io.mockk.unmockkStatic
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -31,7 +32,10 @@ class BridgeRepositoryTest {
             """{"v":1,"type":"recentChats","items":[{"characterId":"Bob.png","chatFile":"Bob - 1"}]}""",
             """{"v":1,"type":"lorebooks","items":[{"name":"Eldoria"}]}""",
             """{"v":1,"type":"personas","items":[{"avatarId":"user-default.png"}]}""",
-            """{"v":1,"type":"apiConnection","api":"openai","connected":true}"""
+            """{"v":1,"type":"apiConnection","api":"openai","connected":true}""",
+            """{"v":1,"type":"presets","isChatCompletion":true,"apiName":"Chat Completion","names":["Calm"],"selected":"Calm"}""",
+            """{"v":1,"type":"voiceSettings","service":"phone"}""",
+            """{"v":1,"type":"pictureSettings"}"""
         ).forEach(repository::onRawMessage)
         assertListsKept()
     }
@@ -61,6 +65,9 @@ class BridgeRepositoryTest {
         assertNull(repository.lorebooks.value)
         assertNull(repository.personas.value)
         assertNull(repository.apiConnection.value)
+        assertNull(repository.presets.value)
+        assertNull(repository.voiceSettings.value)
+        assertNull(repository.pictureSettings.value)
     }
 
     @Test
@@ -78,6 +85,35 @@ class BridgeRepositoryTest {
         repository.onPageState(PageState.Ready)
 
         assertListsKept()
+    }
+
+    @Test
+    fun `a reload clears everything that only the old page knew`() {
+        fun states() = with(repository) {
+            listOf(
+                isReady, generating, isEditing, pictureState, openChat, mindRead, memoryPreview, memoryQuestion, memoryJobs,
+                popupWaiting, memoryBooksOn, memoryBooksReported
+            ).map { it.value }
+        }
+        val atStart = states()
+        listOf(
+            """{"v":1,"type":"ready"}""",
+            """{"v":1,"type":"generationState","running":true}""",
+            """{"v":1,"type":"editState","editing":true}""",
+            """{"v":1,"type":"pictureState","isMaking":true}""",
+            """{"v":1,"type":"chatChanged","characterId":"Bob.png","chatFile":"Bob - 1"}""",
+            """{"v":1,"type":"mindRead","characterId":"Bob.png","chatFile":"Bob - 1","on":true}""",
+            """{"v":1,"type":"memoryPreview","id":1,"title":"At sea","content":"C","chat":{"characterId":"Bob.png","chatFile":"Bob - 1"}}""",
+            """{"v":1,"type":"memoryQuestion","id":3,"kind":"rollBackMemories","chat":{"characterId":"Bob.png","chatFile":"Bob - 1","name":"Bob"}}""",
+            """{"v":1,"type":"memoryJobs","chat":{"characterId":"Bob.png","chatFile":"Bob - 1","name":"Bob"},"jobs":[]}""",
+            """{"v":1,"type":"popupWaiting","waiting":true}""",
+            """{"v":1,"type":"memoryBooksState","on":true}"""
+        ).forEach(repository::onRawMessage)
+        states().zip(atStart).forEachIndexed { index, (now, before) -> assertNotEquals("state $index", before, now) }
+
+        repository.onPageStarted()
+
+        assertEquals(atStart, states())
     }
 
     @Test
@@ -126,6 +162,9 @@ class BridgeRepositoryTest {
         assertNotNull(repository.lorebooks.value)
         assertNotNull(repository.personas.value)
         assertNotNull(repository.apiConnection.value)
+        assertNotNull(repository.presets.value)
+        assertNotNull(repository.voiceSettings.value)
+        assertNotNull(repository.pictureSettings.value)
     }
 
     @Test

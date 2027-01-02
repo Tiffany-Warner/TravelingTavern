@@ -76,10 +76,11 @@ class FakeChatSessionRepository : ChatSessionRepository {
 
     /** True: [send] has reached the page, which never answers. */
     var sendAnswerSuspends = false
-    private val sendGate = CompletableDeferred<Unit>()
+    private var sendGate = CompletableDeferred<Unit>()
 
     fun releaseSend() {
         sendGate.complete(Unit)
+        sendGate = CompletableDeferred()
     }
 
     override suspend fun send(text: String, characterId: String, onHandedOver: () -> Unit): ChatActionResult {

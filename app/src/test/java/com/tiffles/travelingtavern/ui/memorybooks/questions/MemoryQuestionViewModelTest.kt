@@ -88,6 +88,7 @@ class MemoryQuestionViewModelTest {
         vm.startNewLorebook("Mara memories")
         vm.create()
 
+        assertEquals(listOf("Mara memories"), lorebooks.created)
         assertEquals(LorebookStep.Choose, vm.uiState.value?.step)
         assertEquals(MemoryQuestionError.Failed, vm.uiState.value?.error)
         assertEquals(false, vm.uiState.value?.isWorking)
@@ -165,6 +166,7 @@ class MemoryQuestionViewModelTest {
     fun `a new question starts at its first step`() = runTest(dispatcher) {
         val vm = viewModel(needsLorebook)
         vm.startChoosing()
+        assertEquals(LorebookStep.Choose, vm.uiState.value?.step)
         memoryBooks.question.value = needsLorebook.copy(id = 9)
         assertEquals(LorebookStep.Question, vm.uiState.value?.step)
     }

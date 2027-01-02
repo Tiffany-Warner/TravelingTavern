@@ -40,15 +40,6 @@ class LeaseReportRecoveryTest {
     }
 
     @Test
-    fun `ready without a report asks the page again`() = runTest {
-        start()
-        ready.value = true
-        runCurrent()
-
-        assertEquals(1, asks)
-    }
-
-    @Test
     fun `ready with a report asks nothing`() = runTest {
         start()
         reported = true
@@ -69,10 +60,11 @@ class LeaseReportRecoveryTest {
     }
 
     @Test
-    fun `each page load is checked once`() = runTest {
+    fun `each page load that gives no lease report is asked for one once`() = runTest {
         start()
         ready.value = true
         runCurrent()
+        assertEquals(1, asks)
         ready.value = false
         runCurrent()
         ready.value = true

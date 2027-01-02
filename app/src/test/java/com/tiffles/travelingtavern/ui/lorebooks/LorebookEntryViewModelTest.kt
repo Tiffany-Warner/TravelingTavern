@@ -28,6 +28,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -348,7 +349,7 @@ class LorebookEntryViewModelTest {
     }
 
     @Test
-    fun `a new entry that may have saved reports it, without leaving (B2)`() = runTest(dispatcher) {
+    fun `a new entry that may have saved reports it, without leaving`() = runTest(dispatcher) {
         val vm = viewModel(Routes.FullScreen.LorebookEntry.NEW_ENTRY)
         val (done, failed) = events(vm)
         advanceUntilIdle()
@@ -526,6 +527,7 @@ class LorebookEntryViewModelTest {
         advanceUntilIdle()
         assertEquals(ChangedElsewhere.Saving, vm.editing.changed)
         vm.cancelChanged()
+        assertNull(vm.editing.changed)
         assertEquals("Mine", vm.editing.form.content)
         vm.delete()
         advanceUntilIdle()
