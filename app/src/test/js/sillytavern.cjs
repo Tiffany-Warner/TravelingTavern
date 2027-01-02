@@ -53,6 +53,7 @@ function makeServer(clock, page) {
         '/api/chats/get': (body) => copy((server.chats[body.avatar_url] || {})[body.file_name]) || {},
         '/api/chats/delete': (body) => { delete (server.chats[body.avatar_url] || {})[chatFile(body)]; return {}; },
         '/api/chats/recent': () => [],
+        '/api/chats/export': (body) => ({ result: server.chats[body.avatar_url][body.file.replace(/\.jsonl$/, '')].map((row) => JSON.stringify(row)).join('\n') }),
         '/api/characters/chats': (body) => Object.keys(server.chats[body.avatar_url] || {}).map((name) => ({ file_id: name })),
         '/api/characters/all': () => Object.values(copy(server.cards)),
         '/api/characters/get': (body) => copy(server.cards[body.avatar_url]),
@@ -87,6 +88,8 @@ function makeServer(clock, page) {
         '/api/images/delete': (body) => { server.photos = server.photos.filter((path) => path !== body.path); return {}; },
     };
 
+    /** A test adds the paths only it needs. */
+    server.answers = answers;
     const bodyOf = (options) => (!options || !options.body ? null : options.body instanceof FormData ? Object.fromEntries(options.body) : JSON.parse(options.body));
     server.fetch = (url, options) => new Promise((resolve, reject) => {
         const path = new URL(url, page.location.href).pathname;
@@ -96,7 +99,7 @@ function makeServer(clock, page) {
         clock.setTimeout(() => {
             let status = Object.hasOwn(server.down, path) ? server.down[path] : 200;
             if (!answers[path]) throw new Error('The stand-in server has no ' + path);
-            const answer = status === 200 ? answers[path](request.body) : null;
+            const answer = status === 200 ? answers[path](request.body, new URL(url, page.location.href)) : null;
             if (answer === undefined) status = 404;
             server.observers.forEach((tell) => tell({ name: new URL(path, page.location.href).href, startTime, responseStatus: status }));
             if (status === 0) reject(new TypeError('Failed to fetch'));
@@ -512,12 +515,12 @@ function twoCharacters(server) {
 
 /**
  * A page with SillyTavern and the bridge in it. The server has [twoCharacters], and what [setUp] adds; [parts] join the bridge as the other page scripts do, and
- * [scripts] are such page scripts themselves, by name.
+ * [scripts] are such page scripts themselves, by name. [session]: the page's sessionStorage, which a second page gets again after a reload.
  *
  * What it gives a test: `call` a command of the app, let time `wait`, read what the app was `posted` or the `result` of one request,
  * and look into the page (`st`) and the `server`.
  */
-async function openSillyTavern({ setUp, parts, scripts = [] } = {}) {
+async function openSillyTavern({ setUp, parts, scripts = [], session = new Map() } = {}) {
     const page = emptyPage();
     const clock = makeClock();
     const dom = makeDom();
@@ -553,6 +556,7 @@ async function openSillyTavern({ setUp, parts, scripts = [] } = {}) {
             const found = typeof target === 'string' ? dom.document.querySelectorAll(target) : [target];
             return { trigger: () => found.forEach((element) => element.click()), toggleClass: (name, on) => found.forEach((element) => element.classList.toggle(name, on)) };
         },
+        sessionStorage: { getItem: (key) => session.get(key) ?? null, setItem: (key, value) => { session.set(key, value); }, removeItem: (key) => { session.delete(key); } },
         SillyTavern: { getContext: st.context },
         __ttBridgeParts: parts || [],
     });

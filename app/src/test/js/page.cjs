@@ -56,7 +56,7 @@ function makeClock() {
 function emptyPage() {
     const posted = [];
     const page = {
-        console, URL, TextEncoder, TextDecoder, Blob, FormData, AbortController, atob, btoa, performance,
+        console, URL, URLSearchParams, TextEncoder, TextDecoder, Blob, File, FormData, structuredClone, AbortController, atob, btoa, performance,
         posted,
         TravelingTavern: { postMessage: (message) => posted.push(JSON.parse(message)) },
         location: new URL('http://192.0.2.1:8000/'),
