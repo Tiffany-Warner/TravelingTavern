@@ -95,37 +95,37 @@ class BridgeClientCommandsTest {
     }
 
     @Test
-    fun characters() = assertSent(CHARACTERS)
+    fun `character commands are written into the page with the right arguments`() = assertSent(CHARACTERS)
 
     @Test
-    fun chats() = assertSent(CHATS)
+    fun `chat commands are written into the page with the right arguments`() = assertSent(CHATS)
 
     @Test
-    fun `scene and prompts`() = assertSent(SCENE)
+    fun `Scene and prompt commands are written into the page with the right arguments`() = assertSent(SCENE)
 
     @Test
-    fun voices() = assertSent(VOICES)
+    fun `voice commands are written into the page with the right arguments`() = assertSent(VOICES)
 
     @Test
-    fun pictures() = assertSent(PICTURES)
+    fun `picture commands are written into the page with the right arguments`() = assertSent(PICTURES)
 
     @Test
-    fun `gallery and expressions`() = assertSent(GALLERY)
+    fun `gallery and expression commands are written into the page with the right arguments`() = assertSent(GALLERY)
 
     @Test
-    fun `lorebooks and extensions`() = assertSent(LOREBOOKS)
+    fun `lorebook and extension commands are written into the page with the right arguments`() = assertSent(LOREBOOKS)
 
     @Test
-    fun `presets, connections and personas`() = assertSent(CONNECTIONS)
+    fun `preset, connection and persona commands are written into the page with the right arguments`() = assertSent(CONNECTIONS)
 
     @Test
-    fun `Memory Books`() = assertSent(MEMORY_BOOKS)
+    fun `Memory Books commands are written into the page with the right arguments`() = assertSent(MEMORY_BOOKS)
 
     @Test
-    fun `how the page looks`() = assertSent(LOOKS)
+    fun `commands for the page's look are written into the page with the right arguments`() = assertSent(LOOKS)
 
     @Test
-    fun `every command of the client is in this test`() {
+    fun `every command of BridgeClient is covered by this test`() {
         val names = Regex("""BridgeScript\.call\(\s*"(\w+)"""").findAll(File("src/main/java/com/tiffles/travelingtavern/data/bridge/BridgeClient.kt").readText())
             .map { it.groupValues[1] }.toSet()
         val all = CHARACTERS + CHATS + SCENE + VOICES + PICTURES + GALLERY + LOREBOOKS + CONNECTIONS + MEMORY_BOOKS + LOOKS

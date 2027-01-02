@@ -76,7 +76,7 @@ class PictureViewModelsTest {
     private val PictureProfileViewModel.content get() = uiState.value as PictureProfileUiState.Content
 
     @Test
-    fun `the page waits for SillyTavern, and shows why it can't be reached`() = runTest(dispatcher) {
+    fun `the picture settings show loading, then the content, then an error when the page fails`() = runTest(dispatcher) {
         pictures.settings.value = null
         val vm = PictureSettingsViewModel(pictures, prompts, page)
         watch(vm.uiState)
@@ -88,7 +88,7 @@ class PictureViewModelsTest {
     }
 
     @Test
-    fun `the page says which prompts are edited, again for a fresh page`() = runTest(dispatcher) {
+    fun `the page marks the prompts that are edited, and reads them again for a fresh page`() = runTest(dispatcher) {
         have(fast)
         prompts.saved = Result.success(
             AppPrompts(listOf(AppPrompt(AppPromptKind.Selfie, "Mine", "Text", isEdited = true), AppPrompt(AppPromptKind.Moment, "Text", "Text")))
@@ -109,7 +109,7 @@ class PictureViewModelsTest {
     }
 
     @Test
-    fun `full SillyTavern's setup needs a name only, and keeps who describes`() = runTest(dispatcher) {
+    fun `a profile for full SillyTavern's own setup needs only a name, and keeps who describes the picture`() = runTest(dispatcher) {
         have(fast)
         pictures.settings.update { it?.copy(describers = listOf(MomentDescriber("d1", "Cheap one"))) }
         val vm = editor()
@@ -124,7 +124,7 @@ class PictureViewModelsTest {
     }
 
     @Test
-    fun `a connection profile that is gone is said, and stays picked until the user picks another`() = runTest(dispatcher) {
+    fun `a describer that no longer exists is marked as gone, and kept until the user picks another`() = runTest(dispatcher) {
         have(fast.copy(describer = "d1"))
         val vm = editor("a")
         assertTrue(vm.content.isDescriberGone)
@@ -138,7 +138,7 @@ class PictureViewModelsTest {
     }
 
     @Test
-    fun `who describes outlives Android closing the app, and follows a change made elsewhere`() = runTest(dispatcher) {
+    fun `the picked describer comes back after Android closed the app, and follows a change made elsewhere`() = runTest(dispatcher) {
         have(fast)
         val handle = SavedStateHandle(mapOf(Routes.FullScreen.PictureProfile.ARG_ID to "a"))
         editor(handle = handle).setDescriber("d1")
@@ -193,7 +193,7 @@ class PictureViewModelsTest {
     }
 
     @Test
-    fun `a failed save stays open, and trying again saves the same profile`() = runTest(dispatcher) {
+    fun `a failed save keeps the editor open, and trying again saves the same profile, not a second one`() = runTest(dispatcher) {
         have(good)
         val vm = editor()
         vm.pickService(PictureService.OpenRouter)
@@ -258,7 +258,7 @@ class PictureViewModelsTest {
     }
 
     @Test
-    fun `a profile deleted elsewhere closes, or stays as a new one when it has changes`() = runTest(dispatcher) {
+    fun `when a profile was deleted elsewhere its editor closes, or keeps unsaved changes as a new profile`() = runTest(dispatcher) {
         have(fast, good)
         val untouched = editor("a")
         val edited = editor("a")
@@ -296,7 +296,7 @@ class PictureViewModelsTest {
     }
 
     @Test
-    fun `a name another profile has isn't saved, its own is`() = runTest(dispatcher) {
+    fun `a name that another profile has can't be saved`() = runTest(dispatcher) {
         have(fast, good)
         val vm = editor("a")
         vm.setName("good")
@@ -309,7 +309,7 @@ class PictureViewModelsTest {
     }
 
     @Test
-    fun `another service empties the model and the typed key, the same one changes nothing`() = runTest(dispatcher) {
+    fun `picking another service clears the model and the typed key`() = runTest(dispatcher) {
         have(fast)
         val vm = editor("a")
         vm.keyField.setTextAndPlaceCursorAtEnd("made-up")
@@ -323,7 +323,7 @@ class PictureViewModelsTest {
     }
 
     @Test
-    fun `a service's name that is taken gets a number`() = runTest(dispatcher) {
+    fun `a new profile is named after its service, with a number when that name is taken`() = runTest(dispatcher) {
         have(fast.copy(name = "OpenRouter"))
         val vm = editor()
         vm.pickService(PictureService.OpenRouter)
@@ -331,7 +331,7 @@ class PictureViewModelsTest {
     }
 
     @Test
-    fun `Use by default saves only that, and unsaved changes stay`() = runTest(dispatcher) {
+    fun `Use by default is saved at once, and unsaved changes stay in the editor`() = runTest(dispatcher) {
         have(fast, good)
         val vm = editor("b")
         val closes = watch(vm.closed)
@@ -344,7 +344,7 @@ class PictureViewModelsTest {
     }
 
     @Test
-    fun `Duplicate goes on with a copy that Save adds`() = runTest(dispatcher) {
+    fun `Duplicate opens a copy that is added only on Save`() = runTest(dispatcher) {
         have(fast)
         val vm = editor("a")
         assertTrue(vm.content.canDuplicate)
@@ -448,7 +448,7 @@ class PictureViewModelsTest {
     }
 
     @Test
-    fun `the models in two groups, searched by name and id, with the profile's own picked at first`() = runTest(dispatcher) {
+    fun `the models show in two groups, can be searched, and the profile's model starts picked`() = runTest(dispatcher) {
         val words = PictureModel("x/words", "Words", takesPortrait = false)
         pictures.models = listOf(model, words)
         val handle = SavedStateHandle(mapOf(Routes.FullScreen.PictureModels.ARG_SERVICE to PictureService.Google.name))

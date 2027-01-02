@@ -58,7 +58,7 @@ class ChatBackgroundViewModelTest {
     private val ChatBackgroundViewModel.state get() = uiState.value
 
     @Test
-    fun `a picked picture is cut first, then saved, and shows in the sheet`() = runTest(dispatcher) {
+    fun `a picked picture goes through the crop screen, then is saved and shows in the sheet`() = runTest(dispatcher) {
         val viewModel = opened()
         viewModel.onPicked("content://1")
         advanceUntilIdle()
@@ -73,7 +73,7 @@ class ChatBackgroundViewModelTest {
     }
 
     @Test
-    fun `cancel keeps what was there`() = runTest(dispatcher) {
+    fun `Cancel on the crop screen keeps the old background`() = runTest(dispatcher) {
         repository.set("Ivy.png", "content://1", crop)
         val viewModel = opened()
         viewModel.onPicked("content://2")
@@ -83,7 +83,7 @@ class ChatBackgroundViewModelTest {
     }
 
     @Test
-    fun `the character's picture is cut like any other, and isn't offered without one`() = runTest(dispatcher) {
+    fun `the character's own picture can be used after cropping, and isn't offered when there is none`() = runTest(dispatcher) {
         val viewModel = opened()
         viewModel.usePortrait()
         advanceUntilIdle()
@@ -128,7 +128,7 @@ class ChatBackgroundViewModelTest {
     }
 
     @Test
-    fun `what went wrong shows in the sheet, also when it was closed, and goes with the next try`() = runTest(dispatcher) {
+    fun `a failure shows in the sheet, even one that was closed, until the next try`() = runTest(dispatcher) {
         val viewModel = opened()
         mapOf(
             ChatBackgroundResult.Unreadable to ChatBackgroundProblem.Unreadable, ChatBackgroundResult.NotSaved to ChatBackgroundProblem.NotSaved
@@ -152,7 +152,7 @@ class ChatBackgroundViewModelTest {
     }
 
     @Test
-    fun `while a picture is saved nothing else begins`() = runTest(dispatcher) {
+    fun `nothing else can be started while a picture is saved`() = runTest(dispatcher) {
         repository.slow = CompletableDeferred()
         val viewModel = opened()
         viewModel.onPicked("content://1")

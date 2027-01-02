@@ -595,7 +595,7 @@ class CharacterRepositoryImplTest {
     }
 
     @Test
-    fun `a deleted chat or character takes its unsent text along, and a character its background, one that stays keeps it`() = runTest(UnconfinedTestDispatcher()) {
+    fun `deleting a chat or character also deletes its unsent text, and a character's background`() = runTest(UnconfinedTestDispatcher()) {
         val repository = repository()
         pageReady()
         val ash = ChatRef("Ash.png", "Ash - 1")
@@ -840,7 +840,7 @@ class CharacterRepositoryImplTest {
     }
 
     @Test
-    fun `loadCharacterCard treats missing text as empty, and a missing list as one it can't read`() = runTest(UnconfinedTestDispatcher()) {
+    fun `a card's missing text is read as empty, and a missing list as unreadable`() = runTest(UnconfinedTestDispatcher()) {
         val repository = repository()
         pageReady()
         coEvery { client.requestCharacterCard(any(), any()) } coAnswers { characterCard(firstArg(), ok = true) }

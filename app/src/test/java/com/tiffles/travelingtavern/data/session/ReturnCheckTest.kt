@@ -13,7 +13,7 @@ class ReturnCheckTest {
     private val check = ReturnCheck()
 
     @Test
-    fun `open at first, closed until opened with its token`() = runTest {
+    fun `commands pass until the check is closed, and again once that check is opened`() = runTest {
         assertTrue(check.await(1.seconds))
 
         val token = check.close()
@@ -25,7 +25,7 @@ class ReturnCheckTest {
     }
 
     @Test
-    fun `an earlier check ending late doesn't open a later close`() = runTest {
+    fun `an older check that ends late doesn't open a newer one`() = runTest {
         val first = check.close()
         check.close()
 

@@ -64,7 +64,7 @@ class HiddenChatsStoreTest {
     }
 
     @Test
-    fun `malformed keys are dropped`() {
+    fun `entries without a character or a chat are dropped`() {
         assertNull(HiddenChatsStore.decode("no separator"))
         assertNull(HiddenChatsStore.decode("/Bob - 1"))
         assertNull(HiddenChatsStore.decode("Bob.png/"))

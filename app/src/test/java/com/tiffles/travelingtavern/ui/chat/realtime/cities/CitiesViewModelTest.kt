@@ -62,7 +62,7 @@ class CitiesViewModelTest {
     }
 
     @Test
-    fun `suggestions wait for the list, and what was typed comes back with the screen`() = runTest {
+    fun `suggested cities appear once the list is loaded, and the typed search comes back with the screen`() = runTest {
         repository.gate = CompletableDeferred()
         val vm = CitiesViewModel(SavedStateHandle(mapOf("query" to "jap")), repository)
         vm.onCharacterRead("Haru", "A baker in Tokyo")
@@ -75,7 +75,7 @@ class CitiesViewModelTest {
     }
 
     @Test
-    fun `their country starts open, and what is opened stays, also after a search and with the screen`() = runTest {
+    fun `the chosen city's country starts open, and opened countries stay open after a search`() = runTest {
         val saved = SavedStateHandle()
         val vm = CitiesViewModel(saved, repository)
         vm.onHomeRead(TOKYO)
@@ -91,7 +91,7 @@ class CitiesViewModelTest {
     }
 
     @Test
-    fun `without the phone's list there is nothing to suggest, and it says so by an empty list`() = runTest {
+    fun `when the phone's list can't be read, the list and the suggestions are empty`() = runTest {
         repository.fails = true
         val vm = CitiesViewModel(SavedStateHandle(), repository)
         vm.onCharacterRead("Haru", "Tokyo")

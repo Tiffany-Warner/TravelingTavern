@@ -133,7 +133,7 @@ class MemoryBooksSettingsRepositoryImplTest {
     }
 
     @Test
-    fun `a prompts answer that isn't ok fails`() = runTest {
+    fun `a prompts answer that isn't ok is a failure`() = runTest {
         coEvery { client.requestMemoryPrompts(any()) } answers {
             bridge.onRawMessage("""{"v":1,"type":"memoryPrompts","requestId":"${firstArg<String>()}","ok":false,"prompts":[]}""")
             true
@@ -157,7 +157,7 @@ class MemoryBooksSettingsRepositoryImplTest {
     }
 
     @Test
-    fun `an answer's file goes to the phone's copy with the built-in keys`() = runTest {
+    fun `reading the prompts backs up the file on the phone`() = runTest {
         coEvery { client.requestMemoryPrompts(any()) } answers {
             answerPrompts(firstArg(), """"ok":true,"checked":true,"file":{"version":1,"overrides":{}},""" +
                 """"prompts":[{"key":"mine","name":"Mine","text":"t"},{"key":"summary","name":"Summary","builtin":true}]""")
@@ -183,7 +183,7 @@ class MemoryBooksSettingsRepositoryImplTest {
     }
 
     @Test
-    fun `a command waits for a prompt reload that is about to start or running`() = runTest {
+    fun `a read waits while the page is about to reload after a prompt was saved`() = runTest {
         reloadState.value = PromptReload.Pending
         coEvery { client.requestMemoryPrompts(any()) } answers {
             answerPrompts(firstArg(), """"ok":true,"checked":true,"prompts":[]""")
@@ -197,7 +197,7 @@ class MemoryBooksSettingsRepositoryImplTest {
     }
 
     @Test
-    fun `a prompt answer's error becomes Unreadable, Gone or Failed`() = runTest {
+    fun `each error the page reports for a prompt has its own failure`() = runTest {
         for ((error, failure) in listOf("unreadable" to MemoryBooksFailure.Unreadable, "gone" to MemoryBooksFailure.Gone, "unchecked" to MemoryBooksFailure.Failed)) {
             coEvery { client.saveMemoryPrompt(any(), "mine", "N", "T") } answers {
                 answerPrompts(firstArg(), """"ok":false,"error":"$error"""")
@@ -336,7 +336,7 @@ class MemoryBooksSettingsRepositoryImplTest {
     }
 
     @Test
-    fun `side Restore writes the side copy, and fails without one`() = runTest {
+    fun `restoring the side prompts writes the phone's copy back, and fails without a copy`() = runTest {
         val copy = JsonObject(mapOf("version" to JsonPrimitive(2)))
         coEvery { backup.stored(PromptFileKind.Side) } returns null
         assertTrue(repository.restoreSidePrompts().isFailure)
@@ -388,7 +388,7 @@ class MemoryBooksSettingsRepositoryImplTest {
     }
 
     @Test
-    fun `dismissing a reset is for its own prompt file`() = runTest {
+    fun `dismissing a reset notice affects only its own prompt file`() = runTest {
         repository.dismissPromptReset()
         coVerify(exactly = 1) { backup.dismiss(PromptFileKind.Summary) }
         coVerify(exactly = 0) { backup.dismiss(PromptFileKind.Side) }

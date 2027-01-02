@@ -72,7 +72,7 @@ class OwnPictureRepositoryImplTest {
     private fun why(result: OwnPictureResult) = (result as OwnPictureResult.NotMade).why
 
     @Test
-    fun `the pieces are put together in order, a lost one is asked for again, and the page frees it`() = runTest(dispatcher) {
+    fun `the picture's pieces are joined in order, a lost piece is asked for again, and the page then frees it`() = runTest(dispatcher) {
         val asked = mutableListOf<Int>()
         coEvery { client.ownPicturePiece("r", any()) } answers {
             val index = secondArg<Int>()
@@ -86,7 +86,7 @@ class OwnPictureRepositoryImplTest {
     }
 
     @Test
-    fun `a missing piece is a lost picture, and the page frees it`() = runTest(dispatcher) {
+    fun `when a piece never arrives the picture counts as lost, and the page frees it`() = runTest(dispatcher) {
         coEvery { client.ownPicturePiece("r", 0) } returns "YQ=="
         coEvery { client.ownPicturePiece("r", 1) } returns null
         assertEquals(OwnPictureFailure.Unknown(isLate = false), why(resultOf(""""ok":true,"pieces":2""")))
@@ -95,7 +95,7 @@ class OwnPictureRepositoryImplTest {
     }
 
     @Test
-    fun `each failure is told apart, and the service's words are not logged`() = runTest(dispatcher) {
+    fun `each failure is told apart, and the service's words aren't logged`() = runTest(dispatcher) {
         mapOf(
             """"error":"making"""" to OwnPictureFailure.AlreadyMaking,
             """"error":"notAsked"""" to OwnPictureFailure.NotAsked,
@@ -111,7 +111,7 @@ class OwnPictureRepositoryImplTest {
     }
 
     @Test
-    fun `refused by the lease, a page that starts again, and no answer at all`() = runTest(dispatcher) {
+    fun `a refused request, a page restart and no answer each end as a failure`() = runTest(dispatcher) {
         val lost = async { repository().make("r", wish) }
         bridge.onRawMessage("""{"v":1,"type":"ready"}""")
         assertEquals(OwnPictureFailure.Unknown(isLate = false), why(lost.await()))
@@ -125,7 +125,7 @@ class OwnPictureRepositoryImplTest {
     }
 
     @Test
-    fun `an answer without its request's id ends nothing`() = runTest(dispatcher) {
+    fun `an answer without the request's id is ignored`() = runTest(dispatcher) {
         val result = async { repository().make("r", wish) }
         bridge.onRawMessage("""{"v":1,"type":"ownPicture","ok":true,"pieces":1}""")
         assertFalse(result.isCompleted)
@@ -133,7 +133,7 @@ class OwnPictureRepositoryImplTest {
     }
 
     @Test
-    fun `leaving stops it in the page`() = runTest(dispatcher) {
+    fun `cancelling stops the request in the page`() = runTest(dispatcher) {
         val job = launch { repository().make("r", wish) }
         job.cancelAndJoin()
         coVerify(exactly = 1) { client.stopOwnPicture("r") }

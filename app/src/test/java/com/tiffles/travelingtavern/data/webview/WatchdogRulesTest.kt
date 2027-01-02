@@ -18,13 +18,13 @@ class WatchdogRulesTest {
     }
 
     @Test
-    fun `a reload that never started is given up on, whatever the state still shows`() {
+    fun `a reload that never started is given up on, even while the old page still shows as ready`() {
         assertTrue(shouldGiveUp(PageState.Ready, reloadPending = true, progress = 10))
         assertTrue(shouldGiveUp(PageState.Error(PageError.Unreachable), reloadPending = true, progress = 10))
     }
 
     @Test
-    fun `a reload the page cancelled, a ready page and an ended load are left alone`() {
+    fun `a cancelled reload, a ready page and a load that has ended are left alone`() {
         assertFalse(shouldGiveUp(PageState.Ready, reloadPending = true, progress = 100))
         assertFalse(shouldGiveUp(PageState.Ready, reloadPending = false, progress = 10))
         assertFalse(shouldGiveUp(PageState.Error(PageError.Unreachable), reloadPending = false, progress = 10))

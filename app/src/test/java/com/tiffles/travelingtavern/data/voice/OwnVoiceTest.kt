@@ -22,7 +22,7 @@ class OwnVoiceTest {
     private fun words(result: HeardResult) = (result as HeardResult.Words).text
 
     @Test
-    fun `the recognizer's parts make one text, and nothing but signs is no text`() {
+    fun `the recognized parts are joined into one text, and a text of only punctuation counts as no words`() {
         assertEquals("I made it home. The cat's fine.", words(AndroidSpeechToText.heard(listOf(" I made it home.", "", "The cat's fine. "))))
         assertEquals("早安", words(AndroidSpeechToText.heard(listOf("早安"))))
         listOf(emptyList(), listOf(" "), listOf("...", "?!")).forEach { assertEquals(HeardResult.NoWords, AndroidSpeechToText.heard(it)) }
@@ -30,7 +30,7 @@ class OwnVoiceTest {
     }
 
     @Test
-    fun `silence at the end keeps the words before it, any other error doesn't send half a message`() {
+    fun `silence at the end keeps the words before it, and other errors drop them`() {
         assertEquals("Hey", words(AndroidSpeechToText.resultOf(SpeechRecognizer.ERROR_SPEECH_TIMEOUT, listOf("Hey"))))
         assertEquals(HeardResult.NoWords, AndroidSpeechToText.resultOf(SpeechRecognizer.ERROR_NO_MATCH, emptyList()))
         assertEquals(HeardResult.Unavailable, AndroidSpeechToText.resultOf(SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE, emptyList()))
@@ -56,7 +56,7 @@ class OwnVoiceTest {
     }
 
     @Test
-    fun `a recognizer that listens without reading the recording is given up, so it never hears the microphone`() {
+    fun `a recognizer that doesn't read the recording is stopped, so it never hears the microphone`() {
         assertEquals(HeardResult.Unavailable to 3L, recognizer(starts = 0, reads = null, ends = null, answers = 40))
         assertEquals("counted from when it listens", HeardResult.Unavailable to 13L, recognizer(starts = 10, reads = null, ends = null, answers = 40))
         assertEquals("one that never starts", HeardResult.Failed to 15L, recognizer(starts = null, reads = null, ends = null, answers = null))
@@ -65,7 +65,7 @@ class OwnVoiceTest {
     }
 
     @Test
-    fun `words from a recognizer that stopped before the end of the recording are not sent`() {
+    fun `words are dropped when the recognizer stopped before the end of the recording`() {
         assertEquals(HeardResult.Failed to 2L, recognizer(starts = 0, reads = 0, ends = 9, answers = 2))
         assertEquals(HeardResult.Failed to 8L, recognizer(starts = 0, reads = 0, ends = 9, answers = 8))
         assertEquals("Hey", words(recognizer(starts = 0, reads = 0, ends = 1, answers = 2).first))
@@ -73,14 +73,14 @@ class OwnVoiceTest {
     }
 
     @Test
-    fun `a recording goes in with a head start, then four times as fast as it was said`() {
+    fun `a recording is fed in with a 15 second head start, then at four times its speed`() {
         val second = RECORDING_RATE * 2
         assertEquals(15 * second, RecordingPipe.allowedAfter(Duration.ZERO))
         assertEquals(55 * second, RecordingPipe.allowedAfter(10.seconds))
     }
 
     @Test
-    fun `loudness counts from hardly heard to the loudest`() {
+    fun `the loudness goes from 0 for near silence to 100 for the loudest`() {
         assertEquals(0, AndroidVoiceRecorder.levelOf(0.0))
         assertEquals(0, AndroidVoiceRecorder.levelOf(20.0))
         assertEquals(64, AndroidVoiceRecorder.levelOf(3276.8))

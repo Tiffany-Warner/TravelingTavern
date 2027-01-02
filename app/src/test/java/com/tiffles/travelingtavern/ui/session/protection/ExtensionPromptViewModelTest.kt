@@ -66,7 +66,7 @@ class ExtensionPromptViewModelTest {
     }
 
     @Test
-    fun `Not now closes it and it never asks again`() = runTest(dispatcher) {
+    fun `Not now closes the prompt for good`() = runTest(dispatcher) {
         val viewModel = viewModel()
         repository.extensionPromptDue.value = true
         runCurrent()

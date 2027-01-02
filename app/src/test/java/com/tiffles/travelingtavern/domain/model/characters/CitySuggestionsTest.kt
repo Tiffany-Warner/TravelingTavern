@@ -10,7 +10,7 @@ class CitySuggestionsTest {
     private val none = emptyList<String>()
 
     @Test
-    fun `whole words with the same capitals`() {
+    fun `a city is found only as a whole word with the same capitals`() {
         assertEquals(listOf("Tokyo"), suggested("Haru lives in Tokyo."))
         assertEquals(listOf("Tokyo"), suggested("Tokyo"))
         assertEquals(listOf("Osaka"), suggested("He misses Osaka's summers"))
@@ -20,7 +20,7 @@ class CitySuggestionsTest {
     }
 
     @Test
-    fun `a country counts only with a single time zone, for its zone's own city`() {
+    fun `a country suggests its main city only when it has a single time zone`() {
         assertEquals(listOf("Tokyo"), suggested("Born in Japan"))
         assertEquals(listOf("Paris"), suggested("A chef from France"))
         listOf("Australia", "Canada", "United States").forEach { assertEquals(it, none, suggested("Born in $it")) }
@@ -28,7 +28,7 @@ class CitySuggestionsTest {
     }
 
     @Test
-    fun `a country beside one of its cities adds nothing`() {
+    fun `a country named next to one of its cities suggests only that city`() {
         assertEquals(listOf("Osaka"), suggested("Osaka, Japan"))
         assertEquals(listOf("Osaka"), suggested("Japan is home; Osaka most of all"))
         assertEquals(listOf("Osaka", "Paris"), suggested("From Osaka, Japan to France"))
@@ -42,7 +42,7 @@ class CitySuggestionsTest {
     }
 
     @Test
-    fun `accents don't matter, on either side`() {
+    fun `cities are found with or without accents`() {
         assertEquals(listOf("São Paulo"), suggested("Lives in Sao Paulo"))
         val plain = listOf(City("America/Sao_Paulo", "Sao Paulo", "Brazil"))
         assertEquals(plain, suggestCities(plain, "Vive em São Paulo.", "João"))
@@ -50,7 +50,7 @@ class CitySuggestionsTest {
     }
 
     @Test
-    fun `places called like a word aren't suggested, their country still is`() {
+    fun `places that are also ordinary words or names aren't suggested, but their country is`() {
         val places = listOf(
             City("Indian/Christmas", "Christmas", "Christmas Island"), City("Pacific/Easter", "Easter", "Chile"),
             City("Antarctica/Troll", "Troll", "Antarctica"), City("Antarctica/Casey", "Casey", "Antarctica"),
@@ -62,13 +62,13 @@ class CitySuggestionsTest {
     }
 
     @Test
-    fun `the longer name wins, so a part of it isn't read as another country`() {
+    fun `Equatorial Guinea isn't also read as Guinea`() {
         assertEquals(listOf("Malabo"), suggested("Equatorial Guinea"))
         assertEquals(listOf("Malabo", "Conakry"), suggested("From Equatorial Guinea to Guinea"))
     }
 
     @Test
-    fun `a longer place name isn't read as the place inside it`() {
+    fun `New Jersey isn't read as Jersey, nor Northern Ireland as Ireland`() {
         val places = SOME_CITIES + City("Europe/Jersey", "Jersey", "Jersey") + City("Europe/Dublin", "Dublin", "Ireland")
         fun names(about: String) = suggestCities(places, about, "Haru").map { it.name }
         listOf("New Jersey", "Papua New Guinea", "Northern Ireland").forEach { assertEquals(it, none, names("Born in $it.")) }
@@ -76,14 +76,14 @@ class CitySuggestionsTest {
     }
 
     @Test
-    fun `the character's own name is skipped`() {
+    fun `a city in the character's own name isn't suggested`() {
         assertEquals(none, suggested("Paris is a nurse", name = "Paris Hale"))
         assertEquals(listOf("Tokyo"), suggested("Paris moved to Tokyo", name = "PARIS"))
         assertEquals("only a whole word of the name", listOf("Paris"), suggested("Lives in Paris", name = "Parisa"))
     }
 
     @Test
-    fun `at most three, in the order they appear, each once`() {
+    fun `at most three cities are suggested, in the order they appear and without repeats`() {
         assertEquals(listOf("Vienna", "Tokyo"), suggested("From Vienna to Tokyo, and back to Vienna"))
         assertEquals(listOf("Sydney", "Osaka", "Toronto"), suggested("Sydney, Osaka, Toronto, Tokyo and Vienna"))
     }

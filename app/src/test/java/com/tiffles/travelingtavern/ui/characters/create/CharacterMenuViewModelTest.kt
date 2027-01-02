@@ -39,7 +39,7 @@ class CharacterMenuViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     @Test
-    fun `the menu has pictures only once they are set up`() = runTest(dispatcher) {
+    fun `the menu offers Picture settings only once there is a picture profile`() = runTest(dispatcher) {
         val pictures = FakePictureRepository(PictureSettings())
         val vm = CharacterMenuViewModel(pictures, characters)
         backgroundScope.launch(dispatcher) { vm.items.collect {} }
@@ -86,7 +86,7 @@ class CharacterMenuViewModelTest {
     }
 
     @Test
-    fun `a failed delete keeps the page and says why, except when the scrim does`() = runTest(dispatcher) {
+    fun `a failed delete keeps the page open and says why, but a lease refusal says nothing`() = runTest(dispatcher) {
         val events = mutableListOf<CharacterMenuEvent>()
         val vm = menu(events)
         listOf(DeleteCharacterFailure.Failed, DeleteCharacterFailure.Refused).forEach {

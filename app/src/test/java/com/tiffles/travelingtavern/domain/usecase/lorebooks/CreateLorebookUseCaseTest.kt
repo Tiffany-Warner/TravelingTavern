@@ -12,7 +12,7 @@ class CreateLorebookUseCaseTest {
     private val create = CreateLorebookUseCase(repository)
 
     @Test
-    fun `blank names are Empty`() {
+    fun `a lorebook name of only spaces is refused as empty`() {
         assertEquals(LorebookNameCheck.Empty, create.check("", listOf("Eldoria")))
         assertEquals(LorebookNameCheck.Empty, create.check("   ", listOf("Eldoria")))
     }
@@ -26,7 +26,7 @@ class CreateLorebookUseCaseTest {
     }
 
     @Test
-    fun `a new name is Ok`() {
+    fun `a new name is accepted`() {
         assertEquals(LorebookNameCheck.Ok, create.check("Eldoria 2", listOf("Eldoria")))
     }
 

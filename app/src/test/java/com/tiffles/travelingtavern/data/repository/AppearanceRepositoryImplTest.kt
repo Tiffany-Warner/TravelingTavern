@@ -85,7 +85,7 @@ class AppearanceRepositoryImplTest {
     }
 
     @Test
-    fun `nothing saved, an unknown value and a failed read are Same as phone`() = runTest {
+    fun `without a saved or readable choice the app looks the same as the phone`() = runTest {
         listOf(FakeDataStore(), FakeDataStore(saved = "Sepia"), FakeDataStore(saved = "Dark").apply { failReads = true })
             .forEach { store ->
                 events.clear()

@@ -92,7 +92,7 @@ class ContinueChatNewMemoryTest {
     // Make a memory first
 
     @Test
-    fun `offered while messages are in no memory, and nothing is made without a tap`() = runTest(dispatcher) {
+    fun `Make a memory first is offered while messages are in no memory, and never runs by itself`() = runTest(dispatcher) {
         val vm = viewModel()
         assertEquals(MemoryFirst.Offer(), first(vm))
         memoryBooks.book = book(boundary = 23)
@@ -105,7 +105,7 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
-    fun `off with Memories' reasons`() = runTest(dispatcher) {
+    fun `Make a memory first is off for the same reasons as on the Memories page`() = runTest(dispatcher) {
         val vm = viewModel()
         chat.generating.value = true
         assertEquals(MemoryFirst.Offer(MakeMemoryBlock.ReplyRunning), first(vm))
@@ -121,7 +121,7 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
-    fun `one tap makes one memory, and the count stays the one at its start`() = runTest(dispatcher) {
+    fun `two taps make one memory, and the number of messages shown stays the one from the start`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.makeMemoryFirst()
         vm.makeMemoryFirst()
@@ -135,7 +135,7 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
-    fun `the job's own messages are named, as a range when they aren't the last ones`() = runTest(dispatcher) {
+    fun `the messages of the running job show as a range when they aren't the newest ones`() = runTest(dispatcher) {
         memoryBooks.book = book(count = 16, previews = true)
         memoryBooks.jobs.value = listOf(memoryJob())
         val vm = viewModel()
@@ -146,7 +146,7 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
-    fun `made elsewhere before the screen opened, without a job`() = runTest(dispatcher) {
+    fun `a memory that was started elsewhere before the screen opened shows as being made`() = runTest(dispatcher) {
         memoryBooks.memoryCommand.value = MemoryCommand(OpenChat("Mara.png", "Mara - 1"), 3..5)
         assertEquals(MemoryFirst.Making(lastMessages = null, messages = 3..5, isReviewed = false), first(viewModel()))
         memoryBooks.memoryCommand.value = null
@@ -155,7 +155,7 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
-    fun `another chat's memory isn't this one's`() = runTest(dispatcher) {
+    fun `another chat's memory job or review doesn't show here`() = runTest(dispatcher) {
         memoryBooks.jobs.value = listOf(memoryJob(chat = otherChat))
         memoryBooks.preview.value = memoryPreview(chat = otherChat)
         val vm = viewModel()
@@ -169,7 +169,7 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
-    fun `saved, the card is read again`() = runTest(dispatcher) {
+    fun `when the memory is saved, the memories are read again`() = runTest(dispatcher) {
         val vm = viewModelMaking()
         memoryBooks.book = book(boundary = 23)
         memoryBooks.jobs.value = emptyList()
@@ -178,7 +178,7 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
-    fun `saved without a job, the card is read again`() = runTest(dispatcher) {
+    fun `a memory saved without a job also has the memories read again`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.makeMemoryFirst()
         memoryBooks.book = book(boundary = 23)
@@ -187,7 +187,7 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
-    fun `a failed job says so, and the next try clears it`() = runTest(dispatcher) {
+    fun `a failed memory job shows as failed, and the next try clears that`() = runTest(dispatcher) {
         val vm = viewModelMaking()
         memoryBooks.jobs.value = listOf(memoryJob(state = MemoryJobState.Failed))
         assertEquals(MemoryFirst.Offer(hasFailed = true), first(vm))
@@ -202,7 +202,7 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
-    fun `retried from Memory jobs and failed again says so again`() = runTest(dispatcher) {
+    fun `a job tried again from Memory jobs that fails again shows as failed again`() = runTest(dispatcher) {
         val vm = viewModelMaking()
         memoryBooks.jobs.value = listOf(memoryJob(state = MemoryJobState.Failed))
         memoryBooks.jobs.value = listOf(memoryJob())
@@ -212,13 +212,13 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
-    fun `a job that failed before the screen opened isn't this screen's failure`() = runTest(dispatcher) {
+    fun `a job that failed before the screen opened doesn't show as failed here`() = runTest(dispatcher) {
         memoryBooks.jobs.value = listOf(memoryJob(state = MemoryJobState.Failed))
         assertEquals(MemoryFirst.Offer(), first(viewModel()))
     }
 
     @Test
-    fun `a command that isn't taken, or ends with nothing saved, failed`() = runTest(dispatcher) {
+    fun `a memory that Memory Books refuses, or that ends unsaved, shows as failed`() = runTest(dispatcher) {
         memoryBooks.failure = MemoryBooksFailure.Failed
         val refused = viewModel()
         refused.makeMemoryFirst()
@@ -234,7 +234,7 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
-    fun `a canceled job or review brings the button back without a failure`() = runTest(dispatcher) {
+    fun `canceling the job or the review brings the button back without a failure`() = runTest(dispatcher) {
         val job = viewModelMaking()
         memoryBooks.jobs.value = emptyList()
         assertEquals(MemoryFirst.Offer(), first(job))
@@ -249,7 +249,7 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
-    fun `discarded in its review, the button is back though Memory Books was busy a moment longer`() = runTest(dispatcher) {
+    fun `after Discard in the review the button is back, even if Memory Books stays busy a moment`() = runTest(dispatcher) {
         val failedBefore = memoryJob(id = "job-0", state = MemoryJobState.Failed)
         memoryBooks.jobs.value = listOf(failedBefore)
         val vm = viewModel()
@@ -271,7 +271,7 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
-    fun `ended without an answer to the read, or parked meanwhile, isn't called a failure`() = runTest(dispatcher) {
+    fun `when it can't be read whether the memory was saved, no failure shows`() = runTest(dispatcher) {
         val unread = viewModel()
         unread.makeMemoryFirst()
         memoryBooks.bookFailure = MemoryBooksFailure.Failed
@@ -290,7 +290,7 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
-    fun `a Memory Books that stays busy isn't asked forever, and a tap on Start asks again`() = runTest(dispatcher) {
+    fun `while Memory Books stays busy it is asked a few times, and a tap on Start asks again`() = runTest(dispatcher) {
         memoryBooks.book = book(processing = true)
         val vm = viewModel()
         advanceTimeBy(1.hours)
@@ -301,7 +301,7 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
-    fun `discarded without a job on a slow connection, it isn't called a failure`() = runTest(dispatcher) {
+    fun `Discard on a slow connection doesn't show as a failure`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.makeMemoryFirst()
         memoryBooks.preview.value = memoryPreview()
@@ -314,7 +314,7 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
-    fun `failing after a pop-up was answered with yes says so`() = runTest(dispatcher) {
+    fun `a memory that fails after its pop-up was answered shows as failed`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.makeMemoryFirst()
         memoryBooks.popupWaiting.value = true
@@ -325,7 +325,7 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
-    fun `a memory waiting for its review can be opened again`() = runTest(dispatcher) {
+    fun `a memory that waits for its review can be opened from here`() = runTest(dispatcher) {
         memoryBooks.preview.value = memoryPreview(id = 4)
         val vm = viewModel()
         val events = mutableListOf<ContinueChatEvent>()
@@ -337,7 +337,7 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
-    fun `waiting behind a SillyTavern pop-up says so`() = runTest(dispatcher) {
+    fun `a memory that waits behind a SillyTavern pop-up says so`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.makeMemoryFirst()
         memoryBooks.popupWaiting.value = true
@@ -351,7 +351,7 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
-    fun `a page loaded again reads the card anew and never shows the old one`() = runTest(dispatcher) {
+    fun `after a page reload the memories are read again, and the old ones don't show meanwhile`() = runTest(dispatcher) {
         memoryBooks.book = book(boundary = 23)
         val vm = viewModel()
         assertNull(first(vm))
@@ -368,7 +368,7 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
-    fun `a page loaded again during a start reads the card anew once it failed`() = runTest(dispatcher) {
+    fun `a page reload during a failed start has the chat opened and the memories read again`() = runTest(dispatcher) {
         newChats.gate = CompletableDeferred()
         newChats.result = NewChatResult.Failed(NewChatFailure.NoAnswer)
         val vm = viewModel()
@@ -384,7 +384,7 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
-    fun `back from full SillyTavern with another chat open, this one is opened again`() = runTest(dispatcher) {
+    fun `back from full SillyTavern with another chat open, this screen's chat is opened again`() = runTest(dispatcher) {
         listOf(OpenChat("Pip.png", "Pip - 1"), OpenChat("Mara.png", "Mara - 7")).forEach { other ->
             characters.requestedChatFiles.clear()
             chat.pageChat.value = OpenChat("Mara.png", "Mara - 1")
@@ -401,7 +401,7 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
-    fun `a chat closed in full SillyTavern stays closed until this screen is back`() = runTest(dispatcher) {
+    fun `a chat closed in full SillyTavern is opened again only once this screen is back`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.onHidden()
         chat.pageChat.value = OpenChat(null, null)
@@ -411,7 +411,7 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
-    fun `nothing is made of another chat, and Retry and Start open this one first`() = runTest(dispatcher) {
+    fun `no memory is made of another chat, and Retry and Start open the right chat first`() = runTest(dispatcher) {
         val vm = viewModel()
         chat.pageChat.value = OpenChat("Pip.png", "Pip - 1")
         vm.makeMemoryFirst()
@@ -427,7 +427,7 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
-    fun `a lorebook picked in the sheet shows once the sheet is closed`() = runTest(dispatcher) {
+    fun `a lorebook picked in the sheet shows after the sheet closes`() = runTest(dispatcher) {
         memoryBooks.book = book(name = null)
         val vm = viewModel()
         assertEquals(MemoriesCard.NoBook(manual = false), vm.uiState.value.card)
@@ -439,7 +439,7 @@ class ContinueChatNewMemoryTest {
     // Start while a memory is on its way
 
     @Test
-    fun `Start while it is made asks, Wait does nothing and Start anyway starts once`() = runTest(dispatcher) {
+    fun `Start while a memory is made asks first, Wait stays and Start anyway starts one chat`() = runTest(dispatcher) {
         val vm = viewModelMaking()
         vm.onStart()
         assertEquals(ContinueChatQuestion.WithoutNewMemory(inReview = false, canStart = true), question(vm))
@@ -454,7 +454,7 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
-    fun `Start while it waits for its review asks too`() = runTest(dispatcher) {
+    fun `Start while a memory waits for its review asks first too`() = runTest(dispatcher) {
         memoryBooks.preview.value = memoryPreview()
         val vm = viewModel()
         vm.onStart()
@@ -462,7 +462,7 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
-    fun `without a job it can only wait`() = runTest(dispatcher) {
+    fun `Start anyway isn't offered while the running memory has no job yet`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.makeMemoryFirst()
         vm.onStart()
@@ -476,7 +476,7 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
-    fun `without a job it can only wait, also when the memories couldn't be read`() = runTest(dispatcher) {
+    fun `Start anyway isn't offered for a memory without a job when the memories couldn't be read`() = runTest(dispatcher) {
         memoryBooks.memoryCommand.value = MemoryCommand(OpenChat("Mara.png", "Mara - 1"), null)
         memoryBooks.bookFailure = MemoryBooksFailure.Failed
         val vm = viewModel()
@@ -490,7 +490,7 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
-    fun `a tap on Start finds out that a memory without a job has ended`() = runTest(dispatcher) {
+    fun `Start reads the memories again when a memory without a job may have ended`() = runTest(dispatcher) {
         memoryBooks.book = book(processing = true)
         val vm = viewModel()
         memoryBooks.book = book(boundary = 23)
@@ -501,7 +501,7 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
-    fun `the question goes when the memory ends or is ready to review, and nothing starts`() = runTest(dispatcher) {
+    fun `the question closes when the memory is saved or ready to review, and nothing starts`() = runTest(dispatcher) {
         val saved = viewModelMaking()
         saved.onStart()
         memoryBooks.book = book(boundary = 23)
@@ -519,7 +519,7 @@ class ContinueChatNewMemoryTest {
     }
 
     @Test
-    fun `during a start nothing is made and no review is opened`() = runTest(dispatcher) {
+    fun `while the new chat starts, no memory can be made and no review opened`() = runTest(dispatcher) {
         newChats.gate = CompletableDeferred()
         val vm = viewModel()
         vm.onStart()

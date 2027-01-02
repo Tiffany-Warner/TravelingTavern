@@ -135,7 +135,7 @@ class ExpressionsViewModelTest {
     private val ExpressionsViewModel.zip get() = state.sheet as ExpressionSheet.ZipOpen
 
     @Test
-    fun `how getting ready goes shows, and Try again asks again`() = runTest(dispatcher) {
+    fun `the emotion model's setup progress shows, and Try again starts the setup again`() = runTest(dispatcher) {
         val vm = viewModel()
         assertNull(vm.state.preparation)
         EmotionPreparation.entries.forEach {
@@ -147,7 +147,7 @@ class ExpressionsViewModelTest {
     }
 
     @Test
-    fun `whether SillyTavern itself asks the AI is read with the pictures`() = runTest(dispatcher) {
+    fun `loading the pictures also tells whether SillyTavern itself asks the AI for emotions`() = runTest(dispatcher) {
         val vm = viewModel()
         assertFalse(vm.state.asksAi)
         end = ExpressionsResult.Loaded(there.toMap(), asksAi = true)
@@ -161,7 +161,7 @@ class ExpressionsViewModelTest {
     }
 
     @Test
-    fun `the pictures, and an error that keeps them`() = runTest(dispatcher) {
+    fun `the pictures that loaded stay when a later read fails`() = runTest(dispatcher) {
         val vm = viewModel()
         assertEquals("Ivy", vm.state.name)
         assertEquals(setOf(Emotion.Joy), vm.state.pictures?.keys)
@@ -185,7 +185,7 @@ class ExpressionsViewModelTest {
     }
 
     @Test
-    fun `an empty place takes a cropped picture, without leave to replace one`() = runTest(dispatcher) {
+    fun `a picture for an empty place is cropped first and may not replace an existing one`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.open(Emotion.Fear)
         assertEquals(ExpressionSheet.Sources(Emotion.Fear), vm.state.sheet)
@@ -208,7 +208,7 @@ class ExpressionsViewModelTest {
     }
 
     @Test
-    fun `one that moves skips the crop screen, and says that it is a still for now`() = runTest(dispatcher) {
+    fun `a moving picture skips the crop screen and is marked as moving`() = runTest(dispatcher) {
         isMoving = true
         val vm = viewModel()
         vm.open(Emotion.Joy)
@@ -232,7 +232,7 @@ class ExpressionsViewModelTest {
     }
 
     @Test
-    fun `what couldn't be added is said, and the list is read again when that failed too`() = runTest(dispatcher) {
+    fun `a picture that couldn't be added shows a message, and a failed upload reads the list again`() = runTest(dispatcher) {
         val vm = viewModel()
         fun add() {
             vm.open(Emotion.Fear)
@@ -307,7 +307,7 @@ class ExpressionsViewModelTest {
     }
 
     @Test
-    fun `nothing is added while it isn't known what is there`() = runTest(dispatcher) {
+    fun `a ZIP file is not added while the list of existing pictures couldn't be loaded`() = runTest(dispatcher) {
         end = ExpressionsResult.NoAnswer
         val vm = viewModel()
         vm.pickZip(Emotion.Joy)
@@ -320,7 +320,7 @@ class ExpressionsViewModelTest {
     }
 
     @Test
-    fun `one that fails ends it, and the rest follows at a tap`() = runTest(dispatcher) {
+    fun `adding from a ZIP file stops at the first failure, and another tap adds the rest`() = runTest(dispatcher) {
         val vm = viewModel()
         failsAt = Emotion.Fear
         vm.pickZip(Emotion.Anger, Emotion.Fear, Emotion.Love)
@@ -335,7 +335,7 @@ class ExpressionsViewModelTest {
     }
 
     @Test
-    fun `one that can't be used isn't tried again`() = runTest(dispatcher) {
+    fun `a picture in the ZIP file that can't be used is skipped and not tried again`() = runTest(dispatcher) {
         val vm = viewModel()
         unusable += Emotion.Fear
         vm.pickZip(Emotion.Anger, Emotion.Fear, Emotion.Love)
@@ -374,7 +374,7 @@ class ExpressionsViewModelTest {
     }
 
     @Test
-    fun `a ZIP file that ends because of the connection says so, until the rest is added`() = runTest(dispatcher) {
+    fun `a ZIP import that loses the connection says so until the rest is added`() = runTest(dispatcher) {
         val vm = viewModel()
         failsAt = Emotion.Fear
         losesConnection = true
@@ -408,7 +408,7 @@ class ExpressionsViewModelTest {
     }
 
     @Test
-    fun `a picture that takes long is only called out of reach when the server doesn't answer`() = runTest(dispatcher) {
+    fun `a slow upload only says the server is out of reach when the server doesn't answer`() = runTest(dispatcher) {
         val vm = viewModel()
         gate = CompletableDeferred()
         vm.pickZip(Emotion.Anger, Emotion.Fear)

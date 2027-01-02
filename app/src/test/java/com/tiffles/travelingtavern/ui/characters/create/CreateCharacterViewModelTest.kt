@@ -402,7 +402,7 @@ class CreateCharacterViewModelTest {
     }
 
     @Test
-    fun `each field alone is the only change, also when it is cleared`() = runTest(dispatcher) {
+    fun `changing or clearing a single field saves only that field`() = runTest(dispatcher) {
         repository.card = fullCard
         val vm = editViewModel()
 
@@ -467,7 +467,7 @@ class CreateCharacterViewModelTest {
     }
 
     @Test
-    fun `without one of its counts the total stays away, and Save still works`() = runTest(dispatcher) {
+    fun `when one field can't be counted the total is hidden, and Save still works`() = runTest(dispatcher) {
         tokenCounter.answer = { text -> if (text == "A ranger.") null else 3 }
         val vm = viewModel()
         vm.type(name = "Ash", description = "A ranger.")
@@ -599,7 +599,7 @@ class CreateCharacterViewModelTest {
     }
 
     @Test
-    fun `a field typed back after a failed save is sent again, since the card may hold the new text`() = runTest(dispatcher) {
+    fun `after a failed save, a field typed back to its old text is sent again`() = runTest(dispatcher) {
         repository.updateSucceeds = false
         val vm = editViewModel()
         vm.type(name = "Ash Reed", description = "A ranger.", firstMessage = "Hello there.")
@@ -738,7 +738,7 @@ class CreateCharacterViewModelTest {
     }
 
     @Test
-    fun `created without its picture and its greetings, both are sent again`() = runTest(dispatcher) {
+    fun `when neither the picture nor the greetings were saved, Save sends both again`() = runTest(dispatcher) {
         repository.createSavesPicture = false
         repository.greetingsSucceed = false
         val vm = viewModel()
@@ -758,7 +758,7 @@ class CreateCharacterViewModelTest {
     }
 
     @Test
-    fun `after that, a changed field is sent too, and cleared greetings are sent as an empty list`() = runTest(dispatcher) {
+    fun `after the greetings failed, Save also sends fields changed since, and an emptied list of greetings`() = runTest(dispatcher) {
         repository.greetingsSucceed = false
         val vm = viewModel()
         vm.update(withGreetings)
@@ -792,7 +792,7 @@ class CreateCharacterViewModelTest {
     }
 
     @Test
-    fun `in Edit a retry sends only the greetings, also when they were typed back`() = runTest(dispatcher) {
+    fun `after only the greetings failed in Edit, Save sends just the greetings again`() = runTest(dispatcher) {
         repository.card = fullCard
         repository.greetingsSucceed = false
         val vm = editViewModel()
@@ -813,7 +813,7 @@ class CreateCharacterViewModelTest {
     }
 
     @Test
-    fun `fields that failed hold the greetings back`() = runTest(dispatcher) {
+    fun `in Edit the greetings aren't sent when saving the fields failed`() = runTest(dispatcher) {
         repository.card = fullCard
         repository.updateSucceeds = false
         val vm = editViewModel()
@@ -916,7 +916,7 @@ class CreateCharacterViewModelTest {
     }
 
     @Test
-    fun `an empty or discarded second form leaves the first character whose save failed`() = runTest(dispatcher) {
+    fun `a second new character that is empty or discarded doesn't delete the one whose save failed`() = runTest(dispatcher) {
         repository.createdAvatar = null
         val uses = listOf<(CreateCharacterViewModel) -> Unit>(
             { it.keepUnsaved() },
@@ -973,7 +973,7 @@ class CreateCharacterViewModelTest {
     // The unsaved character kept on the phone
 
     @Test
-    fun `a new character is kept a second after the last change, with its picture`() = runTest(dispatcher) {
+    fun `an unsaved character is stored a second after the last change, with its picture`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.type(name = "As")
         advanceTimeBy(900.milliseconds)
@@ -989,7 +989,7 @@ class CreateCharacterViewModelTest {
     }
 
     @Test
-    fun `going to the background keeps it at once`() = runTest(dispatcher) {
+    fun `going to the background stores an unsaved character at once`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.type(name = "Ash")
         vm.keepUnsaved()
@@ -997,7 +997,7 @@ class CreateCharacterViewModelTest {
     }
 
     @Test
-    fun `Continue brings everything back`() = runTest(dispatcher) {
+    fun `Continue restores the unsaved character's text, picture and crop`() = runTest(dispatcher) {
         val kept = NewCharacter(withGreetings, "file:///picture", framing)
         unsaved.kept = kept
         val vm = viewModel()
@@ -1012,7 +1012,7 @@ class CreateCharacterViewModelTest {
     }
 
     @Test
-    fun `a picture picked while the app was closed stays on Continue and goes on Start over`() = runTest(dispatcher) {
+    fun `Continue keeps a picture that was picked while the app was closed, Start over drops it`() = runTest(dispatcher) {
         unsaved.kept = NewCharacter(withGreetings, "file:///old", PhotoCrop.Full)
         val vm = viewModel()
         vm.setPicture("content://picked/1", framing)
@@ -1027,7 +1027,7 @@ class CreateCharacterViewModelTest {
     }
 
     @Test
-    fun `Start over deletes it and keeps the next one`() = runTest(dispatcher) {
+    fun `Start over deletes the stored character, and the next one is stored again`() = runTest(dispatcher) {
         unsaved.kept = NewCharacter(withGreetings)
         val vm = viewModel()
         vm.startOver()
@@ -1040,7 +1040,7 @@ class CreateCharacterViewModelTest {
     }
 
     @Test
-    fun `leaving the question or going to the background leaves the kept one alone`() = runTest(dispatcher) {
+    fun `closing the Continue or Start over question keeps the stored character`() = runTest(dispatcher) {
         unsaved.kept = NewCharacter(withGreetings)
         val vm = viewModel()
         val events = events(vm)
@@ -1053,7 +1053,7 @@ class CreateCharacterViewModelTest {
     }
 
     @Test
-    fun `it is deleted once created and never written again`() = runTest(dispatcher) {
+    fun `a stored character is deleted once it is created, and not stored again`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.type(name = "Ash")
         vm.keepUnsaved()
@@ -1065,7 +1065,7 @@ class CreateCharacterViewModelTest {
     }
 
     @Test
-    fun `Discard deletes it, a failed or unanswered create doesn't`() = runTest(dispatcher) {
+    fun `Discard deletes the stored character, but a failed create keeps it`() = runTest(dispatcher) {
         repository.createdAvatar = null
         val vm = viewModel()
         vm.type(name = "Ash")
@@ -1081,7 +1081,7 @@ class CreateCharacterViewModelTest {
     }
 
     @Test
-    fun `Edit neither keeps nor touches a kept one`() = runTest(dispatcher) {
+    fun `editing an existing character never changes the stored unsaved one`() = runTest(dispatcher) {
         val kept = NewCharacter(withGreetings)
         unsaved.kept = kept
         val vm = editViewModel()

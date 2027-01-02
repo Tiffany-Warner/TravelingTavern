@@ -21,7 +21,7 @@ class OwnPictureDraftTest {
     }
 
     @Test
-    fun `an answer longer than the field ends at a whole sentence`() {
+    fun `an answer that is too long is shortened to its last whole sentence`() {
         val text = OwnPictureDraft.read("Red hair. " + "A long coat. ".repeat(200), "Theo", cutOff = false)
         assertTrue(text.length in 1_900..PictureWish.MAX_DESCRIPTION)
         assertTrue(text.endsWith("."))

@@ -118,7 +118,7 @@ class ProfileEditorViewModelTest {
     }
 
     @Test
-    fun `duplicate names the copy, and a locked copy says it keeps the connection`() = runTest(dispatcher) {
+    fun `a duplicate is named as a copy, and a copy of a locked profile says it keeps the connection`() = runTest(dispatcher) {
         val vm = viewModel(mode = Route.MODE_DUPLICATE, index = 2)
         advanceUntilIdle()
         assertEquals("Manual (copy)", vm.editing().draft.name)
@@ -159,7 +159,7 @@ class ProfileEditorViewModelTest {
     }
 
     @Test
-    fun `a profile that moved shows Gone, and a save into a moved profile says so`() = runTest(dispatcher) {
+    fun `a profile that was moved or removed meanwhile says that it is gone, when opened and when saved`() = runTest(dispatcher) {
         val moved = viewModel(key = "other")
         advanceUntilIdle()
         assertEquals(ProfileEditorUiState.Gone, moved.uiState.value)
@@ -187,7 +187,7 @@ class ProfileEditorViewModelTest {
     }
 
     @Test
-    fun `the pickers offer Custom only when it's set, and the profile's own prompt`() = runTest(dispatcher) {
+    fun `the lists of choices also contain the profile's own unusual prompt, and Custom only when it is set`() = runTest(dispatcher) {
         val vm = viewModel()
         advanceUntilIdle()
         assertFalse(ProfileConnection.Custom in vm.editing().connectionChoices)

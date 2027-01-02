@@ -15,14 +15,14 @@ class CityTimeTest {
     private fun city(zone: String) = City(zone, "Somewhere", "")
 
     @Test
-    fun `the time in the city, and the user's own without one`() {
+    fun `the time is the city's, or the user's own without a city`() {
         assertEquals("2026-12-25T01:12", TOKYO.timeAt(losAngeles).toLocalDateTime().toString())
         assertEquals("2026-12-24T21:42", city("Asia/Calcutta").timeAt(losAngeles).toLocalDateTime().toString())
         assertEquals(losAngeles, null.timeAt(losAngeles))
     }
 
     @Test
-    fun `another time only when the clocks differ right now, also by half an hour`() {
+    fun `a city counts as at another time only when its clock differs now, even by half an hour`() {
         assertTrue(TOKYO.isAtAnotherTime(losAngeles))
         assertFalse(city("America/Los_Angeles").isAtAnotherTime(losAngeles))
         assertFalse("another zone at the same hour", city("America/Tijuana").isAtAnotherTime(losAngeles))
@@ -34,7 +34,7 @@ class CityTimeTest {
     }
 
     @Test
-    fun `the day shows only when it isn't the user's`() {
+    fun `the day is added only when it differs from the user's`() {
         assertTrue(isAnotherDay(TOKYO.timeAt(losAngeles), losAngeles))
         assertFalse(isAnotherDay(city("Africa/Accra").timeAt(losAngeles), losAngeles))
         assertFalse("before midnight in Tokyo", isAnotherDay(TOKYO.timeAt(losAngeles.withHour(6)), losAngeles.withHour(6)))

@@ -11,7 +11,7 @@ class SuggestedLorebookNameTest {
         assertEquals(name, SuggestedLorebookName(expected, taken), suggest(name, existing))
 
     @Test
-    fun `the file's name without its ending`() {
+    fun `the suggested name is the file's name without its ending`() {
         assertSuggests("Old Harbor", "Old Harbor.json")
         assertSuggests("Old Harbor", "Old Harbor.JSON")
         assertSuggests("Tales v1.2", "Tales v1.2.lorebook")
@@ -21,20 +21,20 @@ class SuggestedLorebookNameTest {
     }
 
     @Test
-    fun `a taken name gets the next free number and says whose it is`() {
+    fun `a name that is taken gets the next free number, and the lorebook that has it is named`() {
         assertSuggests("Eldoria (2)", "Eldoria.json", taken = "Eldoria")
         assertSuggests("eldoria (2)", "eldoria.json", taken = "Eldoria")
         assertSuggests("CAFE (3)", "CAFE.json", taken = "Café", existing = listOf("Café", "Cafe (2)"))
     }
 
     @Test
-    fun `nothing usable left`() {
+    fun `a file name with nothing usable suggests the name Lorebook`() {
         listOf(".json", "", "???.json", "con.json", " . .json").forEach { assertSuggests("Lorebook", it) }
         assertSuggests("Lorebook (2)", ".json", taken = "lorebook", existing = listOf("lorebook"))
     }
 
     @Test
-    fun `a long name leaves room for its number`() {
+    fun `a long name is shortened to leave room for its number`() {
         val long = "a".repeat(100)
         assertSuggests(long, "a".repeat(120))
         assertSuggests("a".repeat(96) + " (2)", "a".repeat(120), taken = long, existing = listOf(long))

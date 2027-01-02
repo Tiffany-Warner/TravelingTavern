@@ -147,7 +147,7 @@ class CharacterImportRepositoryImplTest {
     }
 
     @Test
-    fun `exactly 50 MB is fine, one byte more isn't, also when the size wasn't known before`() = scope.runTest {
+    fun `a card of exactly 50 MB is accepted and a larger one refused, even when the size wasn't known before`() = scope.runTest {
         val half = ByteArray((CardFileRules.MAX_BYTES / 2).toInt())
         files.file = CardFile("Wren.png", CardFileRules.MAX_BYTES)
         files.pieces = listOf(half, half)
@@ -170,7 +170,7 @@ class CharacterImportRepositoryImplTest {
     }
 
     @Test
-    fun `SillyTavern's own answers`() = scope.runTest {
+    fun `each answer SillyTavern can give has its own result`() = scope.runTest {
         answer = """"ok":false,"error":"noCharacter""""
         assertEquals(failed(CardImportFailure.NoCharacter), importing().await())
         answer = """"ok":false,"error":"busy""""
@@ -195,7 +195,7 @@ class CharacterImportRepositoryImplTest {
     }
 
     @Test
-    fun `without an answer the characters tell, and nothing is sent again`() = scope.runTest {
+    fun `without an answer, the list of characters tells whether the card was added, and it isn't sent again`() = scope.runTest {
         assertEquals(failed(CardImportFailure.NothingAdded), unanswered(listOf("Ash.png")))
         assertEquals(emptyList<List<String>>(), finished)
         assertEquals(CardImportResult.Imported("Wren.png"), unanswered(listOf("Ash.png", "Wren.png")))
@@ -207,7 +207,7 @@ class CharacterImportRepositoryImplTest {
     }
 
     @Test
-    fun `unknown characters before the import mean check Characters`() = scope.runTest {
+    fun `without an answer and without an earlier list, the import may have been added`() = scope.runTest {
         characters = null
         answer = """"ok":false,"error":"noAnswer""""
         val import = importing()
@@ -217,7 +217,7 @@ class CharacterImportRepositoryImplTest {
     }
 
     @Test
-    fun `a page that reloads after the send is asked once it is back`() = scope.runTest {
+    fun `when the page reloads after the card was sent, the list is checked once the page is back`() = scope.runTest {
         answer = null
         val import = importing()
         characters = listOf("Ash.png", "Wren.png")
@@ -242,7 +242,7 @@ class CharacterImportRepositoryImplTest {
     }
 
     @Test
-    fun `a large picture is looked for a third time`() = scope.runTest {
+    fun `for a large card the list is checked a third time`() = scope.runTest {
         answer = """"ok":false,"error":"noAnswer""""
         files.pieces = listOf(ByteArray(11 * 1024 * 1024))
         val import = importing()
@@ -283,10 +283,10 @@ class CharacterImportRepositoryImplTest {
     }
 
     @Test
-    fun `after a takeover a character that landed is readied once this phone is back`() = scope.runTest { readiedOnceBackFrom(ParkReason.Held) }
+    fun `a character that was added during a takeover is finished once this phone has SillyTavern again`() = scope.runTest { readiedOnceBackFrom(ParkReason.Held) }
 
     @Test
-    fun `the same after the server was gone for a while`() = scope.runTest { readiedOnceBackFrom(ParkReason.Unreadable) }
+    fun `a character that was added while the server was unreachable is finished once it is back`() = scope.runTest { readiedOnceBackFrom(ParkReason.Unreadable) }
 
     @Test
     fun `a lost import isn't settled on another server`() = scope.runTest {
@@ -330,7 +330,7 @@ class CharacterImportRepositoryImplTest {
     }
 
     @Test
-    fun `an unknown server means check Characters, and nothing is settled later`() = scope.runTest {
+    fun `when the server isn't known, the import may have been added and isn't checked later`() = scope.runTest {
         switchTo(null)
         answer = """"ok":false,"error":"noAnswer""""
         val import = importing()
@@ -375,7 +375,7 @@ class CharacterImportRepositoryImplTest {
     }
 
     @Test
-    fun `a server switched while another import runs settles neither`() = scope.runTest {
+    fun `when the server changes during a second import, neither import is checked later`() = scope.runTest {
         val other = settlingBehindAnother()
         characters = listOf("Ash.png", "Wren.png", "Ivy.png")
         switchTo(OTHER)
@@ -417,7 +417,7 @@ class CharacterImportRepositoryImplTest {
     }
 
     @Test
-    fun `a refused or lost piece sends nothing`() = scope.runTest {
+    fun `when a piece of the file is refused or lost, no import is started`() = scope.runTest {
         coEvery { client.importPiece(any(), any(), any()) } returns false
         assertEquals(failed(CardImportFailure.NothingAdded), importing().await())
         coEvery { client.startImport(any(), any()) } returns false
@@ -463,7 +463,7 @@ class CharacterImportRepositoryImplTest {
     }
 
     @Test
-    fun `a card with expression pictures is sent only when none are replaced, or the user said so`() = scope.runTest {
+    fun `a card whose expression pictures would replace others is sent only after the user agreed`() = scope.runTest {
         files.file = CardFile("Mira.charx", 4)
         pictures = CharxPictures.InFolder("Mira")
         var listed = """"ok":true,"files":[{"path":"/characters/Mira/joy.png"}]"""

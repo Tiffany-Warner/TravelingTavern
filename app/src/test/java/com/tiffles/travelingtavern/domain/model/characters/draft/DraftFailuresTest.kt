@@ -10,7 +10,7 @@ class DraftFailuresTest {
         DraftFailures.of(DraftErrorFacts(status, serverStatus, words)).cause
 
     @Test
-    fun `each cause is known by its status and by the status's name`() {
+    fun `each cause is recognized by the status number and by the status text`() {
         val expected = mapOf(
             DraftFailureCause.KeyRejected to mapOf(401 to "Unauthorized"),
             DraftFailureCause.NoCredit to mapOf(402 to "Payment Required"),
@@ -29,19 +29,19 @@ class DraftFailuresTest {
     }
 
     @Test
-    fun `SillyTavern's quota error is about credit and shows no words`() {
+    fun `SillyTavern's own error for a used-up quota counts as no credit`() {
         assertEquals(DraftFailure(DraftFailureCause.NoCredit), DraftFailures.of(DraftErrorFacts(words = "[object Object]")))
     }
 
     @Test
-    fun `an AI that SillyTavern can't reach`() {
+    fun `connection errors on the server count as the AI being unreachable`() {
         listOf("Connection refused", "connect ECONNREFUSED 192.0.2.1:5000", "request failed, reason: socket hang up").forEach {
             assertEquals(it, DraftFailure(DraftFailureCause.AiUnreachable), DraftFailures.of(DraftErrorFacts(serverStatus = 500, words = it)))
         }
     }
 
     @Test
-    fun `the service's own words are kept and can name the cause`() {
+    fun `the service's own words are kept, and can tell the cause`() {
         val long = "This model's maximum context length is 8192 tokens."
         assertEquals(DraftFailure(DraftFailureCause.Refused, long), DraftFailures.of(DraftErrorFacts(words = long)))
         assertEquals(DraftFailureCause.KeyRejected, cause(words = "Incorrect API key provided: sk-x"))
@@ -52,7 +52,7 @@ class DraftFailuresTest {
     }
 
     @Test
-    fun `nothing known says so, also when only SillyTavern's own status is`() {
+    fun `without any useful detail the cause is unknown`() {
         assertEquals(DraftFailure(DraftFailureCause.Unknown), DraftFailures.of(DraftErrorFacts()))
         assertEquals(DraftFailureCause.Unknown, cause(status = 418))
         assertEquals(DraftFailureCause.Unknown, cause(serverStatus = 500))
@@ -60,7 +60,7 @@ class DraftFailuresTest {
     }
 
     @Test
-    fun `an empty answer`() {
+    fun `an empty answer is either out of room or simply empty`() {
         assertEquals(DraftFailureCause.NoRoomLeft, DraftFailures.ofEmptyAnswer(lengthReached = true, onlyThinking = false).cause)
         assertEquals(DraftFailureCause.NoRoomLeft, DraftFailures.ofEmptyAnswer(lengthReached = false, onlyThinking = true).cause)
         assertEquals(DraftFailureCause.Empty, DraftFailures.ofEmptyAnswer(lengthReached = false, onlyThinking = false).cause)

@@ -18,7 +18,7 @@ class MakePictureTextsTest {
     }
 
     @Test
-    fun `every cause has its text`() {
+    fun `every reason a moment couldn't be described has its text`() {
         val texts = mapOf(
             DraftFailureCause.ConnectionLost to R.string.draft_failed_connection,
             DraftFailureCause.AiUnreachable to R.string.draft_failed_unreachable,
@@ -42,7 +42,7 @@ class MakePictureTextsTest {
     }
 
     @Test
-    fun `the service's words come second, and alone when nobody knows more`() {
+    fun `the service's own words follow the app's text, or stand alone when the reason is unknown`() {
         assertEquals(
             listOf("text ${R.string.draft_failed_credit}", "said Top up"),
             DraftFailure(DraftFailureCause.NoCredit, "Top up").momentLines(resources)
@@ -52,7 +52,7 @@ class MakePictureTextsTest {
     }
 
     @Test
-    fun `every refusal has its text`() {
+    fun `every reason a picture couldn't be started has its text`() {
         val texts = mapOf(
             PictureStart.AlreadyMaking to R.string.make_picture_busy,
             PictureStart.Stale to R.string.chat_message_changed,

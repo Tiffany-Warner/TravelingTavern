@@ -175,7 +175,7 @@ class LorebookRepositoryImplTest {
     }
 
     @Test
-    fun `whether a chat's lorebook can go too - what the page says, and never when in doubt`() = runTest {
+    fun `a chat's lorebook can be deleted too only when the page says that nothing else uses it`() = runTest {
         val chat = ChatRef("Mara.png", "Mara - 1")
         suspend fun found(fields: String): DeletableLorebook {
             coEvery { client.requestDeletableLorebook(any(), "Mara.png", "Mara - 1") } coAnswers {

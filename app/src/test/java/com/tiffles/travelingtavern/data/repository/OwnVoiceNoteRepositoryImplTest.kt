@@ -123,7 +123,7 @@ class OwnVoiceNoteRepositoryImplTest {
     }
 
     @Test
-    fun `nothing is left of one that is too short, failed or was cancelled`() = runBlocking {
+    fun `a recording that is too short, failed or was cancelled leaves no file behind`() = runBlocking {
         samples = RECORDING_RATE - 1
         assertEquals(RecordingResult.TooShort, repository.record(stopped) { _, _ -> })
         assertTrue(leftFiles().isEmpty())
@@ -139,7 +139,7 @@ class OwnVoiceNoteRepositoryImplTest {
     }
 
     @Test
-    fun `a recognizer that breaks or never ends counts as failed`() = runTest {
+    fun `speech recognition that breaks or never ends counts as failed`() = runTest {
         val recording = VoiceRecording("a", 10.seconds, emptyList())
         assertEquals("Hey", (repository.textOf(recording) as HeardResult.Words).text)
         hear = { throw SecurityException("no microphone") }
@@ -155,7 +155,7 @@ class OwnVoiceNoteRepositoryImplTest {
     }
 
     @Test
-    fun `the page gets the sound in pieces, then the words, and its answer counts`() = runBlocking {
+    fun `a voice note is sent in pieces and then with its text, and each answer is told apart`() = runBlocking {
         val pieces = mutableListOf<ByteArray>()
         coEvery { client.voiceNotePiece(any(), any(), any()) } answers { pieces += Base64.getDecoder().decode(thirdArg<String>()); true }
         val recording = recorded()
@@ -182,7 +182,7 @@ class OwnVoiceNoteRepositoryImplTest {
     }
 
     @Test
-    fun `X, a page that starts again and one that refuses all let go of what the page has`() = runBlocking {
+    fun `when sending is cancelled, interrupted or refused, the page drops the voice note it has`() = runBlocking {
         val recording = recorded()
         val sending = launch { repository.send(chat, recording, "Hey") }
         val id = withTimeout(5.seconds) { requestId.await() }
@@ -239,7 +239,7 @@ class OwnVoiceNoteRepositoryImplTest {
     }
 
     @Test
-    fun `X, a page that starts again and one that refuses all let go of a service's text`() = runBlocking {
+    fun `when a service's text is cancelled, interrupted or refused, the page drops the recording it has`() = runBlocking {
         serviceInUse("elevenlabs")
         coEvery { client.turnIntoText(any(), any()) } answers { requestId.complete(firstArg()); true }
         val recording = recorded()
@@ -261,7 +261,7 @@ class OwnVoiceNoteRepositoryImplTest {
     }
 
     @Test
-    fun `the page's taps come with their voice note`() = runBlocking {
+    fun `taps on a voice note in the page are passed on with that voice note`() = runBlocking {
         val taps = mutableListOf<OwnVoiceNoteTap>()
         val watching = launch(Dispatchers.Unconfined) { repository.taps.collect { taps += it } }
         val note = OwnVoiceNote(chat, 3, "today", "Hey", isLatest = true, replyBy = "Theo")
@@ -274,7 +274,7 @@ class OwnVoiceNoteRepositoryImplTest {
     }
 
     @Test
-    fun `fixing and deleting end as the page says, and as failed when it can't`() = runBlocking {
+    fun `changing and deleting a voice note end as the page says, or as failed without an answer`() = runBlocking {
         val note = OwnVoiceNote(chat, 3, "today", "Hey", isLatest = true, replyBy = "Theo")
         coEvery { client.fixVoiceNote(any(), any(), any(), any()) } answers { requestId.complete(firstArg()); true }
         coEvery { client.deleteVoiceNote(any(), any()) } answers { requestId.complete(firstArg()); true }
@@ -302,7 +302,7 @@ class OwnVoiceNoteRepositoryImplTest {
     }
 
     @Test
-    fun `playing makes a sound file and takes it away again`() = runBlocking {
+    fun `playing a recording uses a temporary sound file that is deleted afterwards`() = runBlocking {
         val recording = recorded()
         var played: WavAudio? = null
         val places = mutableListOf<Duration>()

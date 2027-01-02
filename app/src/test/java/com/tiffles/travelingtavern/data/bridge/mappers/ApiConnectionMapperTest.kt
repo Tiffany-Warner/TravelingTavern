@@ -42,14 +42,14 @@ class ApiConnectionMapperTest {
     )
 
     @Test
-    fun `status is Not checked when the check was bypassed, never Connected`() {
+    fun `a connection whose check was skipped shows as Not checked, never as Connected`() {
         assertEquals(ApiStatus.NotChecked, message(connected = true, bypassed = true).toDomain().status)
         assertEquals(ApiStatus.Connected, message(connected = true).toDomain().status)
         assertEquals(ApiStatus.NotConnected, message(connected = false, bypassed = true).toDomain().status)
     }
 
     @Test
-    fun `fields and APIs carry over`() {
+    fun `the connection's fields and its list of APIs are read`() {
         val connection = message().toDomain()
 
         assertEquals("openai", connection.api)
@@ -83,7 +83,7 @@ class ApiConnectionMapperTest {
     }
 
     @Test
-    fun `key rules and model kinds`() {
+    fun `each key rule and each kind of model list is read`() {
         val sources = listOf(
             ApiSetupDto("a", setUp = true, key = "required", modelKind = "list"),
             ApiSetupDto("b", setUp = true, key = "none", modelKind = "server")

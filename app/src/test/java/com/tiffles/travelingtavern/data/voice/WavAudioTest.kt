@@ -30,7 +30,7 @@ class WavAudioTest {
     private fun read(bytes: ByteArray): WavAudio? = WavAudio.read(File(folder.root, "a.wav").apply { writeBytes(bytes) })
 
     @Test
-    fun `reads the samples, their rate and length, past other chunks`() {
+    fun `the samples, rate and length are read, even with other data in front of them`() {
         val samples = shortArrayOf(1, -2, 300, -400)
         listOf(0, 3, 4).forEach { extra ->
             val audio = checkNotNull(read(wavOf(samples, extra = extra)))
@@ -46,7 +46,7 @@ class WavAudioTest {
     }
 
     @Test
-    fun `null for anything else`() {
+    fun `files that aren't a usable WAV recording are refused`() {
         assertNull(read(ByteArray(0)))
         assertNull(read("RIFF but not really a wave".toByteArray()))
         assertNull(read(wavOf(shortArrayOf(1), bits = 8)))
@@ -64,10 +64,10 @@ class WavAudioTest {
     }
 
     @Test
-    fun `silence stays flat`() = assertEquals(listOf(3, 3), WavAudio(ShortArray(10) { 3 }, 1000, 1).wave(2))
+    fun `the wave of a silent recording is flat`() = assertEquals(listOf(3, 3), WavAudio(ShortArray(10) { 3 }, 1000, 1).wave(2))
 
     @Test
-    fun `the wave is measured against its loudest part`() {
+    fun `the wave's bars are measured against the loudest part`() {
         val audio = WavAudio(ShortArray(100) { if (it < 50) 1000 else if (it < 75) 500 else 0 }, 1000, 1)
         assertEquals(listOf(100, 100, 50, 0), audio.wave(4))
         assertEquals(List(25) { 0 }, WavAudio(ShortArray(10), 1000, 1).wave(25))

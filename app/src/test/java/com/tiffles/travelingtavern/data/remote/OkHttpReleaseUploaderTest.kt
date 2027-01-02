@@ -142,7 +142,7 @@ class OkHttpReleaseUploaderTest {
     }
 
     @Test
-    fun `no token means no upload`() = runTest {
+    fun `without a token nothing is uploaded`() = runTest {
         answer("/csrf-token", Answer(500))
         answer("/api/files/upload", Answer(200))
 

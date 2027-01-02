@@ -16,7 +16,7 @@ class PictureSettingsTest {
     private fun named(vararg names: String) = PictureSettings(profiles = names.map { profile(it) })
 
     @Test
-    fun `deleting the default makes the next in the list the default`() {
+    fun `when the default profile is deleted, the next one in the list becomes the default`() {
         val three = settings("a", "b", "c", default = "b")
         assertEquals("c", three.defaultAfterDeleting("b"))
         assertEquals("b", three.defaultAfterDeleting("a"))
@@ -25,7 +25,7 @@ class PictureSettingsTest {
     }
 
     @Test
-    fun `a duplicate gets the next free number`() {
+    fun `a copy's name gets the next free number`() {
         assertEquals("Fast", named("Good").freeName("Fast"))
         assertEquals("Fast 2", named("Fast").freeName("Fast"))
         assertEquals("Fast 3", named("Fast", "fast 2").freeName("Fast"))
@@ -36,7 +36,7 @@ class PictureSettingsTest {
     }
 
     @Test
-    fun `a name is taken by another profile only, capital letters and spaces aside`() {
+    fun `a name is taken when another profile has it, whatever the capitals and spaces`() {
         val two = named("Fast", "Good")
         assertTrue(two.isNameTaken(" fast ", "Good"))
         assertFalse(two.isNameTaken("Fast", "Fast"))
@@ -44,7 +44,7 @@ class PictureSettingsTest {
     }
 
     @Test
-    fun `there is room for twenty`() {
+    fun `there can be twenty profiles at most`() {
         assertTrue(settings(*Array(19) { "p$it" }).hasRoom)
         assertFalse(settings(*Array(20) { "p$it" }).hasRoom)
     }

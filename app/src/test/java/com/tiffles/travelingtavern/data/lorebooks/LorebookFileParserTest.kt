@@ -23,7 +23,7 @@ class LorebookFileParserTest {
         contents.forEach { assertEquals(it, LorebookFileResult.Failed(failure), parse(it)) }
 
     @Test
-    fun `SillyTavern's own, with entries as an object or a list`() {
+    fun `SillyTavern's own lorebook files are read, with entries as an object or a list`() {
         assertBook("""{"entries":{}}""", 0)
         assertBook("""{"entries":{"0":{"key":["a"]},"7":{"key":[]}},"name":"Inside","extensions":{}}""", 2)
         assertBook("""{"entries":[{"key":["a"]}]}""", 1)
@@ -31,14 +31,14 @@ class LorebookFileParserTest {
     }
 
     @Test
-    fun `the formats SillyTavern converts itself`() {
+    fun `lorebook files from other programs that SillyTavern converts are read`() {
         assertBook("""{"lorebookVersion":5,"entries":[{"keys":["a"]},{"keys":["b"]}]}""", 2)
         assertBook("""{"kind":"memory","name":"x","entries":[{"keywords":["a"]}]}""", 1)
         assertBook("""{"type":"risu","ver":1,"data":[{"key":"a"},{"key":"b"},{"key":"c"}]}""", 3)
     }
 
     @Test
-    fun `both card formats, with their own name when they have one`() {
+    fun `lorebooks in both card formats are read, with their own name when they have one`() {
         assertBook("""{"spec":"lorebook_v3","data":{"name":"The Coast","entries":[{"keys":["a"]}]}}""", 1, isCardFormat = true, name = "The Coast")
         assertBook("""{"spec":"lorebook_v3","data":{"entries":[]}}""", 0, isCardFormat = true)
         assertBook("""{"name":"Shared","entries":[{"keys":["a"]},{"keys":[]}]}""", 2, isCardFormat = true, name = "Shared")
@@ -46,7 +46,7 @@ class LorebookFileParserTest {
     }
 
     @Test
-    fun `a character card, also with entries in it`() = assertFails(
+    fun `a character card isn't a lorebook, even when it has entries in it`() = assertFails(
         LorebookImportFailure.IsCharacter,
         """{"spec":"chara_card_v2","data":{"character_book":{"entries":[]}}}""",
         """{"spec":"chara_card_v3","entries":{}}""",
@@ -54,13 +54,13 @@ class LorebookFileParserTest {
     )
 
     @Test
-    fun `a picture`() {
+    fun `a picture isn't a lorebook`() {
         val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2)
         assertEquals(LorebookFileResult.Failed(LorebookImportFailure.IsPicture), LorebookFileParser.parse("Book.json", png))
     }
 
     @Test
-    fun `no lorebook`() = assertFails(
+    fun `any other file isn't a lorebook`() = assertFails(
         LorebookImportFailure.NotALorebook,
         "", "hello", "[]", "{", "7", "null", "{}",
         """{"entries":7}""",
@@ -73,7 +73,7 @@ class LorebookFileParserTest {
     )
 
     @Test
-    fun `a byte order mark is ignored, and the content stays as it is`() {
+    fun `a byte order mark is accepted, and the content is kept byte for byte`() {
         val content = "\uFEFF{\"entries\":{\"0\":{}}}"
         assertBook(content, 1)
         assertArrayEquals(content.toByteArray(), fileOf(content).content)

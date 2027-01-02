@@ -84,7 +84,7 @@ class SummariesRepositoryImplTest {
     private val state get() = repository.run.value?.state
 
     @Test
-    fun `sources are typed, and another open chat is told apart`() = scope.runTest {
+    fun `the sources of a summary are read with their kind, and another open chat is a failure`() = scope.runTest {
         coEvery { client.requestSummarySources(any(), "Mara.png", "Mara - 1") } answers {
             bridge.onRawMessage(
                 """{"v":1,"type":"summarySources","requestId":"${firstArg<String>()}","ok":true,"checked":true,"book":"Harbor","otherChats":true,""" +
@@ -152,7 +152,7 @@ class SummariesRepositoryImplTest {
     }
 
     @Test
-    fun `no answer can't be told, and nothing is sent again`() = scope.runTest {
+    fun `a summary without an answer from the page is unknown, and isn't asked for again`() = scope.runTest {
         coEvery { client.makeSummary(any(), any()) } returns true
         assertTrue(repository.make(request()).isSuccess)
         assertEquals(SummaryRunState.Unknown, state)
@@ -160,7 +160,7 @@ class SummariesRepositoryImplTest {
     }
 
     @Test
-    fun `with a Jobs drawer the job takes over, and no job in time can't be told`() = scope.runTest {
+    fun `a summary with a job is left to that job, and without one in time its state is unknown`() = scope.runTest {
         pageAnswers(""""ok":true,"jobs":true""")
         memoryBooks.jobs.value = listOf(memoryJob(id = "old"))
         repository.make(request())
@@ -174,7 +174,7 @@ class SummariesRepositoryImplTest {
     }
 
     @Test
-    fun `without one, a new summary of that kind in the book means saved`() = scope.runTest {
+    fun `a summary without a job is saved once the book has a new one of its kind`() = scope.runTest {
         book(5)
         pageAnswers(""""ok":true""")
         repository.make(request())
@@ -192,7 +192,7 @@ class SummariesRepositoryImplTest {
     }
 
     @Test
-    fun `without one, Memory Books' error means failed, only for this start`() = scope.runTest {
+    fun `a summary without a job fails when Memory Books reports an error for that start`() = scope.runTest {
         pageAnswers(""""ok":true""")
         repository.make(request())
         bridge.onRawMessage("""{"v":1,"type":"summaryFailed","requestId":"another"}""")
@@ -202,7 +202,7 @@ class SummariesRepositoryImplTest {
     }
 
     @Test
-    fun `without one, its review takes over, and a reload or the time limit can't be told`() = scope.runTest {
+    fun `a summary without a job is left to its review, and is unknown after a reload or the time limit`() = scope.runTest {
         pageAnswers(""""ok":true""")
         repository.make(request())
         memoryBooks.preview.value = summaryPreview()
@@ -220,7 +220,7 @@ class SummariesRepositoryImplTest {
     }
 
     @Test
-    fun `after the time limit it is still followed, and the real end takes the place of can't tell`() = scope.runTest {
+    fun `a summary is still followed after the time limit, and shows as saved when it arrives`() = scope.runTest {
         pageAnswers(""""ok":true""")
         repository.make(request())
         advanceTimeBy(SummariesRepositoryImpl.RUN_LIMIT.inWholeMilliseconds + 1)
@@ -274,7 +274,7 @@ class SummariesRepositoryImplTest {
     }
 
     @Test
-    fun `the first one's end during a refused second start isn't lost`() = scope.runTest {
+    fun `when the first summary ends while a second start is refused, its end still shows`() = scope.runTest {
         pageAnswers(""""ok":true""")
         repository.make(request())
         advanceTimeBy(SummariesRepositoryImpl.RUN_LIMIT.inWholeMilliseconds + 1)
@@ -326,7 +326,7 @@ class SummariesRepositoryImplTest {
     }
 
     @Test
-    fun `nothing is followed when the page never answered the start`() = scope.runTest {
+    fun `a summary isn't followed when the page never confirmed its start`() = scope.runTest {
         coEvery { client.makeSummary(any(), any()) } returns true
         repository.make(request())
         assertEquals(SummaryRunState.Unknown, state)
@@ -334,7 +334,7 @@ class SummariesRepositoryImplTest {
     }
 
     @Test
-    fun `nothing is followed when the job never showed`() = scope.runTest {
+    fun `a summary whose job never showed up isn't followed`() = scope.runTest {
         pageAnswers(""""ok":true,"jobs":true""")
         repository.make(request())
         advanceTimeBy(SummariesRepositoryImpl.JOB_LIMIT.inWholeMilliseconds + 1)

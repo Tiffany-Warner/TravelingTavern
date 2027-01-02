@@ -71,7 +71,7 @@ class CardLorebookOfferTest {
     private val CreateCharacterViewModel.offer get() = uiState.value.cardLorebook
 
     @Test
-    fun `asked only straight after an import and only with entries`() = runTest {
+    fun `the card's lorebook is offered only right after an import, and only when it has entries`() = runTest {
         assertEquals(CardLorebookOffer(entries = 3), viewModel(handle()).offer)
         assertNull(viewModel(handle(imported = false)).offer)
         repository.card = CharacterCard(name = "Wren")
@@ -79,7 +79,7 @@ class CardLorebookOfferTest {
     }
 
     @Test
-    fun `says it is saved until something changes, also after the lorebook question and a restart`() = runTest {
+    fun `the form says the import is saved until something is changed`() = runTest {
         val saved = handle()
         val viewModel = viewModel(saved)
         viewModel.skipCardLorebook()
@@ -113,7 +113,7 @@ class CardLorebookOfferTest {
     }
 
     @Test
-    fun `Not now adds nothing and isn't asked again`() = runTest {
+    fun `Not now adds no lorebook and the offer doesn't come back`() = runTest {
         val saved = handle()
         val viewModel = viewModel(saved)
         viewModel.skipCardLorebook()
@@ -142,7 +142,7 @@ class CardLorebookOfferTest {
     }
 
     @Test
-    fun `a retry says it is one, also after Android closed the app`() = runTest {
+    fun `trying the card's lorebook again is sent as a retry, even after Android closed the app`() = runTest {
         coEvery { lorebooks.addCardLorebook(any(), any()) } returns Result.failure(Exception("failed"))
         val saved = handle()
         val viewModel = viewModel(saved)
@@ -172,7 +172,7 @@ class CardLorebookOfferTest {
     }
 
     @Test
-    fun `Not now after a failure stops what may still be going on`() = runTest {
+    fun `Not now after a failed try stops the lorebook from still being added`() = runTest {
         coEvery { lorebooks.addCardLorebook(any(), any()) } returns Result.failure(Exception("failed"))
         val viewModel = viewModel(handle())
         viewModel.addCardLorebook()

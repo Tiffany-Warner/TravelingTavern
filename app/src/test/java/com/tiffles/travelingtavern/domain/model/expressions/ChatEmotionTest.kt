@@ -7,7 +7,7 @@ import org.junit.Test
 class ChatEmotionTest {
 
     @Test
-    fun `each name of an emotion is that one, and anything else is neutral`() {
+    fun `each emotion is found by its name, and an unknown name counts as neutral`() {
         Emotion.entries.forEach { assertEquals(it, emotionOf(it.label, 0.9)) }
         assertEquals(Emotion.Joy, emotionOf("JOY", 0.9))
         assertEquals(Emotion.Neutral, emotionOf("smug", 0.9))
@@ -22,5 +22,5 @@ class ChatEmotionTest {
     }
 
     @Test
-    fun `it never shows in a log`() = assertFalse("oy" in ChatEmotion("Joys chat", Emotion.Joy).toString())
+    fun `an emotion and its chat never show in toString`() = assertFalse("oy" in ChatEmotion("Joys chat", Emotion.Joy).toString())
 }

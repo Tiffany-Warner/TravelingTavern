@@ -65,7 +65,7 @@ class SceneViewModelTest {
     private val SceneViewModel.state get() = uiState.value
 
     @Test
-    fun `voice notes need character voices, and stop when Chat is left`() = runTest(dispatcher) {
+    fun `the Voice note tile needs character voices, and leaving Chat stops the sound`() = runTest(dispatcher) {
         val vm = viewModel()
         assertNull(vm.state.voice)
         voices.service.value = VoiceService.None
@@ -77,7 +77,7 @@ class SceneViewModelTest {
     }
 
     @Test
-    fun `whose voice it is follows the choice, the service and the list`() = runTest(dispatcher) {
+    fun `the tile names the character's own voice, Default, or no voice chosen yet`() = runTest(dispatcher) {
         voices.service.value = VoiceService.Kokoro
         val vm = viewModel()
         assertEquals(CharacterVoice.NotChosen, vm.state.voice)
@@ -100,7 +100,7 @@ class SceneViewModelTest {
     }
 
     @Test
-    fun `the voice sheet says what it was open for, once`() = runTest(dispatcher) {
+    fun `the voice sheet remembers why it was opened until a voice is saved`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.openVoiceSheet(VoiceSheetUse.GetVoiceNote, "Theo - 1")
         assertEquals(VoiceSheetUse.GetVoiceNote, vm.state.voiceSheet)
@@ -113,7 +113,7 @@ class SceneViewModelTest {
     }
 
     @Test
-    fun `a voice saved after another chat opened, or after the sheet closed, asks for nothing`() = runTest(dispatcher) {
+    fun `saving a voice after the chat changed or the sheet closed asks for no voice note`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.openVoiceSheet(VoiceSheetUse.GetVoiceNote, "Theo - 1")
         assertFalse(vm.onVoiceSaved("Theo - 2"))
@@ -128,7 +128,7 @@ class SceneViewModelTest {
     }
 
     @Test
-    fun `voices that were set up go on only in the chat it began in, once`() = runTest(dispatcher) {
+    fun `after setting up voices, the voice sheet opens once, only in the chat it started from`() = runTest(dispatcher) {
         val vm = viewModel()
         assertNull(vm.takeSetUp("Theo - 1", isSetUp = true))
         vm.onSetUpVoices("Theo - 1")
@@ -142,7 +142,7 @@ class SceneViewModelTest {
     }
 
     @Test
-    fun `a tap on a card's setup button is passed on, and no sheet opens afterwards`() = runTest(dispatcher) {
+    fun `Set up voices on a voice note's card opens the setup, and no voice sheet after it`() = runTest(dispatcher) {
         val vm = viewModel()
         var taps = 0
         backgroundScope.launch(dispatcher) { vm.setUpTaps.collect { taps++ } }
@@ -153,7 +153,7 @@ class SceneViewModelTest {
     }
 
     @Test
-    fun `the voice sheet that led to Character voices opens again, in its own chat only`() = runTest(dispatcher) {
+    fun `back from Character voices the voice sheet opens again, only in its own chat`() = runTest(dispatcher) {
         voices.use(VoiceService.Kokoro)
         val vm = viewModel()
         for (use in VoiceSheetUse.entries) for (isSetUp in listOf(false, true)) {
@@ -175,7 +175,7 @@ class SceneViewModelTest {
     }
 
     @Test
-    fun `the chip follows the open chat and is off while its state is unknown`() = runTest(dispatcher) {
+    fun `the Scene chip shows Mind read of the open chat, and is off while that isn't known`() = runTest(dispatcher) {
         val vm = viewModel()
         assertNull(vm.state.mindRead)
         page(first, true)
@@ -188,7 +188,7 @@ class SceneViewModelTest {
     }
 
     @Test
-    fun `opened before the state is known it asks once, and the switch waits for the answer`() = runTest(dispatcher) {
+    fun `opening the sheet before Mind read is known asks once, and the switch waits for the answer`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.open()
         assertTrue(vm.state.isOpen)
@@ -205,7 +205,7 @@ class SceneViewModelTest {
     }
 
     @Test
-    fun `no answer in 10 seconds says so, and a late one still counts`() = runTest(dispatcher) {
+    fun `an error shows after 10 seconds without an answer, and a late answer still counts`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.open()
         advanceTimeBy(SceneViewModel.LOAD_LIMIT - 1.milliseconds)
@@ -221,7 +221,7 @@ class SceneViewModelTest {
     }
 
     @Test
-    fun `opening again asks again`() = runTest(dispatcher) {
+    fun `opening the Scene sheet again clears the error and asks again`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.open()
         advanceTimeBy(SceneViewModel.LOAD_LIMIT + 1.milliseconds)
@@ -251,7 +251,7 @@ class SceneViewModelTest {
     }
 
     @Test
-    fun `a change that fails or finds a reply running moves back and says why, until the next try`() = runTest(dispatcher) {
+    fun `a Mind read change that fails moves the switch back and says why, until the next try`() = runTest(dispatcher) {
         val vm = viewModel()
         page(first, false)
         vm.open()

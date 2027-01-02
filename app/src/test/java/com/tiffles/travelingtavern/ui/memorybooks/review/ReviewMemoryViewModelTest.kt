@@ -55,7 +55,7 @@ class ReviewMemoryViewModelTest {
     }
 
     @Test
-    fun `no preview when it opens ends it as not saved`() = runTest(dispatcher) {
+    fun `opening without a preview closes the screen as not saved`() = runTest(dispatcher) {
         val (_, ended) = open(preview = null)
 
         assertEquals(listOf(ReviewMemoryEnd.NotSaved), ended)
@@ -124,7 +124,7 @@ class ReviewMemoryViewModelTest {
     }
 
     @Test
-    fun `gone on save ends it as not saved`() = runTest(dispatcher) {
+    fun `saving a preview that is gone closes the screen as not saved`() = runTest(dispatcher) {
         val (vm, ended) = open()
         repository.failure = MemoryBooksFailure.Gone
 
@@ -152,7 +152,7 @@ class ReviewMemoryViewModelTest {
     }
 
     @Test
-    fun `the preview closing in the page ends it as not saved`() = runTest(dispatcher) {
+    fun `a preview that closes in SillyTavern closes the screen as not saved`() = runTest(dispatcher) {
         val (_, ended) = open()
 
         repository.preview.value = null
@@ -189,7 +189,7 @@ class ReviewMemoryViewModelTest {
     }
 
     @Test
-    fun `back after the screen ended still leaves`() = runTest(dispatcher) {
+    fun `Back still leaves after the screen has already ended`() = runTest(dispatcher) {
         val (vm, ended) = open()
         repository.preview.value = null
 

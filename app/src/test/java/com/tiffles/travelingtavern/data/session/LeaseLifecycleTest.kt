@@ -225,7 +225,7 @@ class LeaseLifecycleTest {
     }
 
     @Test
-    fun `nothing is released before the page reports, or unprotected`() = runTest {
+    fun `the lease isn't released before the page reports, or when protection is off`() = runTest {
         lifecycle()
         goBackground()
         store.onContinueWithoutProtection()
@@ -759,7 +759,7 @@ class LeaseLifecycleTest {
     }
 
     @Test
-    fun `no attempt starts after the return`() = runTest {
+    fun `no further try to release starts after the app is back`() = runTest {
         uploader.results = ArrayDeque(listOf(false, false, false))
         lifecycle()
         report()

@@ -22,7 +22,7 @@ class IsGeneratingUseCaseTest {
     private val isGenerating = IsGeneratingUseCase(connections, memoryBooks, summaries)
 
     @Test
-    fun `a reply, a memory and a summary each count, a failed memory doesn't`() = runTest {
+    fun `a reply, a memory and a summary each count as generating, a failed memory doesn't`() = runTest {
         assertFalse(isGenerating().first())
         connections.generating.value = true
         assertTrue(isGenerating().first())

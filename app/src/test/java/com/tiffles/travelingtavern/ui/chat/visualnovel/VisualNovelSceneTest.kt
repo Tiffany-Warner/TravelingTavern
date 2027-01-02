@@ -29,21 +29,21 @@ class VisualNovelSceneTest {
         sceneOf(chat, isPicking, isTallEnough)
 
     @Test
-    fun `with the mode on the portrait is behind the chat, in the look that was picked`() {
+    fun `with the mode on, the portrait is behind the chat in the chosen look`() {
         assertEquals(VisualNovelScene("Ivy.png", "large", "large", tint, MessageLook.Boxes, TextRoom.HalfScreen), state.scene())
         val other = state.copy(settings = VisualNovelSettings(true, MessageLook.Immersion, TextRoom.FullScreen))
         assertEquals(VisualNovelScene("Ivy.png", "large", "large", tint, MessageLook.Immersion, TextRoom.FullScreen), other.scene())
     }
 
     @Test
-    fun `the picture of an emotion takes the portrait's place, and the color stays`() {
+    fun `an expression picture replaces the portrait, and the color stays the portrait's`() {
         val scene = state.copy(expression = ShownExpression(isKnown = true, url = "joy")).scene()!!
         assertEquals(listOf("joy", "large", tint), listOf(scene.pictureUrl, scene.portraitUrl, scene.tint))
         assertNull("not the portrait first", state.copy(expression = ShownExpression()).scene()!!.pictureUrl)
     }
 
     @Test
-    fun `it steps aside when off, unread, while messages are chosen and in a low window`() {
+    fun `the mode doesn't show when off, not read yet, choosing messages or in a low window`() {
         assertNull(state.copy(settings = VisualNovelSettings()).scene())
         assertNull(state.copy(settings = null).scene())
         assertNull(state.scene(isPicking = true))
@@ -51,7 +51,7 @@ class VisualNovelSceneTest {
     }
 
     @Test
-    fun `while a chat opens there is no picture yet, only the color`() {
+    fun `while the chat opens only the color shows, without a picture`() {
         val scene = state.copy(tint = null).scene(ChatUiState.Loading(ivy))
         assertNotNull(scene)
         assertNull(scene!!.pictureUrl)
@@ -59,13 +59,13 @@ class VisualNovelSceneTest {
     }
 
     @Test
-    fun `when something else shows than the chat, the mode's look isn't there`() {
+    fun `the mode doesn't show on an error, a missing character or while waiting for a reply`() {
         listOf(ChatUiState.NotFound, ChatUiState.Error(PageError.Unreachable), ChatUiState.OpenFailed(ivy), ChatUiState.WaitingForReply(ivy))
             .forEach { assertNull("$it", state.scene(it)) }
     }
 
     @Test
-    fun `the page gets the look, and none where the mode steps aside`() {
+    fun `the page gets the chosen look, or none when the mode doesn't show`() {
         fun look(settings: VisualNovelSettings, isPicking: Boolean = false, isTallEnough: Boolean = true, isTyping: Boolean = false) =
             settings.pageLook(isPicking, isTallEnough, top = 232, tint = "#1e1428", isTyping = isTyping)
 
@@ -84,7 +84,7 @@ class VisualNovelSceneTest {
     }
 
     @Test
-    fun `a character whose color isn't known yet doesn't get the last one's`() {
+    fun `a character whose color isn't known yet gets the neutral one, not the last character's`() {
         val stages = ChatStages()
         stages.set("a", ChatStage(null, Rgb(1, 2, 3)))
         stages.set("b", ChatStage(null, tint = null))
@@ -92,7 +92,7 @@ class VisualNovelSceneTest {
     }
 
     @Test
-    fun `only the chat's own keyboard counts, and until it is closed`() {
+    fun `only a keyboard opened for the chat counts as typing, until it closes`() {
         val stages = ChatStages()
         fun after(isOpen: Boolean, hasFocus: Boolean): Boolean = stages.apply { onKeyboard(isOpen, hasFocus) }.isTyping
         assertFalse("no chat is on view", after(isOpen = true, hasFocus = true))
@@ -104,7 +104,7 @@ class VisualNovelSceneTest {
     }
 
     @Test
-    fun `of two chats on view the newest counts, and the last tint is kept`() {
+    fun `when two chats are on screen the newer one counts, and the last color stays when both are gone`() {
         val stages = ChatStages()
         val first = ChatStage(state.scene(), tint)
         val second = ChatStage(null, Rgb(1, 2, 3))
@@ -120,7 +120,7 @@ class VisualNovelSceneTest {
     }
 
     @Test
-    fun `the background shows with the mode off, once the chat is there, and never together with the mode`() {
+    fun `the character's own background shows only with the mode off, once the chat is there`() {
         val own = ChatBackground("own", "whole", PhotoCrop.Full, 1f, brightness = 0.3f)
         val off = state.copy(settings = VisualNovelSettings(), background = own)
         assertEquals(ChatBackgroundScene("own", 0.3f), off.backgroundOf(ChatUiState.Ready(ivy)))
@@ -133,7 +133,7 @@ class VisualNovelSceneTest {
     }
 
     @Test
-    fun `whose chat it was is kept while another screen covers it`() {
+    fun `the character whose chat was shown is remembered while another screen covers it`() {
         val stages = ChatStages()
         stages.set("a", ChatStage(characterId = "Ivy.png"))
         stages.set("a", null)

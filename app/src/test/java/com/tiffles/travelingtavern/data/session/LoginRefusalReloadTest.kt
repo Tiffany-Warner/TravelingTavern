@@ -111,7 +111,7 @@ class LoginRefusalReloadTest {
         }
 
     @Test
-    fun `the page's own report is left alone when the read isn't refused or the page failed`() =
+    fun `the page isn't reloaded when the login wasn't refused or the page had already failed`() =
         runTest(UnconfinedTestDispatcher()) {
             read = LeaseFileRead.Unreadable
             recovery().start()

@@ -19,7 +19,7 @@ class AddedCitiesTest {
     private fun canonicalId(zone: String) = if (zone == "Asia/Kolkata") "Asia/Calcutta" else zone
 
     @Test
-    fun `every added city has a zone the phone lists, with that zone's country`() {
+    fun `every city the app adds has a time zone the phone knows, with the country of that zone`() {
         val all = withAddedCities(phone, ::canonicalId)
         assertEquals(phone.size + ADDED_CITIES.values.sumOf { it.size }, all.size)
         ADDED_CITIES.forEach { (zone, names) ->

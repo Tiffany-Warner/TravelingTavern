@@ -21,7 +21,7 @@ class LastingSavesImplTest {
     }
 
     @Test
-    fun `a save goes on after its screen is gone, and only a failed one is told of`() = runTest(UnconfinedTestDispatcher()) {
+    fun `a save goes on after its screen was closed, and then only a failure is reported`() = runTest(UnconfinedTestDispatcher()) {
         val saves = LastingSavesImpl(backgroundScope)
         var told = 0
         backgroundScope.launch { saves.failedLater.collect { told++ } }
@@ -43,7 +43,7 @@ class LastingSavesImplTest {
     }
 
     @Test
-    fun `a save that left something out is told of when its screen is gone, not before`() = runTest(UnconfinedTestDispatcher()) {
+    fun `a save that was only partly done is reported only when its screen was closed`() = runTest(UnconfinedTestDispatcher()) {
         val saves = LastingSavesImpl(backgroundScope)
         var told = 0
         backgroundScope.launch { saves.failedLater.collect { told++ } }

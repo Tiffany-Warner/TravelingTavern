@@ -326,7 +326,7 @@ class ConnectViewModelTest {
     }
 
     @Test
-    fun `an answer nobody waits for does nothing`() = runTest {
+    fun `an answer about the local network that nobody asked for does nothing`() = runTest {
         viewModel.onUrlChange("192.0.2.1:8000")
 
         viewModel.onLocalNetworkAnswered()
@@ -335,7 +335,7 @@ class ConnectViewModelTest {
     }
 
     @Test
-    fun `an address that leads to https on the same host is tested and saved as that`() = runTest {
+    fun `an address that redirects to https on the same host is tested and saved as https`() = runTest {
         val events = collectEvents()
         viewModel.onUrlChange("tavern.example")
         viewModel.onLoginEnabledChange(true)
@@ -353,7 +353,7 @@ class ConnectViewModelTest {
     }
 
     @Test
-    fun `an address that leads to another host, or from https to http, is only named`() = runTest {
+    fun `a redirect to another host, or from https to http, is shown but not followed`() = runTest {
         listOf("http://tavern.example" to "https://other.example", "https://tavern.example" to "http://tavern.example").forEach { (typed, target) ->
             viewModel.onUrlChange(typed)
             coEvery { testConnection(typed, null, null) } returns ConnectionResult.Moved(target)
@@ -367,7 +367,7 @@ class ConnectViewModelTest {
     }
 
     @Test
-    fun `an address that keeps leading elsewhere is followed once`() = runTest {
+    fun `only the first redirect to https is followed`() = runTest {
         viewModel.onUrlChange("tavern.example")
         coEvery { testConnection("tavern.example", null, null) } returns ConnectionResult.Moved("https://tavern.example")
         coEvery { testConnection("https://tavern.example", null, null) } returns ConnectionResult.Moved("https://tavern.example:8443")

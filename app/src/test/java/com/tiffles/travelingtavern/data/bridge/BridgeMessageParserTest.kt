@@ -12,12 +12,12 @@ class BridgeMessageParserTest {
     private fun parse(raw: String) = BridgeMessageParser.parse(raw)
 
     @Test
-    fun `ready`() {
+    fun `ready is read`() {
         assertEquals(BridgeMessage.Ready, parse("""{"v":1,"type":"ready"}"""))
     }
 
     @Test
-    fun `setupNeeded`() {
+    fun `setupNeeded is read`() {
         assertEquals(BridgeMessage.SetupNeeded, parse("""{"v":1,"type":"setupNeeded"}"""))
     }
 
@@ -141,13 +141,13 @@ class BridgeMessageParserTest {
     }
 
     @Test
-    fun `chatSaved`() {
+    fun `chatSaved is read, whatever else it carries`() {
         assertEquals(BridgeMessage.ChatSaved, parse("""{"v":1,"type":"chatSaved"}"""))
         assertEquals(BridgeMessage.ChatSaved, parse("""{"v":1,"type":"chatSaved","status":500}"""))
     }
 
     @Test
-    fun `serviceRequest`() {
+    fun `serviceRequest is read, and dropped without its value`() {
         assertEquals(BridgeMessage.ServiceRequest(running = true), parse("""{"v":1,"type":"serviceRequest","running":true}"""))
         assertEquals(BridgeMessage.ServiceRequest(running = false), parse("""{"v":1,"type":"serviceRequest","running":false}"""))
         assertNull(parse("""{"v":1,"type":"serviceRequest"}"""))
@@ -242,7 +242,7 @@ class BridgeMessageParserTest {
     }
 
     @Test
-    fun `lorebook entries`() {
+    fun `lorebook entries are read`() {
         val raw = """
             {"v":1,"type":"lorebookEntries","requestId":"lb1","entries":[
               {"uid":0,"title":"eldoria","keys":["eldoria","wood"],"content":"A forest","enabled":true},
@@ -314,7 +314,7 @@ class BridgeMessageParserTest {
     }
 
     @Test
-    fun `persona results`() {
+    fun `each result of a persona change is read`() {
         assertEquals(
             BridgeMessage.PersonaResult(requestId = "pe1", ok = true, avatarId = "123-Ash.png"),
             parse("""{"v":1,"type":"personaResult","requestId":"pe1","ok":true,"avatarId":"123-Ash.png"}""")
@@ -380,7 +380,7 @@ class BridgeMessageParserTest {
     }
 
     @Test
-    fun `import answers and character ids`() {
+    fun `import answers and the list of character ids are read`() {
         assertEquals(
             BridgeMessage.ImportResult(requestId = "ci1", ok = true, avatar = "Ash.png"),
             parse("""{"v":1,"type":"importResult","requestId":"ci1","ok":true,"avatar":"Ash.png"}""")
@@ -534,7 +534,7 @@ class BridgeMessageParserTest {
     }
 
     @Test
-    fun `voice messages, whose text stays out of logs`() {
+    fun `voice messages are read, and their text never shows in the log`() {
         assertEquals(BridgeMessage.VoiceSettings("phone"), parse("""{"v":1,"type":"voiceSettings","service":"phone"}"""))
         assertEquals(
             BridgeMessage.VoiceSettingsResult("v1", ok = false, error = "newer"),
@@ -659,7 +659,7 @@ class BridgeMessageParserTest {
     }
 
     @Test
-    fun `generation state`() {
+    fun `generationState is read, and dropped without its value`() {
         assertEquals(BridgeMessage.GenerationState(true), parse("""{"v":1,"type":"generationState","running":true}"""))
         assertEquals(BridgeMessage.GenerationState(false), parse("""{"v":1,"type":"generationState","running":false}"""))
         assertNull(parse("""{"v":1,"type":"generationState"}"""))
@@ -667,14 +667,14 @@ class BridgeMessageParserTest {
     }
 
     @Test
-    fun `edit state`() {
+    fun `editState is read, and dropped without its value`() {
         assertEquals(BridgeMessage.EditState(true), parse("""{"v":1,"type":"editState","editing":true}"""))
         assertEquals(BridgeMessage.EditState(false), parse("""{"v":1,"type":"editState","editing":false}"""))
         assertNull(parse("""{"v":1,"type":"editState"}"""))
     }
 
     @Test
-    fun `page stuck`() {
+    fun `pageStuck is read with its cause or without one, and dropped with a wrong one`() {
         assertEquals(BridgeMessage.PageStuck("chat"), parse("""{"v":1,"type":"pageStuck","cause":"chat"}"""))
         assertEquals(BridgeMessage.PageStuck(null), parse("""{"v":1,"type":"pageStuck","cause":null}"""))
         assertNull(parse("""{"v":1,"type":"pageStuck","cause":[1]}"""))
@@ -979,7 +979,7 @@ class BridgeMessageParserTest {
     }
 
     @Test
-    fun `apiConnectResult and apiResult`() {
+    fun `apiConnectResult and apiResult are read`() {
         assertEquals(
             BridgeMessage.ApiConnectResult("ac1", "keyFailed", false),
             parse("""{"v":1,"type":"apiConnectResult","requestId":"ac1","outcome":"keyFailed","connected":false}""")
@@ -1019,7 +1019,7 @@ class BridgeMessageParserTest {
     }
 
     @Test
-    fun `reload answers without their request id are rejected as malformed`() {
+    fun `reload answers are read, and dropped without their request id`() {
         assertNull(parse("""{"v":1,"type":"reloadable"}"""))
         assertNull(parse("""{"v":1,"type":"reloadWaiting","reason":"reply"}"""))
         assertNull(parse("""{"v":1,"type":"reloadWaiting","requestId":7}"""))

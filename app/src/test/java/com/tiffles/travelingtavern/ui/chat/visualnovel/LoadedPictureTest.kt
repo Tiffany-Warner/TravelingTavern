@@ -10,13 +10,13 @@ class LoadedPictureTest {
     private val black = 0xFF000000.toInt()
 
     @Test
-    fun `one color stays as it is`() {
+    fun `blurring a picture of one color changes nothing`() {
         val red = IntArray(12) { 0xFFAA1005.toInt() }
         assertArrayEquals(red, averaged(red, 4, 3))
     }
 
     @Test
-    fun `a bright spot goes over to its neighbors, and no further`() {
+    fun `blurring spreads a bright spot to its direct neighbors only`() {
         val spot = IntArray(25) { if (it == 12) white else black }
         val blurred = averaged(spot, 5, 5)
         val gray = 0xFF1C1C1C.toInt()

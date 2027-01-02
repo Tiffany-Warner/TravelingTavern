@@ -112,7 +112,7 @@ class PickedExpressionRepositoryImplTest {
     private suspend fun places() = (look() as ZipLook.Found).zip.places
 
     @Test
-    fun `names are found in any folder and any case, and the plain name wins`() = runTest {
+    fun `emotion names are found in any folder and in any case, and the plain name is used before a numbered one`() = runTest {
         holds(zipOf("Ivy/", "Ivy/joy-1.png", "Ivy/sub/joy.png", "ANGER.PNG", "win\\folder\\Fear.jpeg", "../../love.webp", "grief.gif", "sadness.JPG"))
         assertEquals(
             mapOf(Emotion.Joy to 2, Emotion.Anger to 3, Emotion.Fear to 4, Emotion.Love to 5, Emotion.Grief to 6, Emotion.Sadness to 7), places()
@@ -121,13 +121,13 @@ class PickedExpressionRepositoryImplTest {
     }
 
     @Test
-    fun `a file without the name of an emotion has none, also when only the ending is wrong`() = runTest {
+    fun `a ZIP file without any picture named after an emotion has nothing to add`() = runTest {
         holds(zipOf("joyful.png", "readme.txt", "joy.txt", "joy", "background.png"))
         assertEquals(ZipLook.None, look())
     }
 
     @Test
-    fun `too many files, one that is too large, and too much in all`() = runTest {
+    fun `a ZIP file with too many files, or too much data in one file or in all, is too large`() = runTest {
         holds(zip(*Array(500) { "$it.txt" to ByteArray(0) }))
         assertEquals(ZipLook.None, look())
         holds(zip(*Array(600) { (if (it < 100) "$it/" else "$it.txt") to ByteArray(0) }))
@@ -144,7 +144,7 @@ class PickedExpressionRepositoryImplTest {
     }
 
     @Test
-    fun `a size the file states wrongly isn't believed`() = runTest {
+    fun `a file in the ZIP that is larger than it claims to be is found out`() = runTest {
         holds(fileThatLies("joy.png", ByteArray(41 * MB), stated = 10))
         assertEquals(ZipLook.TooLarge, look())
         holds(fileThatLies("joy.png", ByteArray(100), stated = 10))
@@ -152,7 +152,7 @@ class PickedExpressionRepositoryImplTest {
     }
 
     @Test
-    fun `what is no ZIP file, breaks off or can't be opened`() = runTest {
+    fun `a file that isn't a ZIP, is cut off or can't be opened is unreadable`() = runTest {
         holds("not a zip".toByteArray())
         assertEquals(ZipLook.Unreadable, look())
         holds(zip("joy.png" to Random(1).nextBytes(5000)).copyOf(700))
@@ -163,7 +163,7 @@ class PickedExpressionRepositoryImplTest {
     }
 
     @Test
-    fun `only the wanted pictures come out, one by one, and nothing stays on the phone`() = runTest {
+    fun `only the wanted pictures are unpacked, one at a time, and no copy stays on the phone`() = runTest {
         holds(zip("a/joy.png" to "still".toByteArray(), "anger.gif" to "GIF moves".toByteArray(), "fear.png" to "bad".toByteArray(), "love.png" to "x".toByteArray()))
         val found = (look() as ZipLook.Found).zip
         val got = mutableListOf<Pair<Emotion, PickedExpression>>()
@@ -185,7 +185,7 @@ class PickedExpressionRepositoryImplTest {
     }
 
     @Test
-    fun `it ends where the caller says so, or when the file has changed`() = runTest {
+    fun `unpacking stops when the caller says so, and fails when the ZIP file has changed`() = runTest {
         holds(zipOf("joy.png", "anger.png"))
         val found = (look() as ZipLook.Found).zip
         var count = 0
@@ -213,7 +213,7 @@ class PickedExpressionRepositoryImplTest {
     }
 
     @Test
-    fun `a picked picture is cropped, one that moves is sent as it is, up to 10 MB`() = runTest {
+    fun `a still picture is cropped, and a moving one up to 10 MB is sent unchanged`() = runTest {
         val crop = PhotoCrop(0f, 0f, 0.5f, 1f)
         phone["still"] = "still".toByteArray()
         phone["moves"] = "GIF moves".toByteArray()

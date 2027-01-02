@@ -70,7 +70,7 @@ class UnsavedCharacterRepositoryImplTest {
     }
 
     @Test
-    fun `the picture is copied once, and a continued one stays where it is`() = runBlocking {
+    fun `the picture is copied once, and continuing the character keeps that copy`() = runBlocking {
         val first = repository()
         first.keep(NewCharacter(full, "content://1", crop))
         first.keep(NewCharacter(full.copy(name = "Ashley"), "content://1", crop))
@@ -106,7 +106,7 @@ class UnsavedCharacterRepositoryImplTest {
     }
 
     @Test
-    fun `a blank form and a delete leave nothing, in the order they were called`() = runBlocking {
+    fun `a blank form and a delete remove the stored character, in the order they were asked for`() = runBlocking {
         val repository = repository()
         repository.keep(NewCharacter(full))
         repository.keep(NewCharacter(CharacterCard(name = " ", exampleChats = listOf("{{user}}: \n{{char}}: "))))
@@ -121,7 +121,7 @@ class UnsavedCharacterRepositoryImplTest {
     }
 
     @Test
-    fun `a character being saved isn't offered, and goes only once it was created`() = runBlocking {
+    fun `a character isn't offered while it is being saved, and is kept when the save fails`() = runBlocking {
         val repository = repository()
         val failed = repository.whileSaving(NewCharacter(full, "content://1", crop)) {
             assertNull(repository.read())
@@ -141,7 +141,7 @@ class UnsavedCharacterRepositoryImplTest {
     }
 
     @Test
-    fun `a continued character created without its picture isn't offered again, and its picture stays to be sent`() = runBlocking {
+    fun `a restored character that was created without its picture isn't offered again, and its picture stays`() = runBlocking {
         repository().run { keep(NewCharacter(full, "content://1", crop)); read() }
         val repository = repository()
         val continued = repository.read()!!
@@ -156,7 +156,7 @@ class UnsavedCharacterRepositoryImplTest {
     }
 
     @Test
-    fun `a newer character kept during the save stays, whatever becomes of the first`() = runBlocking {
+    fun `a newer unsaved character is kept, whether the save of the first one works or not`() = runBlocking {
         val newer = NewCharacter(CharacterCard(name = "Bea"))
         listOf(Result.success(CreatedCharacter("Ash.png")), Result.failure(IOException("no"))).forEach { answer ->
             val repository = repository()

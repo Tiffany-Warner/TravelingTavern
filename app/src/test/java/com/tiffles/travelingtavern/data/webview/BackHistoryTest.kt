@@ -70,7 +70,7 @@ class BackHistoryTest {
     }
 
     @Test
-    fun `each load arms it again`() {
+    fun `the back history is cleared after every page load`() {
         val reset = HistoryReset()
         reset.onLoad(server)
         assertTrue(reset.shouldClearOnFinish("http://192.0.2.1:8000/"))

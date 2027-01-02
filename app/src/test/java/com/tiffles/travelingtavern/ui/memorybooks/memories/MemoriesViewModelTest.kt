@@ -88,7 +88,7 @@ class MemoriesViewModelTest {
         MemoryBook(name, manual, boundary, count, processing = false, previews = false, overlapAllowed = false, profile = "Main", entries = entries)
 
     @Test
-    fun `memories newest first, other chats' apart, coverage from this chat's`() = runTest(dispatcher) {
+    fun `this chat's memories show newest first, apart from other chats' memories`() = runTest(dispatcher) {
         repository.book = book(listOf(memory(1, 1, start = 0), memory(2, 3, start = 10), memory(3, 2, chat = "Pip - 1", start = 6)))
 
         val state = viewModel().uiState.value as MemoriesUiState.Ready
@@ -100,7 +100,7 @@ class MemoriesViewModelTest {
     }
 
     @Test
-    fun `memories brought from another chat show newest first and never count for this one`() = runTest(dispatcher) {
+    fun `memories brought along from another chat show newest first and don't count as this chat's`() = runTest(dispatcher) {
         val brought = listOf(memory(1, 1, chat = "Mara - 0"), memory(2, 3, chat = "Mara - 0"), memory(3, 2, chat = "Pip - 1")).map { it.copy(firstMessage = null, lastMessage = null) }
         repository.book = book(brought + entry(9, MemoryKind.Summary), boundary = null, count = 4)
         val vm = viewModel()
@@ -118,14 +118,14 @@ class MemoriesViewModelTest {
     }
 
     @Test
-    fun `the first covered message is this chat's own, whatever another chat's memory says`() = runTest(dispatcher) {
+    fun `the first covered message comes from this chat's memories, not another chat's`() = runTest(dispatcher) {
         repository.book = book(listOf(memory(1, 1, chat = "Mara - 0", start = 0), memory(2, 2, start = 11, end = 29)))
 
         assertEquals(MemoryCoverage(first = 11, last = 29, newSince = 2), (viewModel().uiState.value as MemoriesUiState.Ready).coverage)
     }
 
     @Test
-    fun `kinds in a fixed order for the chips, and picking one filters`() = runTest(dispatcher) {
+    fun `the kinds show as chips in a fixed order, and picking one filters the list`() = runTest(dispatcher) {
         repository.book = book(listOf(entry(9, MemoryKind.Clip), memory(1, 1), entry(8, MemoryKind.Summary)))
         val vm = viewModel()
 
@@ -153,7 +153,7 @@ class MemoriesViewModelTest {
     }
 
     @Test
-    fun `behind another screen the chat isn't opened, and it is once this one shows again`() = runTest(dispatcher) {
+    fun `the chat isn't reopened while another screen covers this one, only when it shows again`() = runTest(dispatcher) {
         repository.book = book(listOf(memory(1, 1)))
         val vm = viewModel()
         vm.onHidden()
@@ -166,7 +166,7 @@ class MemoriesViewModelTest {
     }
 
     @Test
-    fun `Make a memory without its chat open makes none, and opens the chat`() = runTest(dispatcher) {
+    fun `Make a memory without the chat open makes nothing and opens the chat`() = runTest(dispatcher) {
         repository.book = book(listOf(memory(1, 1)))
         characters.openGate = CompletableDeferred()
         val vm = viewModel()
@@ -203,7 +203,7 @@ class MemoriesViewModelTest {
     }
 
     @Test
-    fun `a memory that ends without a job and without being saved is told, a saved one isn't`() = runTest(dispatcher) {
+    fun `a memory that ended without being saved shows as failed, a saved one doesn't`() = runTest(dispatcher) {
         repository.book = book(listOf(memory(1, 1)))
         val vm = viewModel()
         vm.makeMemory()
@@ -219,7 +219,7 @@ class MemoriesViewModelTest {
     }
 
     @Test
-    fun `no memories yet has no coverage`() = runTest(dispatcher) {
+    fun `a chat without memories shows no range of covered messages`() = runTest(dispatcher) {
         repository.book = book(emptyList(), boundary = null)
 
         val state = viewModel().uiState.value as MemoriesUiState.Ready
@@ -228,7 +228,7 @@ class MemoriesViewModelTest {
     }
 
     @Test
-    fun `the chat's lorebook, apart from the book of memories only in Manual mode`() = runTest(dispatcher) {
+    fun `the chat's lorebook shows, with a separate book for memories only in Manual mode`() = runTest(dispatcher) {
         characters.characters.value = emptyList()
         lorebooks.lorebooks.value = listOf(Lorebook("Harbor", 3, false, emptyList(), emptyList()), Lorebook("City", 24, false, emptyList(), emptyList()))
         repository.book = book(emptyList()).copy(chatLorebook = "Harbor")
@@ -247,7 +247,7 @@ class MemoriesViewModelTest {
     }
 
     @Test
-    fun `no book, in Automatic and Manual mode`() = runTest(dispatcher) {
+    fun `a chat without a lorebook says so, in Automatic and in Manual mode`() = runTest(dispatcher) {
         repository.book = book(emptyList(), name = null)
         assertEquals(MemoriesUiState.NoBook(manual = false), viewModel().uiState.value)
 
@@ -256,7 +256,7 @@ class MemoriesViewModelTest {
     }
 
     @Test
-    fun `a failed read offers Retry, a failed re-read keeps the list`() = runTest(dispatcher) {
+    fun `a failed first read offers Retry, and a later failed read keeps the list`() = runTest(dispatcher) {
         repository.bookFailure = MemoryBooksFailure.NotOpen
         val vm = viewModel()
         assertEquals(MemoriesUiState.Failed, vm.uiState.value)
@@ -288,7 +288,7 @@ class MemoriesViewModelTest {
     }
 
     @Test
-    fun `after Discard the line about a memory being made goes once Memory Books is done`() = runTest(dispatcher) {
+    fun `after Discard the memory being made message goes once Memory Books is done`() = runTest(dispatcher) {
         repository.book = book(emptyList()).copy(processing = true)
         repository.preview.value = memoryPreview(chat = MemoryChat("Mara.png", "Mara - 1", "Mara"))
         val vm = viewModel()
@@ -304,7 +304,7 @@ class MemoriesViewModelTest {
     }
 
     @Test
-    fun `a command that ends without a job or a memory takes the line away`() = runTest(dispatcher) {
+    fun `the memory being made message goes when the command ends without a job or a memory`() = runTest(dispatcher) {
         repository.book = book(emptyList()).copy(processing = true)
         repository.memoryCommand.value = MemoryCommand(OpenChat("Mara.png", "Mara - 1"), null)
         val vm = viewModel()
@@ -317,7 +317,7 @@ class MemoriesViewModelTest {
     }
 
     @Test
-    fun `Memory Books that stays busy is asked a few more times, not for ever, and not while its job shows`() = runTest(dispatcher) {
+    fun `while Memory Books stays busy it is asked a few more times, then no more`() = runTest(dispatcher) {
         repository.book = book(emptyList()).copy(processing = true)
         viewModel()
         advanceTimeBy(2.hours)
@@ -433,7 +433,7 @@ class MemoriesViewModelTest {
     }
 
     @Test
-    fun `a summary being made isn't called a memory`() = runTest(dispatcher) {
+    fun `a summary being made blocks Make a memory with its own reason`() = runTest(dispatcher) {
         repository.book = book(listOf(memory(1, 1)))
         val vm = viewModel()
         fun block() = (vm.uiState.value as MemoriesUiState.Ready).make.block
@@ -447,7 +447,7 @@ class MemoriesViewModelTest {
     }
 
     @Test
-    fun `a summary's end shows only in its own chat, and a saved one once`() = runTest(dispatcher) {
+    fun `the end of a summary shows only in its own chat, and a saved one shows once`() = runTest(dispatcher) {
         repository.book = book(listOf(memory(1, 1)))
         val vm = viewModel()
         fun shown() = (vm.uiState.value as MemoriesUiState.Ready).summaryRun

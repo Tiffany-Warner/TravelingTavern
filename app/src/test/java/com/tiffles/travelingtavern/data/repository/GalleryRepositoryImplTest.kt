@@ -64,7 +64,7 @@ class GalleryRepositoryImplTest {
     private fun answer(body: String, id: String = asked.last()) = page("gallery", """"requestId":"$id",$body""")
 
     @Test
-    fun `every sign in a name gets into the address, and the plain path stays for deleting`() = runTest(dispatcher) {
+    fun `special characters in a folder name are encoded in the address, and the plain path is kept for deleting`() = runTest(dispatcher) {
         val load = async { repository.load("Theo.png") }
         answer(""""ok":true,"files":["user/images/other/x.png"]""", id = "another")
         assertTrue(load.isActive)
@@ -79,7 +79,7 @@ class GalleryRepositoryImplTest {
     }
 
     @Test
-    fun `what can't be read is told apart`() = runTest(dispatcher) {
+    fun `an empty gallery, no answer, a refused login and a failure are told apart`() = runTest(dispatcher) {
         val ends = mapOf(
             """"ok":true,"files":[]""" to GalleryResult.Loaded(emptyList()),
             """"ok":false,"error":"noAnswer"""" to GalleryResult.NoAnswer,
@@ -95,7 +95,7 @@ class GalleryRepositoryImplTest {
     }
 
     @Test
-    fun `a page that starts again is asked again`() = runTest(dispatcher) {
+    fun `when the page restarts during a load, the gallery is asked for again`() = runTest(dispatcher) {
         val load = async { repository.load("Theo.png") }
         page("ready")
         assertEquals(2, asked.size)
@@ -104,7 +104,7 @@ class GalleryRepositoryImplTest {
     }
 
     @Test
-    fun `refused while the page checks its lease, it is asked again after the page's report`() = runTest(dispatcher) {
+    fun `when the lease check refuses a load, it is asked for again after the page's next report`() = runTest(dispatcher) {
         isSent = false
         val load = async { repository.load("Theo.png") }
         assertEquals(1, asked.size)
@@ -139,7 +139,7 @@ class GalleryRepositoryImplTest {
     }
 
     @Test
-    fun `a delete isn't sent to a page that doesn't come`() = runTest(dispatcher) {
+    fun `a delete fails without being sent when the page never gets ready`() = runTest(dispatcher) {
         bridge.onPageStarted()
         assertFalse(repository.delete(picture))
         assertEquals(emptyList<String>(), asked)

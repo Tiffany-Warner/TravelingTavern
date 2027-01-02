@@ -15,7 +15,7 @@ class LorebookPictureMapperTest {
         LorebookPictureMapper.fromStored(Json.parseToJsonElement(json))
 
     @Test
-    fun `a character picture`() {
+    fun `a saved character picture is read with the character's file name`() {
         assertEquals(LorebookPicture.Character("Bob.png"), stored("""{"type":"character","avatar":"Bob.png"}"""))
     }
 
@@ -64,7 +64,7 @@ class LorebookPictureMapperTest {
     }
 
     @Test
-    fun `a photo with its address`() {
+    fun `a saved photo is read with its address`() {
         assertEquals(
             LorebookPicture.Photo("user/images/tt-lorebooks/a.jpg", "http://192.0.2.1:8000/user/images/tt-lorebooks/a.jpg"),
             stored("""{"type":"image","path":"user/images/tt-lorebooks/a.jpg","url":"http://192.0.2.1:8000/user/images/tt-lorebooks/a.jpg"}""")
@@ -72,7 +72,7 @@ class LorebookPictureMapperTest {
     }
 
     @Test
-    fun `a photo without an address is none (the bridge gives none outside the app's folder)`() {
+    fun `a photo without an address counts as no picture`() {
         listOf(
             """{"type":"image","path":"user/images/other/a.jpg"}""",
             """{"type":"image","path":"user/images/tt-lorebooks/a.jpg","url":""}""",
@@ -84,13 +84,13 @@ class LorebookPictureMapperTest {
     }
 
     @Test
-    fun `missing is none`() {
+    fun `a lorebook without saved picture data has no picture`() {
         assertNull(LorebookPictureMapper.fromStored(null))
         assertNull(LorebookPictureMapper.fromStored(JsonNull))
     }
 
     @Test
-    fun `malformed is none`() {
+    fun `damaged picture data counts as no picture`() {
         listOf(
             "\"Bob.png\"",
             "[]",
@@ -106,7 +106,7 @@ class LorebookPictureMapperTest {
     }
 
     @Test
-    fun `an unknown type is none`() {
+    fun `an unknown kind of picture counts as no picture`() {
         assertNull(stored("""{"type":"banner","avatar":"Bob.png"}"""))
         assertNull(stored("""{"type":"Character","avatar":"Bob.png"}"""))
     }

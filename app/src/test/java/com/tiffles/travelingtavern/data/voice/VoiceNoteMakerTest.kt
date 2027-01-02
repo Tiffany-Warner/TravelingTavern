@@ -123,7 +123,7 @@ class VoiceNoteMakerTest {
     }
 
     @Test
-    fun `someone without their own voice gets the one for everyone`() {
+    fun `a character without a chosen voice is read with the default voice`() {
         ask(character = "Mira.png")
         assertEquals("phone:a", soon { done.receive() }.second?.by)
     }
@@ -152,7 +152,7 @@ class VoiceNoteMakerTest {
     }
 
     @Test
-    fun `cancelled by the user, or forgotten by a page that loads again, it stops without an answer`() {
+    fun `reading stops without an answer when it is cancelled or the page reloads`() {
         listOf<() -> Unit>({ page("voiceCancel", ""","requestId":"r1"""") }, { page("ready") }).forEach { stop ->
             speech.gate = CompletableDeferred()
             ask()
@@ -177,7 +177,7 @@ class VoiceNoteMakerTest {
     }
 
     @Test
-    fun `another request is not touched by a cancel`() {
+    fun `cancelling one reading doesn't stop another`() {
         speech.gate = CompletableDeferred()
         ask("r1")
         ask("r2")

@@ -50,7 +50,7 @@ class SidePromptResetCheckTest {
     }
 
     @Test
-    fun `a file never edited is not a reset, though its prompts share one time with updatedAt equal to it`() {
+    fun `a prompt file that was never edited doesn't count as reset`() {
         val neverEdited = file(prompt("plotpoints", old), prompt("assess", old), prompt("clip-review", old))
         assertFalse(SidePromptResetCheck.isReset(neverEdited, neverEdited, builtins))
     }

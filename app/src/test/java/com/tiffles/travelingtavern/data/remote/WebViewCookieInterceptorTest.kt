@@ -59,14 +59,14 @@ class WebViewCookieInterceptorTest {
     }
 
     @Test
-    fun `no saved server, no cookie`() {
+    fun `without a saved server no cookie is added`() {
         baseUrl = null
 
         assertNull(intercept(get("http://192.0.2.1:8000/a.png")).header("Cookie"))
     }
 
     @Test
-    fun `no WebView cookie, no header`() {
+    fun `without a cookie in the WebView no header is added`() {
         cookie = null
         assertNull(intercept(get("http://192.0.2.1:8000/a.png")).header("Cookie"))
 

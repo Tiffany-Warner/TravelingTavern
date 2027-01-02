@@ -91,7 +91,7 @@ class VoiceRepositoryImplTest {
     private fun page(type: String, body: String = "") = bridge.onRawMessage("""{"v":1,"type":"$type"$body}""")
 
     @Test
-    fun `the service is what the page says, unknown ones count as none`() {
+    fun `the voice service is the one the page reports, and an unknown one counts as none`() {
         assertNull(repository.service.value)
         page("voiceSettings", ""","service":"phone"""")
         assertEquals(VoiceService.ThisPhone, repository.service.value)
@@ -106,7 +106,7 @@ class VoiceRepositoryImplTest {
     }
 
     @Test
-    fun `who turns the user's voice into text, and which services have a key`() {
+    fun `the page tells who turns recordings into text, and which services have a key`() {
         page("voiceSettings", ""","service":"none"""")
         assertEquals(TextService.ThisPhone, repository.settings.value?.toText)
         page("voiceSettings", ""","service":"none","toText":"openai","textKeys":["groq","openai","a new one"]""")
@@ -117,7 +117,7 @@ class VoiceRepositoryImplTest {
     }
 
     @Test
-    fun `a text service gets longer than another setting, for its key`() = runTest(UnconfinedTestDispatcher()) {
+    fun `changing the service for recordings gets more time than other voice settings`() = runTest(UnconfinedTestDispatcher()) {
         coEvery { client.setTextService(any(), any(), any()) } answers { requestId = firstArg(); true }
         val change = async { repository.setTextService(TextService.Groq, "abc") }
         advanceTimeBy(VoiceRepositoryImpl.SAVE_LIMIT + 1.seconds)
@@ -154,7 +154,7 @@ class VoiceRepositoryImplTest {
     }
 
     @Test
-    fun `a sample is made once, and again after it couldn't be played`() = runBlocking {
+    fun `a voice sample is made once and then reused, and made again when it couldn't be played`() = runBlocking {
         coEvery { speech.speak(any(), any(), any()) } answers { thirdArg<File>().writeText("sound") }
         coEvery { player.play(any(), any()) } returns true
         assertNull(repository.playSample(phoneVoice) {})
@@ -204,14 +204,14 @@ class VoiceRepositoryImplTest {
     }
 
     @Test
-    fun `a sample that wasn't made leaves nothing`() = runBlocking {
+    fun `a sample that failed halfway leaves no file behind`() = runBlocking {
         coEvery { speech.speak(any(), any(), any()) } answers { thirdArg<File>().writeText("half"); throw PhoneSpeechException("no") }
         assertEquals(VoiceFailure.Failed, repository.playSample(phoneVoice) {})
         assertTrue(folder.root.walk().none { it.isFile })
     }
 
     @Test
-    fun `no voices, a full disk and leaving Chat`() = runBlocking {
+    fun `a phone without voices and a full disk count as failures, and leaving Chat stops the sound`() = runBlocking {
         coEvery { reader.read() } throws PhoneSpeechException("no engine")
         assertTrue(repository.loadPhoneVoices().isFailure)
         coEvery { store.setEveryone(any()) } throws java.io.IOException("full")
@@ -229,7 +229,7 @@ class VoiceRepositoryImplTest {
     private val soundBase64 = Base64.getEncoder().encodeToString("sound".toByteArray())
 
     @Test
-    fun `a service's voices and choices come from the page, and go when another setup is in use`() = runTest(UnconfinedTestDispatcher()) {
+    fun `a service's voices and choices come from the page, and are dropped when the setup changes`() = runTest(UnconfinedTestDispatcher()) {
         use("elevenlabs", ""","everyone":"r","characters":{"Theo.png":"s"}""")
         assertEquals(VoiceChoices("r", mapOf("Theo.png" to "s")), repository.choices.first())
         coEvery { client.requestVoiceList(any()) } answers { requestId = firstArg(); true }
@@ -304,7 +304,7 @@ class VoiceRepositoryImplTest {
     }
 
     @Test
-    fun `the page hears when nobody waits for Connect any more`() = runTest(UnconfinedTestDispatcher()) {
+    fun `cancelling Connect tells the page to stop waiting`() = runTest(UnconfinedTestDispatcher()) {
         coEvery { client.connectVoiceService(any(), any(), any(), any()) } answers { requestId = firstArg(); true }
         val given = launch { repository.connect(VoiceService.ElevenLabs, VoiceServiceForm(), "key") }
         given.cancelAndJoin()
@@ -345,7 +345,7 @@ class VoiceRepositoryImplTest {
     }
 
     @Test
-    fun `a sample says that it starts, and whether the volume is off`() = runBlocking {
+    fun `playing a sample reports when it starts and whether the volume is off`() = runBlocking {
         coEvery { speech.speak(any(), any(), any()) } answers { thirdArg<File>().writeText("sound") }
         val started = mutableListOf<Boolean>()
         for (isVolumeOff in listOf(false, true)) {
@@ -366,7 +366,7 @@ class VoiceRepositoryImplTest {
     }
 
     @Test
-    fun `why a sample or the list of a service failed`() = runBlocking {
+    fun `each reason a sample or a list of voices failed is told apart`() = runBlocking {
         use("elevenlabs")
         val reasons = mapOf(
             ""","error":"unreached"""" to VoiceFailure.Unreached, ""","error":"maybeBlocked"""" to VoiceFailure.MaybeBlocked,
@@ -384,7 +384,7 @@ class VoiceRepositoryImplTest {
     }
 
     @Test
-    fun `OpenRouter's models`() = runTest(UnconfinedTestDispatcher()) {
+    fun `OpenRouter's voice models are read from the page`() = runTest(UnconfinedTestDispatcher()) {
         coEvery { client.requestVoiceModels(any()) } answers { requestId = firstArg(); true }
         val loading = async { repository.loadModels() }
         page("voiceModels", ""","requestId":"$requestId","ok":true,"models":[{"id":"a","name":"Model A","hasVoices":false}]""")

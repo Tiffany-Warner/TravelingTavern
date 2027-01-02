@@ -32,7 +32,7 @@ class UnsentTextRepositoryImplTest {
     }
 
     @Test
-    fun `the same chat on another server has none of it`() {
+    fun `unsent text isn't shown in the same chat on another server`() {
         repository.keep(first, "Hey")
         server.value = other
         assertEquals("", repository.textOf(first))

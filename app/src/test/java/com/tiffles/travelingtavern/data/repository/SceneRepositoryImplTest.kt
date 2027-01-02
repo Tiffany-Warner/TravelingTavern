@@ -52,7 +52,7 @@ class SceneRepositoryImplTest {
     private fun state(file: String, on: Boolean) = page("mindRead", ""","characterId":"Theo.png","chatFile":"$file","on":$on""")
 
     @Test
-    fun `saved, busy, failed and another chat`() = runTest(UnconfinedTestDispatcher()) {
+    fun `each answer to a Mind read change is told apart`() = runTest(UnconfinedTestDispatcher()) {
         listOf(
             """"ok":true""" to MindReadChange.Saved,
             """"ok":false,"error":"busy"""" to MindReadChange.Busy,
@@ -70,7 +70,7 @@ class SceneRepositoryImplTest {
     }
 
     @Test
-    fun `without an answer it fails at 60 seconds, and a late one is dropped`() = runTest(UnconfinedTestDispatcher()) {
+    fun `a Mind read change without an answer fails after 60 seconds, and a late answer is ignored`() = runTest(UnconfinedTestDispatcher()) {
         val change = async { repository.setMindRead(chat, true) }
         advanceTimeBy(SceneRepositoryImpl.SAVE_LIMIT - 1.milliseconds)
         runCurrent()
@@ -97,7 +97,7 @@ class SceneRepositoryImplTest {
     }
 
     @Test
-    fun `the state is the open chat's only, and goes with it`() {
+    fun `Mind read's state belongs to the open chat and is forgotten when another one opens`() {
         fun open(type: String, file: String, extra: String = "") = page(type, """$extra,"characterId":"Theo.png","chatFile":"$file"""")
         assertNull(repository.mindRead.value)
         open("chatChanged", "Theo - 1")

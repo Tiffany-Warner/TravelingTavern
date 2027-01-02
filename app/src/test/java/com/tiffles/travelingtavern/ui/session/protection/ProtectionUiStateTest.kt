@@ -23,7 +23,7 @@ class ProtectionUiStateTest {
     )
 
     @Test
-    fun `each status has its actions`() {
+    fun `each state of the protection offers its own buttons`() {
         val cases = mapOf(
             ProtectionStatus.Checking to ProtectionActions(primary = null, uninstall = false),
             ProtectionStatus.Off(untilRestart = false) to ProtectionActions(primary = null, uninstall = false),
@@ -67,7 +67,7 @@ class ProtectionUiStateTest {
     }
 
     @Test
-    fun `the dialog hides under the scrim, the status stays`() {
+    fun `an open dialog isn't shown while the app is covered, and the status still is`() {
         listOf(LeaseStatus.Parked(ParkReason.Lost), LeaseStatus.VersionMismatch(), LeaseStatus.NoDocumentStart).forEach {
             val state = protectionUiState(known(ExtensionState.Installed), ExtensionDialog.ConfirmUninstall, it)
 

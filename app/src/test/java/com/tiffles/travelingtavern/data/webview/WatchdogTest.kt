@@ -13,7 +13,7 @@ class WatchdogTest {
     private fun TestScope.watchdog() = Watchdog(scope = backgroundScope, timeout = 15.seconds)
 
     @Test
-    fun `runs out after its timeout`() = runTest {
+    fun `the watchdog fires after its time limit`() = runTest {
         var timeouts = 0
         val watchdog = watchdog()
 

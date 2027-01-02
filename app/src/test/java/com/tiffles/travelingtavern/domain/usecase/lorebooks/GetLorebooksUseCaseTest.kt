@@ -22,7 +22,7 @@ class GetLorebooksUseCaseTest {
     private val getLorebooks = GetLorebooksUseCase(lorebooks, characters)
 
     @Test
-    fun `null until both lists are known`() = runTest {
+    fun `there is no list until both the lorebooks and the characters are known`() = runTest {
         lorebooks.lorebooks.value = listOf(lorebook("Eldoria"))
         assertNull(getLorebooks().first())
 
@@ -32,7 +32,7 @@ class GetLorebooksUseCaseTest {
     }
 
     @Test
-    fun `sorted by lorebook name`() = runTest {
+    fun `lorebooks are sorted by name`() = runTest {
         lorebooks.lorebooks.value = listOf(lorebook("zeta"), lorebook("Alpha"), lorebook("beta"))
         characters.characters.value = emptyList()
 
@@ -53,7 +53,7 @@ class GetLorebooksUseCaseTest {
     }
 
     @Test
-    fun `ties say which characters have it as Primary and drop characters missing from the library`() = runTest {
+    fun `a tie says which characters have the lorebook as Primary, and leaves out characters that are gone`() = runTest {
         val mara = character("Mara")
         val elias = character("Elias")
         characters.characters.value = listOf(mara, elias)
@@ -67,7 +67,7 @@ class GetLorebooksUseCaseTest {
     }
 
     @Test
-    fun `status - global wins, then characters, then persona, else not active`() = runTest {
+    fun `a lorebook shows as on for all chats first, then by its characters, then its personas, else as not in use`() = runTest {
         val bob = character("Bob")
         characters.characters.value = listOf(bob)
         lorebooks.lorebooks.value = listOf(
@@ -86,7 +86,7 @@ class GetLorebooksUseCaseTest {
     }
 
     @Test
-    fun `a character picture uses that character's portrait address, a missing one or none has no cover`() = runTest {
+    fun `a cover from a character uses that character's portrait, and there is none when the character is gone`() = runTest {
         val bob = character("Bob")
         characters.characters.value = listOf(bob)
         lorebooks.lorebooks.value = listOf(

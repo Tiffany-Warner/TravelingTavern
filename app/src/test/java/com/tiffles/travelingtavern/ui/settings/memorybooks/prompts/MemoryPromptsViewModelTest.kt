@@ -53,7 +53,7 @@ class MemoryPromptsViewModelTest {
     private fun MemoryPromptsViewModel.prompt(key: String) = ready().list.prompts.first { it.key == key }
 
     @Test
-    fun `lists every prompt with its users, and only profiles the app may change for Use in a profile`() = runTest(dispatcher) {
+    fun `every prompt shows who uses it, and only profiles the app may change can be picked for it`() = runTest(dispatcher) {
         val vm = viewModel()
         advanceUntilIdle()
         assertEquals(listOf("mine", "summary", "minimal", "sumup"), vm.ready().list.prompts.map { it.key })
@@ -62,7 +62,7 @@ class MemoryPromptsViewModelTest {
     }
 
     @Test
-    fun `the menu, Delete for a custom prompt, Reset for an edited built-in, only Use for a built-in without text`() = runTest(dispatcher) {
+    fun `custom prompts offer Delete, edited built-in ones Reset, and ones without text only Use in a profile`() = runTest(dispatcher) {
         val vm = viewModel()
         advanceUntilIdle()
         assertEquals(listOf(PromptAction.Duplicate, PromptAction.UseInProfile, PromptAction.Delete), vm.ready().actionsFor(vm.prompt("mine")))
@@ -80,7 +80,7 @@ class MemoryPromptsViewModelTest {
     }
 
     @Test
-    fun `an unreadable file and a failed read are different states`() = runTest(dispatcher) {
+    fun `an unreadable file and a failed read show different screens, and Retry reads again`() = runTest(dispatcher) {
         repository.failPromptReads = MemoryBooksFailure.Unreadable
         val vm = viewModel()
         advanceUntilIdle()

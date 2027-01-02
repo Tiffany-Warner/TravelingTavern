@@ -37,7 +37,7 @@ class AppPromptsViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     @Test
-    fun `loads, fails, and Retry loads again`() = runTest {
+    fun `the prompts load, and after a failure Retry loads them again`() = runTest {
         assertEquals(AppPromptsUiState.Loading, viewModel.uiState.value)
         prompts.saved = Result.failure(IllegalStateException())
         viewModel.load()
@@ -52,7 +52,7 @@ class AppPromptsViewModelTest {
     }
 
     @Test
-    fun `coming back and a fresh page read again, with the list in place meanwhile`() = runTest {
+    fun `coming back or a fresh page reads the prompts again, and the old list shows meanwhile`() = runTest {
         viewModel.load()
         prompts.saved = Result.success(edited)
         prompts.promptsGate = CompletableDeferred()
@@ -67,7 +67,7 @@ class AppPromptsViewModelTest {
     }
 
     @Test
-    fun `Time prompts lists Real time's own two`() = runTest {
+    fun `Time prompts lists only the two prompts of Real time`() = runTest {
         handle = SavedStateHandle(mapOf(Routes.FullScreen.AppPrompts.ARG_SET to AppPromptSet.RealTime.name))
         prompts.saved = Result.success(timePrompts())
         viewModel.load()

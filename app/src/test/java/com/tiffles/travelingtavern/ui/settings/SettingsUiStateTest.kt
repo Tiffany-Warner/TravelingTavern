@@ -56,7 +56,7 @@ class SettingsUiStateTest {
     }
 
     @Test
-    fun `the Presets row, not reported, for another API, in use and gone`() {
+    fun `the Presets row names the preset in use, or says checking, another API, or none`() {
         assertEquals(PresetsRow.Checking, presetsRowOf(null))
         assertEquals(PresetsRow.OtherApi, presetsRowOf(Presets(emptyList(), "A", isChatCompletion = false)))
         assertEquals(PresetsRow.Using("A"), presetsRowOf(Presets(listOf("A"), "A")))
@@ -76,7 +76,7 @@ class SettingsUiStateTest {
     }
 
     @Test
-    fun `no default persona, or none at all, says so`() {
+    fun `the Personas row says when there is no default persona or no persona at all`() {
         assertEquals(DefaultPersona.None, state(personas = listOf(persona("Ann", isDefault = false))).defaultPersona)
         assertEquals(DefaultPersona.None, state(personas = emptyList()).defaultPersona)
     }

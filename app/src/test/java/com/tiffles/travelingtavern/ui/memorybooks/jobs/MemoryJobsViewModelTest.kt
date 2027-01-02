@@ -50,7 +50,7 @@ class MemoryJobsViewModelTest {
     }
 
     @Test
-    fun `rows are making, ready to review, waiting, failed, the count covers them all`() = runTest(dispatcher) {
+    fun `jobs are sorted into making, ready to review, waiting and failed, and all count`() = runTest(dispatcher) {
         val vm = viewModel()
         repository.jobs.value = listOf(
             memoryJob(id = "f", state = MemoryJobState.Failed),
@@ -70,7 +70,7 @@ class MemoryJobsViewModelTest {
     }
 
     @Test
-    fun `only failed jobs show the icon in the error color, none hides it`() = runTest(dispatcher) {
+    fun `the icon shows an error only when every job has failed`() = runTest(dispatcher) {
         val vm = viewModel()
         assertEquals(0, vm.uiState.value.count)
 
@@ -81,7 +81,7 @@ class MemoryJobsViewModelTest {
     }
 
     @Test
-    fun `Chat's notice names this chat or another, skips closed and failed jobs and side prompts`() = runTest(dispatcher) {
+    fun `the chat's notice skips failed jobs, side prompts and jobs the user dismissed`() = runTest(dispatcher) {
         val vm = viewModel()
         repository.jobs.value = listOf(
             memoryJob(id = "s", kind = MemoryJobKind.Other, title = "Tracker"),
@@ -116,7 +116,7 @@ class MemoryJobsViewModelTest {
     }
 
     @Test
-    fun `Cancel asks first, keeping the job cancels nothing`() = runTest(dispatcher) {
+    fun `Cancel asks first, and answering no cancels nothing`() = runTest(dispatcher) {
         val vm = viewModel()
         repository.jobs.value = listOf(memoryJob(id = "m"))
         vm.openSheet()
@@ -134,7 +134,7 @@ class MemoryJobsViewModelTest {
     }
 
     @Test
-    fun `a Cancel waiting for its confirmation is dropped once the job has finished`() = runTest(dispatcher) {
+    fun `the cancel question closes when the job finishes meanwhile`() = runTest(dispatcher) {
         val vm = viewModel()
         repository.jobs.value = listOf(memoryJob(id = "m"))
         vm.requestCancel("m")
@@ -147,7 +147,7 @@ class MemoryJobsViewModelTest {
     }
 
     @Test
-    fun `a failed Cancel or Retry says so, a job that finished meanwhile doesn't`() = runTest(dispatcher) {
+    fun `a failed Cancel or Retry shows a message, unless the job has already finished`() = runTest(dispatcher) {
         val vm = viewModel()
         repository.jobs.value = listOf(memoryJob(id = "f", state = MemoryJobState.Failed))
 
@@ -167,7 +167,7 @@ class MemoryJobsViewModelTest {
     }
 
     @Test
-    fun `summaries waiting for review are a row with their tier`() = runTest(dispatcher) {
+    fun `summaries waiting for review show as one row with their kind`() = runTest(dispatcher) {
         val vm = viewModel()
         repository.preview.value = summaryPreview(id = 4, chat = pip)
 
@@ -176,7 +176,7 @@ class MemoryJobsViewModelTest {
     }
 
     @Test
-    fun `Open chat asks for the review there and closes the sheet, a review that's gone opens nothing`() = runTest(dispatcher) {
+    fun `opening a review closes the sheet and gives its chat, or nothing when the review is gone`() = runTest(dispatcher) {
         val vm = viewModel()
         repository.preview.value = memoryPreview(id = 3, chat = pip)
         repository.claimed += 3L
@@ -191,7 +191,7 @@ class MemoryJobsViewModelTest {
     }
 
     @Test
-    fun `a second Retry tap waits until Memory Books' row has moved on`() = runTest(dispatcher) {
+    fun `a second tap on Retry does nothing until Memory Books reports the job again`() = runTest(dispatcher) {
         val vm = viewModel()
         repository.jobs.value = listOf(memoryJob(id = "f", state = MemoryJobState.Failed))
 
@@ -228,7 +228,7 @@ class MemoryJobsViewModelTest {
     }
 
     @Test
-    fun `a row that never moves on frees Retry after a while`() = runTest(dispatcher) {
+    fun `Retry works again after a few seconds when Memory Books never reports the job`() = runTest(dispatcher) {
         val vm = viewModel()
         repository.jobs.value = listOf(memoryJob(id = "f", state = MemoryJobState.Failed))
         vm.retry("f")

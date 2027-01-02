@@ -44,20 +44,20 @@ class AddExpressionsFromZipUseCaseTest {
     )
 
     @Test
-    fun `all are added, and only those the user knows of may be replaced`() = runTest {
+    fun `every picture is added, and only those the user was told about may replace one`() = runTest {
         assertEquals(ZipRun(zip.places.keys), run())
         assertEquals(listOf(Emotion.Joy to false, Emotion.Anger to true, Emotion.Fear to false), sent)
         assertEquals(3, starts)
     }
 
     @Test
-    fun `a file that can't be opened any more is told apart`() = runTest {
+    fun `a ZIP file that can't be opened any more is reported as unreadable`() = runTest {
         coEvery { picked.eachIn(zip, any(), any()) } returns false
         assertEquals(ZipRun(emptySet(), isReadable = false), run())
     }
 
     @Test
-    fun `the first that fails ends it, and the rest can be added later`() = runTest {
+    fun `the first failure ends the run, and the rest can be added later`() = runTest {
         failing += Emotion.Anger
         assertEquals(ZipRun(setOf(Emotion.Joy)), run())
         assertEquals(listOf(Emotion.Joy, null), changes.map { it.first })
@@ -69,7 +69,7 @@ class AddExpressionsFromZipUseCaseTest {
     }
 
     @Test
-    fun `a picture that is none, or too large, is never sent and is named`() = runTest {
+    fun `a picture that is too large or unreadable isn't sent, and its emotion is named`() = runTest {
         pictures[Emotion.Anger] = PickedExpression.Unreadable
         assertEquals(ZipRun(setOf(Emotion.Joy), Emotion.Anger), run())
         pictures[Emotion.Anger] = PickedExpression.TooLarge

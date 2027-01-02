@@ -58,7 +58,7 @@ class RealTimeRepositoryImplTest {
         page(type, ""","requestId":"$id","characterId":"$character",$body""")
 
     @Test
-    fun `reads what the card has`() = runTest(UnconfinedTestDispatcher()) {
+    fun `the settings are read from the character's card`() = runTest(UnconfinedTestDispatcher()) {
         page("ready")
         listOf(
             """"ok":true""" to RealTime(),
@@ -81,7 +81,7 @@ class RealTimeRepositoryImplTest {
     }
 
     @Test
-    fun `not read, no answer in 10 seconds, or no page in that time`() = runTest(UnconfinedTestDispatcher()) {
+    fun `a read fails when the card can't be read, after 10 seconds, or when no page comes`() = runTest(UnconfinedTestDispatcher()) {
         val noPage = async { repository.read("Haru.png") }
         advanceTimeBy(RealTimeRepositoryImpl.READ_LIMIT - 1.milliseconds)
         runCurrent()
@@ -101,7 +101,7 @@ class RealTimeRepositoryImplTest {
     }
 
     @Test
-    fun `saves only what changed, and tells the answers apart`() = runTest(UnconfinedTestDispatcher()) {
+    fun `only the changed settings are saved, and each answer is told apart`() = runTest(UnconfinedTestDispatcher()) {
         listOf(
             """"ok":true""" to RealTimeChange.Saved,
             """"ok":false,"error":"busy"""" to RealTimeChange.Busy,
@@ -126,7 +126,7 @@ class RealTimeRepositoryImplTest {
     }
 
     @Test
-    fun `without an answer it fails at 15 seconds, and a late one doesn't count for the next`() = runTest(UnconfinedTestDispatcher()) {
+    fun `a save without an answer fails after 15 seconds, and a late answer doesn't count for the next save`() = runTest(UnconfinedTestDispatcher()) {
         val change = async { repository.setOn("Haru.png", true) }
         val late = requestId
         advanceTimeBy(RealTimeRepositoryImpl.SAVE_LIMIT - 1.milliseconds)

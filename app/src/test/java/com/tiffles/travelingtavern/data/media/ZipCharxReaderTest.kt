@@ -74,7 +74,7 @@ class ZipCharxReaderTest {
     }
 
     @Test
-    fun `a file without a card has no pictures, and one the app can't look into may have some`() = runTest {
+    fun `a CHARX file without a card has no pictures, and one that can't be read may have some`() = runTest {
         assertEquals(CharxPictures.None, folderOf("not json"))
         holds(charx("{}", name = "other.json"))
         assertEquals(CharxPictures.None, reader.expressions("content://card"))

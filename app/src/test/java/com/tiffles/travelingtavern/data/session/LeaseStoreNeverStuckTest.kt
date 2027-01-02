@@ -64,7 +64,7 @@ class LeaseStoreNeverStuckTest {
     }
 
     @Test
-    fun `restart needed offers Refresh, the page's actions, and the app's Continue when the page can't turn off`() {
+    fun `the restart needed cover offers Refresh, the page's buttons, and Continue when protection can't be turned off`() {
         store.onLeaseInfo(info(leaseVersion = 2))
         assertEquals(LeaseStatus.VersionMismatch(listOf(Refresh, ContinueWithoutProtection)), store.status.value)
 

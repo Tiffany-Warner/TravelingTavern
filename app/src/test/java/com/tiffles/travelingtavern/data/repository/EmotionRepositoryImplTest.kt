@@ -84,7 +84,7 @@ class EmotionRepositoryImplTest {
         page("emotion", """"characterId":"$id","chatFile":"one","label":${label?.let { "\"$it\"" }},"score":$score""")
 
     @Test
-    fun `the page watches while someone wants to know, and again after a page load`() = scope.runTest {
+    fun `the page is asked to watch for emotions while the app needs them, and again after a page load`() = scope.runTest {
         val got = mutableListOf<ChatEmotion>()
         val job = backgroundScope.launch { repository.emotionsOf("Ivy.png").collect { got += it } }
         assertEquals(listOf<Pair<String?, Boolean>>("Ivy.png" to false), watches)
@@ -102,7 +102,7 @@ class EmotionRepositoryImplTest {
     }
 
     @Test
-    fun `of two chats on view for a moment the newest counts`() = scope.runTest {
+    fun `when two chats ask for emotions, the newer one is watched`() = scope.runTest {
         val first = backgroundScope.launch { repository.emotionsOf("Ivy.png").collect {} }
         backgroundScope.launch { repository.emotionsOf("Max.png").collect {} }
         assertEquals("Max.png", watches.last().first)
@@ -145,7 +145,7 @@ class EmotionRepositoryImplTest {
     }
 
     @Test
-    fun `a page that goes away, or no answer in time, isn't a failed download`() = scope.runTest {
+    fun `a page reload or no answer in time counts as no answer, not as a failed download`() = scope.runTest {
         repository.prepareOnce()
         bridge.onPageStarted()
         assertEquals(EmotionPreparation.NoAnswer, states.last())
@@ -158,7 +158,7 @@ class EmotionRepositoryImplTest {
     }
 
     @Test
-    fun `without a page nothing is asked, also not of the next server's page`() = scope.runTest {
+    fun `Try again without a page asks nothing, and doesn't carry over to another server`() = scope.runTest {
         repository.prepareOnce()
         bridge.onPageStarted()
         repository.prepareAgain()
@@ -170,7 +170,7 @@ class EmotionRepositoryImplTest {
     }
 
     @Test
-    fun `an answer in a chat says so too`() = scope.runTest {
+    fun `an emotion that arrives in a chat also shows that the model is ready`() = scope.runTest {
         repository.prepareOnce()
         prepared(""""ok":false,"error":"noAnswer"""")
         page("emotionsReady")
@@ -179,7 +179,7 @@ class EmotionRepositoryImplTest {
     }
 
     @Test
-    fun `what one server says isn't shown or saved for another`() = scope.runTest {
+    fun `the answer of one server is neither shown nor saved for another`() = scope.runTest {
         repository.prepareOnce()
         address.value = home.copy(baseUrl = "http://192.0.2.2:8000")
         assertEquals(null, states.last())
@@ -188,7 +188,7 @@ class EmotionRepositoryImplTest {
     }
 
     @Test
-    fun `settings that can't be written break nothing`() = scope.runTest {
+    fun `when the settings can't be written, the emotion model still counts as ready`() = scope.runTest {
         store.failWrites = true
         repository.prepareOnce()
         prepared(""""ok":true""")

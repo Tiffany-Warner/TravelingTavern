@@ -9,7 +9,7 @@ class OpenChatTest {
     private val mine = ChatRef("Bob.png", "Bob - 1")
 
     @Test
-    fun `the same chat isn't another one`() = assertFalse(OpenChat("Bob.png", "Bob - 1").isAnotherThan(mine))
+    fun `the same chat doesn't count as another one`() = assertFalse(OpenChat("Bob.png", "Bob - 1").isAnotherThan(mine))
 
     @Test
     fun `another file, another character or no single character is another chat`() {
@@ -19,7 +19,7 @@ class OpenChatTest {
     }
 
     @Test
-    fun `no open chat isn't another one`() {
+    fun `having no chat open doesn't count as another chat`() {
         assertFalse(OpenChat("Ivy.png", null).isAnotherThan(mine))
         assertFalse(OpenChat(null, null).isAnotherThan(mine))
     }

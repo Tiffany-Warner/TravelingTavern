@@ -86,7 +86,7 @@ class CharacterDraftRepositoryImplTest {
     }
 
     @Test
-    fun `an empty answer and each error have their cause`() = scope.runTest {
+    fun `an empty answer and every error have their own cause`() = scope.runTest {
         val causes = listOf(
             """"ok":true,"text":" ","finish":"other","length":3000""" to failed(DraftFailureCause.Empty),
             """"ok":true,"text":"","finish":"length","length":3000""" to failed(DraftFailureCause.NoRoomLeft),
@@ -126,7 +126,7 @@ class CharacterDraftRepositoryImplTest {
     }
 
     @Test
-    fun `the app's own stop in the background says so, and leaves Chat no notice`() = scope.runTest {
+    fun `a draft the app stopped in the background says so, without the notice about a cut-off reply`() = scope.runTest {
         // The page's answer can come before or after the app has noted its stop.
         val late = drafting()
         answer(""""ok":false,"error":"stopped"""")
@@ -142,7 +142,7 @@ class CharacterDraftRepositoryImplTest {
     }
 
     @Test
-    fun `a notice Chat already had stays`() = scope.runTest {
+    fun `a notice about a cut-off reply that was there before a draft stays`() = scope.runTest {
         lease.onReplyInterrupted()
         val draft = drafting()
         lease.onReplyInterrupted()
@@ -159,7 +159,7 @@ class CharacterDraftRepositoryImplTest {
     }
 
     @Test
-    fun `a request the page may not make isn't sent`() = scope.runTest {
+    fun `a draft the lease refuses isn't sent`() = scope.runTest {
         coEvery { client.draftCharacter(any(), any(), any(), any()) } returns false
         assertEquals(DraftResult.NotSent, drafting().await())
     }

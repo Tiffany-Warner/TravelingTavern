@@ -85,7 +85,7 @@ class MakeSummaryViewModelTest {
     }
 
     @Test
-    fun `Arc and Chapter always show, and it opens on Arc`() = runTest(dispatcher) {
+    fun `Arc and Chapter always show as kinds, and Arc is picked first`() = runTest(dispatcher) {
         summaries.sources = summarySources(emptyList())
         val state = viewModel().ready()
         assertEquals(listOf(SummaryKind.Arc, SummaryKind.Chapter), state.kinds)
@@ -94,7 +94,7 @@ class MakeSummaryViewModelTest {
     }
 
     @Test
-    fun `each kind shows once its source kind exists, and asks for that kind from those entries`() = runTest(dispatcher) {
+    fun `each kind of summary is made from the entries of the kind below it`() = runTest(dispatcher) {
         for (kind in SummaryKind.entries) {
             val other = summarySource(1, kind)
             summaries.sources = summarySources(listOf(other, summarySource(2, kind.source), summarySource(3, kind.source)))
@@ -114,7 +114,7 @@ class MakeSummaryViewModelTest {
     }
 
     @Test
-    fun `the kind it was opened for is picked at first, an Arc without one`() = runTest(dispatcher) {
+    fun `the screen opens on the kind it was asked for, or else on Arc`() = runTest(dispatcher) {
         summaries.sources = summarySources(listOf(summarySource(1), summarySource(2, SummaryKind.Arc)))
         assertEquals(SummaryKind.Chapter, viewModel(kind = "Chapter").ready().selected)
         assertEquals(SummaryKind.Arc, viewModel().ready().selected)
@@ -122,13 +122,13 @@ class MakeSummaryViewModelTest {
     }
 
     @Test
-    fun `a higher kind has no chip without its source kind`() = runTest(dispatcher) {
+    fun `a kind above Chapter shows only when there are entries to make it from`() = runTest(dispatcher) {
         summaries.sources = summarySources(listOf(summarySource(1), summarySource(2, SummaryKind.Arc), summarySource(3, SummaryKind.Chapter)))
         assertEquals(listOf(SummaryKind.Arc, SummaryKind.Chapter, SummaryKind.Book), viewModel().ready().kinds)
     }
 
     @Test
-    fun `this chat's memories are ticked, other chats' are apart and not`() = runTest(dispatcher) {
+    fun `this chat's memories are ticked, and other chats' memories are listed apart and unticked`() = runTest(dispatcher) {
         summaries.sources = summarySources(listOf(summarySource(1), summarySource(2, chatFile = "Mara - 2"), summarySource(3, chatFile = null)), otherChats = true)
         val state = viewModel().ready()
         assertEquals(listOf(1, 3), state.own.map { it.uid })
@@ -138,7 +138,7 @@ class MakeSummaryViewModelTest {
     }
 
     @Test
-    fun `summaries are all listed and ticked, with the note when the book holds other chats' memories`() = runTest(dispatcher) {
+    fun `all summaries of the kind are ticked, with a note when the book holds other chats' memories`() = runTest(dispatcher) {
         val arcs = listOf(summarySource(4, SummaryKind.Arc), summarySource(5, SummaryKind.Arc))
         for (otherChats in listOf(true, false)) {
             summaries.sources = summarySources(arcs, otherChats = otherChats)
@@ -150,7 +150,7 @@ class MakeSummaryViewModelTest {
     }
 
     @Test
-    fun `select all takes every entry, then none, and nothing ticked is a reason`() = runTest(dispatcher) {
+    fun `Select all ticks every entry, a second tap unticks them, and then Make is off`() = runTest(dispatcher) {
         summaries.sources = summarySources(listOf(summarySource(1), summarySource(2, chatFile = "Mara - 2")))
         val vm = viewModel()
         vm.toggleAll()
@@ -164,7 +164,7 @@ class MakeSummaryViewModelTest {
     }
 
     @Test
-    fun `the minimum counts the entries the book has, not the ticked ones`() = runTest(dispatcher) {
+    fun `the minimum is compared with the entries in the book, not with the ticked ones`() = runTest(dispatcher) {
         summaries.sources = summarySources(minimum = 5)
         val vm = viewModel()
         assertEquals(MakeSummaryBlock.BelowMinimum(missing = 3), vm.ready().block)
@@ -176,7 +176,7 @@ class MakeSummaryViewModelTest {
     }
 
     @Test
-    fun `Lower the minimum saves what the book has for the shown kind and reads again`() = runTest(dispatcher) {
+    fun `Lower the minimum saves the number of entries the book has, and reads the list again`() = runTest(dispatcher) {
         summaries.sources = summarySources(minimum = 5)
         val vm = viewModel()
         val reads = summaries.reads
@@ -203,7 +203,7 @@ class MakeSummaryViewModelTest {
     }
 
     @Test
-    fun `off with the reason, a waiting pop-up before the rest`() = runTest(dispatcher) {
+    fun `Make is off with a reason, and a waiting pop-up is named before the others`() = runTest(dispatcher) {
         val vm = viewModel()
         memoryBooks.jobs.value = listOf(memoryJob())
         assertEquals(MakeSummaryBlock.Working, vm.ready().block)
@@ -216,7 +216,7 @@ class MakeSummaryViewModelTest {
     }
 
     @Test
-    fun `another chat's job and a failed one are not in the way, a running summary and a busy page are`() = runTest(dispatcher) {
+    fun `Make is off for this chat's running job, not for another chat's job or a failed one`() = runTest(dispatcher) {
         val vm = viewModel()
         memoryBooks.jobs.value = listOf(memoryJob(state = MemoryJobState.Failed), memoryJob(id = "job-2", chat = MemoryChat("Pip.png", "Pip - 1", "Pip")))
         assertNull(vm.ready().block)
@@ -293,7 +293,7 @@ class MakeSummaryViewModelTest {
     }
 
     @Test
-    fun `a job that fails is read again, so a busy page doesn't keep it off`() = runTest(dispatcher) {
+    fun `when a job fails the sources are read again, so Make works again`() = runTest(dispatcher) {
         summaries.sources = summarySources(busy = true)
         memoryBooks.jobs.value = listOf(memoryJob())
         val vm = viewModel()
@@ -304,7 +304,7 @@ class MakeSummaryViewModelTest {
     }
 
     @Test
-    fun `a saved Review switch stays when the read after it fails`() = runTest(dispatcher) {
+    fun `the Review switch keeps its new state when the read after saving it fails`() = runTest(dispatcher) {
         val vm = viewModel()
         summaries.sources = null
         vm.setReview(true)

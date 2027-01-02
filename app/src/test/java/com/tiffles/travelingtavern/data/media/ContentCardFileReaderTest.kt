@@ -60,7 +60,7 @@ class ContentCardFileReaderTest {
     }
 
     @Test
-    fun `reading stops when a piece isn't wanted`() = runTest {
+    fun `reading stops as soon as the receiver wants no more pieces`() = runTest {
         holds(ByteArrayInputStream(ByteArray(1000)))
         var pieces = 0
         assertTrue(reader.read("content://card", pieceSize = 300) { ++pieces < 2 })

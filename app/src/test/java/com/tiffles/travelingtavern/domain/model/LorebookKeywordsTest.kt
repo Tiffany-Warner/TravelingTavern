@@ -9,13 +9,13 @@ import org.junit.Test
 class LorebookKeywordsTest {
 
     @Test
-    fun `commas split, and the text after the last comma is the rest`() {
+    fun `finished keywords are split at the commas, and the text after the last comma stays in the field`() {
         assertEquals(LorebookKeywords.Tokens(listOf("a", "b"), " c"), LorebookKeywords.takeFinished("a, b, c"))
         assertEquals(listOf("a", "b", "c"), LorebookKeywords.split("a, b, c"))
     }
 
     @Test
-    fun `no comma yet keeps everything in the rest`() {
+    fun `without a comma everything stays in the field`() {
         assertEquals(LorebookKeywords.Tokens(emptyList(), "fore"), LorebookKeywords.takeFinished("fore"))
     }
 

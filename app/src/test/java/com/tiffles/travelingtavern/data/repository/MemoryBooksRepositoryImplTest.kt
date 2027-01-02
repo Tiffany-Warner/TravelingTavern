@@ -126,7 +126,7 @@ class MemoryBooksRepositoryImplTest {
     }
 
     @Test
-    fun `a tracker preview keeps its name, and a memory preview has none`() = runTest {
+    fun `a tracker's preview has the tracker's name, a memory's preview has none`() = runTest {
         val repository = repository()
         bridge.onRawMessage(
             """{"v":1,"type":"memoryPreview","id":1,"title":"Assess (STMB SidePrompt)","content":"C","titleLocked":true,""" +
@@ -155,7 +155,7 @@ class MemoryBooksRepositoryImplTest {
     }
 
     @Test
-    fun `a page load clears it, and the next page's preview 1 gets a new id`() = runTest {
+    fun `a page load removes the preview, and the first one on the new page gets a new id`() = runTest {
         val repository = repository()
         preview(1)
         val before = repository.preview.value!!.id
@@ -217,7 +217,7 @@ class MemoryBooksRepositoryImplTest {
     }
 
     @Test
-    fun `discard presses Cancel`() = runTest {
+    fun `discarding a memory preview presses Memory Books' Cancel`() = runTest {
         val repository = repository()
         preview(2)
         val id = repository.preview.value!!.id
@@ -244,7 +244,7 @@ class MemoryBooksRepositoryImplTest {
     }
 
     @Test
-    fun `a summary preview is pending until it closes, and counts with the memory previews`() = runTest {
+    fun `a summary preview stays until it closes, and its id counts on from the memory previews`() = runTest {
         val repository = repository()
         preview(1)
         val before = repository.preview.value!!.id
@@ -294,7 +294,7 @@ class MemoryBooksRepositoryImplTest {
     }
 
     @Test
-    fun `cards that changed in the page, and an answer for the other kind of preview`() = runTest {
+    fun `changed cards and a wrong kind of preview are reported as failures of their own`() = runTest {
         val repository = repository()
         summaries(1)
         val id = repository.preview.value!!.id
@@ -309,7 +309,7 @@ class MemoryBooksRepositoryImplTest {
     }
 
     @Test
-    fun `gone from the page, an old id, a refusal and an error`() = runTest {
+    fun `an answer to a preview that is gone, refused or failed has its own failure`() = runTest {
         val repository = repository()
         preview(1)
         val id = repository.preview.value!!.id
@@ -347,7 +347,7 @@ class MemoryBooksRepositoryImplTest {
     }
 
     @Test
-    fun `a question is open until it closes, not while parked and not after a page load`() = runTest {
+    fun `a question stays until it is closed, and is hidden while the page is parked or reloaded`() = runTest {
         val repository = repository()
         ask(1)
         val first = repository.question.value as MemoryQuestion.RollBackMemories
@@ -369,7 +369,7 @@ class MemoryBooksRepositoryImplTest {
     }
 
     @Test
-    fun `an answer goes to the page's question with its value, and its refusals are told apart`() = runTest {
+    fun `an answer is sent to the right question with its value, and each refusal is told apart`() = runTest {
         val repository = repository()
         ask(4)
         val id = checkNotNull(repository.question.value).id
@@ -409,7 +409,7 @@ class MemoryBooksRepositoryImplTest {
     }
 
     @Test
-    fun `jobs are mapped with their chat, ready-for-review and unknown states are left out`() = runTest {
+    fun `jobs keep their chat, and jobs in review or in an unknown state are left out`() = runTest {
         val repository = repository()
         assertTrue(repository.jobs.value.isEmpty())
 
@@ -468,7 +468,7 @@ class MemoryBooksRepositoryImplTest {
     }
 
     @Test
-    fun `a dismissed failure is off the list, also after the page reports again, and a new one shows`() = runTest {
+    fun `a dismissed failure stays off the list, and a new one shows`() = runTest {
         val repository = repository()
         jobs("{\"id\":\"a\",\"state\":\"failed\"}", "{\"id\":\"b\",\"state\":\"making\"}")
         repository.dismissFailedJob("a")
@@ -479,7 +479,7 @@ class MemoryBooksRepositoryImplTest {
     }
 
     @Test
-    fun `cancel and retry press the job's button, gone, failed and unknown jobs`() = runTest {
+    fun `Cancel and Retry press the job's own button, and a missing job or a failure is told apart`() = runTest {
         val repository = repository()
         jobs("""{"id":"a","state":"making"}""", """{"id":"b","state":"failed"}""")
         coEvery { client.cancelMemoryJob(any(), "a") } coAnswers {
@@ -512,7 +512,7 @@ class MemoryBooksRepositoryImplTest {
     private fun commandOver(requestId: String) = bridge.onRawMessage("""{"v":1,"type":"memoryCommandOver","requestId":"$requestId"}""")
 
     @Test
-    fun `a memory command runs for the open chat until the page says it is over`() = runTest {
+    fun `Make a memory counts as running for its chat until the page says it is over`() = runTest {
         val repository = repository()
         bridge.onRawMessage("""{"v":1,"type":"chatChanged","characterId":"Mara.png","chatFile":"Mara - 1"}""")
         val chat = bridge.openChat.value!!.let { OpenChat(it.characterId, it.chatFile) }
@@ -529,7 +529,7 @@ class MemoryBooksRepositoryImplTest {
     }
 
     @Test
-    fun `a refused memory command doesn't run, and none outlives its page or shows while parked`() = runTest {
+    fun `Make a memory doesn't count as running when refused, parked or after a page load`() = runTest {
         val repository = repository()
         bridge.onRawMessage("""{"v":1,"type":"chatChanged","characterId":"Mara.png","chatFile":"Mara - 1"}""")
         answerMakeMemory(ok = false)
@@ -577,7 +577,7 @@ class MemoryBooksRepositoryImplTest {
     }
 
     @Test
-    fun `a memory book read that isn't the open chat, a missing book and no answer`() = runTest {
+    fun `a wrong chat, a missing lorebook and no answer each fail on their own way`() = runTest {
         val repository = repository()
         coEvery { client.requestMemoryBook(any(), any(), any()) } coAnswers {
             bridge.onRawMessage("""{"v":1,"type":"memoryBook","requestId":"${firstArg<String>()}","ok":false,"error":"notOpen"}""")

@@ -63,7 +63,7 @@ class MakePictureViewModelTest {
     private val MakePictureViewModel.state get() = uiState.value
 
     @Test
-    fun `a selfie with the default profile is what it starts with`() = runTest(dispatcher) {
+    fun `the sheet opens with a selfie and the default profile picked`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.open()
         assertTrue(vm.state.isOpen)
@@ -75,7 +75,7 @@ class MakePictureViewModelTest {
     }
 
     @Test
-    fun `it knows whether Looks is filled in for the character`() = runTest(dispatcher) {
+    fun `the sheet knows whether this character's Looks are filled in`() = runTest(dispatcher) {
         val vm = viewModel()
         assertFalse(vm.state.hasLooks)
         profiles.saveLooks("Mira.png", "a scar")
@@ -85,7 +85,7 @@ class MakePictureViewModelTest {
     }
 
     @Test
-    fun `another profile counts for one picture only`() = runTest(dispatcher) {
+    fun `a picked profile is used for one picture, then the default is picked again`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.open()
         vm.pickProfile("words")
@@ -99,7 +99,7 @@ class MakePictureViewModelTest {
     }
 
     @Test
-    fun `a picked profile that was deleted meanwhile is the default again`() = runTest(dispatcher) {
+    fun `when the picked profile is deleted, the default is picked`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.pickProfile("words")
         profiles.settings.value = PictureSettings(profiles = listOf(good), defaultId = "good")
@@ -107,7 +107,7 @@ class MakePictureViewModelTest {
     }
 
     @Test
-    fun `an own description needs words, and stays while the sheet is closed`() = runTest(dispatcher) {
+    fun `Describe it needs words, and they stay while the sheet is closed`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.open()
         vm.pickKind(PictureKind.Other)
@@ -129,7 +129,7 @@ class MakePictureViewModelTest {
     }
 
     @Test
-    fun `another chat starts empty, the same one doesn't`() = runTest(dispatcher) {
+    fun `switching to another chat clears the description`() = runTest(dispatcher) {
         val vm = viewModel()
         chats.chatChanges.emit(OpenChat(chat.characterId, chat.chatFile))
         vm.pickKind(PictureKind.Other)
@@ -159,7 +159,7 @@ class MakePictureViewModelTest {
     }
 
     @Test
-    fun `two taps ask once, and nothing changes meanwhile`() = runTest(dispatcher) {
+    fun `two taps make one picture, and nothing can be changed while it starts`() = runTest(dispatcher) {
         val gate = CompletableDeferred<Unit>().also { pictures.gate = it }
         val vm = viewModel()
         vm.open()
@@ -174,7 +174,7 @@ class MakePictureViewModelTest {
     }
 
     @Test
-    fun `nothing while another picture is made, or without a profile`() = runTest(dispatcher) {
+    fun `no picture is made while another one is being made, or without a profile`() = runTest(dispatcher) {
         val vm = viewModel()
         pictures.isMaking.value = true
         assertFalse(vm.state.canMake)
@@ -187,7 +187,7 @@ class MakePictureViewModelTest {
     }
 
     @Test
-    fun `the notice about the portrait`() = runTest(dispatcher) {
+    fun `a notice says when the model can't be given the portrait, unless the character isn't in the picture`() = runTest(dispatcher) {
         val vm = viewModel()
         assertFalse(vm.state.isPortraitLeftOut)
         vm.pickProfile("words")
@@ -201,7 +201,7 @@ class MakePictureViewModelTest {
     }
 
     @Test
-    fun `taps on a card in the chat`() = runTest(dispatcher) {
+    fun `Stop, a refusal and Describe it on a picture's card in the chat reach the screen`() = runTest(dispatcher) {
         val vm = viewModel()
         pictures.cardTaps.emit(PictureCardTap.Stopped)
         pictures.cardTaps.emit(PictureCardTap.Refused(PictureStart.Busy))
@@ -214,7 +214,7 @@ class MakePictureViewModelTest {
     }
 
     @Test
-    fun `a picture that was asked for in the chat stays one when the user describes it`() = runTest(dispatcher) {
+    fun `a picture the user asked for in the chat stays marked as asked for when they describe it`() = runTest(dispatcher) {
         val vm = viewModel()
         pictures.cardTaps.emit(PictureCardTap.DescribeIt(isAskedFor = true, isCharacterInIt = false))
         vm.describe("a red truck")
@@ -225,7 +225,7 @@ class MakePictureViewModelTest {
     }
 
     @Test
-    fun `a selfie the user sets up goes on to its own sheet`() = runTest(dispatcher) {
+    fun `a selfie that the user sets up opens its own sheet and makes nothing yet`() = runTest(dispatcher) {
         profiles.settings.value = profiles.settings.value?.copy(selfieSetup = SelfieSetup.Myself)
         val vm = viewModel()
         vm.open()
@@ -241,7 +241,7 @@ class MakePictureViewModelTest {
     }
 
     @Test
-    fun `the button under a reply opens the right sheet`() = runTest(dispatcher) {
+    fun `the button under a reply opens the selfie sheet or Describe it`() = runTest(dispatcher) {
         val vm = viewModel()
         pictures.cardTaps.emit(PictureCardTap.SetUp(chat, isSelfie = true))
         assertEquals(listOf<MakePictureEvent>(MakePictureEvent.SetUpSelfie(chat.chatFile, "good")), events)

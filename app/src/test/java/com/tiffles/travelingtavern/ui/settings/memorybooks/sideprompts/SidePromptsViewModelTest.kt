@@ -77,7 +77,7 @@ class SidePromptsViewModelTest {
     }
 
     @Test
-    fun `a prompt that only runs by hand and Memory Assistance have no switch to flip`() = runTest(dispatcher) {
+    fun `prompts that run only by hand, and Memory Assistance, can't be switched on or off`() = runTest(dispatcher) {
         val vm = viewModel()
         advanceUntilIdle()
         vm.setEnabled(vm.prompt("notes"), true)
@@ -111,7 +111,7 @@ class SidePromptsViewModelTest {
     }
 
     @Test
-    fun `an unreadable file, a failed read and Memory Books off are their own states`() = runTest(dispatcher) {
+    fun `an unreadable file, a failed read and Memory Books turned off each show their own screen`() = runTest(dispatcher) {
         repository.failSideReads = MemoryBooksFailure.Unreadable
         val unreadable = viewModel()
         advanceUntilIdle()

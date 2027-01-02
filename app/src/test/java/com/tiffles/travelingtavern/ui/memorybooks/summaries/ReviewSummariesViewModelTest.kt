@@ -62,7 +62,7 @@ class ReviewSummariesViewModelTest {
     }
 
     @Test
-    fun `no round, or a memory in its place, ends it as not saved`() = runTest(dispatcher) {
+    fun `opening without summaries to review closes the screen as not saved`() = runTest(dispatcher) {
         assertEquals(listOf(ReviewMemoryEnd.SummariesNotSaved), open(preview = null).second)
         assertEquals(listOf(ReviewMemoryEnd.SummariesNotSaved), open(preview = memoryPreview()).second)
     }
@@ -201,7 +201,7 @@ class ReviewSummariesViewModelTest {
     }
 
     @Test
-    fun `discard leaves, also when the round is already gone`() = runTest(dispatcher) {
+    fun `Discard closes the screen even when the summaries are already gone`() = runTest(dispatcher) {
         val (vm, ended) = open()
         repository.failure = MemoryBooksFailure.Gone
 
@@ -212,7 +212,7 @@ class ReviewSummariesViewModelTest {
     }
 
     @Test
-    fun `gone on save, or closed in the page, ends it as not saved`() = runTest(dispatcher) {
+    fun `summaries that are gone at Save or close in SillyTavern end as not saved`() = runTest(dispatcher) {
         val (vm, ended) = open()
         repository.failure = MemoryBooksFailure.Gone
         vm.save()
@@ -224,7 +224,7 @@ class ReviewSummariesViewModelTest {
     }
 
     @Test
-    fun `cards that changed in the page keep the edits and say why`() = runTest(dispatcher) {
+    fun `when the summaries changed in SillyTavern, Save keeps the edits and says so`() = runTest(dispatcher) {
         val (vm, ended) = open()
         val failures = mutableListOf<MemoryBooksFailure>()
         backgroundScope.launch(dispatcher) { vm.actionFailed.collect { failures += it } }
@@ -240,7 +240,7 @@ class ReviewSummariesViewModelTest {
     }
 
     @Test
-    fun `nothing changes or is sent twice while an answer is on its way`() = runTest(dispatcher) {
+    fun `no second answer is sent while the first one is on its way`() = runTest(dispatcher) {
         val (vm, _) = open()
         repository.gate = CompletableDeferred()
 
@@ -257,7 +257,7 @@ class ReviewSummariesViewModelTest {
     }
 
     @Test
-    fun `the next round arriving before the save's answer is left for Chat to open`() = runTest(dispatcher) {
+    fun `the next summaries to review aren't opened by this screen, but left for Chat`() = runTest(dispatcher) {
         val (vm, ended) = open()
         repository.gate = CompletableDeferred()
 
@@ -271,7 +271,7 @@ class ReviewSummariesViewModelTest {
     }
 
     @Test
-    fun `an answer that failed after the round went away ends it as not saved`() = runTest(dispatcher) {
+    fun `a Save that fails after the summaries have gone closes the screen as not saved`() = runTest(dispatcher) {
         val (vm, ended) = open()
         repository.gate = CompletableDeferred()
         repository.failure = MemoryBooksFailure.Failed

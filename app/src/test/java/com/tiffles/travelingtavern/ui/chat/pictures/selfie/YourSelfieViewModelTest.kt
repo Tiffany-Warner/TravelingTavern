@@ -78,7 +78,7 @@ class YourSelfieViewModelTest {
     }
 
     @Test
-    fun `without an outfit and a scene there is nothing to make`() = runTest {
+    fun `a selfie needs an outfit or a scene`() = runTest {
         val vm = viewModel()
         vm.setUp(chat.chatFile, "a")
         vm.setOutfit(" ")
@@ -88,7 +88,7 @@ class YourSelfieViewModelTest {
     }
 
     @Test
-    fun `what the chat AI wrote is made as the user leaves it`() = runTest {
+    fun `what the chat AI wrote is used as the user edited it`() = runTest {
         profiles.saveLooks("Theo.png", "round glasses")
         pictures.toCheck.value = check
         val vm = viewModel()
@@ -102,7 +102,7 @@ class YourSelfieViewModelTest {
     }
 
     @Test
-    fun `it knows that a connection profile wrote it`() = runTest {
+    fun `the sheet knows when a connection profile wrote the text instead of the chat AI`() = runTest {
         val profile = PictureProfile("a", "Good", PictureService.Google, PictureModel("m", "M", takesPortrait = true))
         for (describer in listOf(null, "c")) {
             profiles.settings.value = PictureSettings(profiles = listOf(profile.copy(describer = describer)))
@@ -112,7 +112,7 @@ class YourSelfieViewModelTest {
     }
 
     @Test
-    fun `closing the sheet makes nothing and drops what was written`() = runTest {
+    fun `closing the sheet makes no picture and drops what the AI wrote`() = runTest {
         pictures.toCheck.value = check
         val vm = viewModel()
         vm.close()
@@ -125,7 +125,7 @@ class YourSelfieViewModelTest {
     }
 
     @Test
-    fun `closed while it is asked for, what was written is dropped only when no picture is made`() = runTest {
+    fun `closing the sheet while the picture starts drops the AI's text only when none is made`() = runTest {
         for ((start, dropped) in listOf(PictureStart.Busy to 1, PictureStart.Begun to 1)) {
             pictures.toCheck.value = check
             pictures.start = start
@@ -140,7 +140,7 @@ class YourSelfieViewModelTest {
     }
 
     @Test
-    fun `another picture has one text, which the AI reads`() = runTest {
+    fun `a picture that isn't a selfie has one text, which is sent as its description`() = runTest {
         pictures.toCheck.value = check.copy(isSelfie = false, outfit = "", scene = "a red truck")
         val vm = viewModel()
         assertNull(checkNotNull(vm.uiState.value).position)
@@ -149,7 +149,7 @@ class YourSelfieViewModelTest {
     }
 
     @Test
-    fun `a picture that can't begin says why and keeps the texts, and is asked for once per tap`() = runTest {
+    fun `a picture that couldn't be started says why and keeps the texts, and two taps ask once`() = runTest {
         val vm = viewModel()
         vm.setUp(chat.chatFile, "a")
         vm.setScene("by the sea")
@@ -165,7 +165,7 @@ class YourSelfieViewModelTest {
     }
 
     @Test
-    fun `it closes with its chat, and another character's isn't shown`() = runTest {
+    fun `the sheet closes when the chat changes, and doesn't show another character's text`() = runTest {
         val vm = viewModel()
         vm.setUp(chat.chatFile, "a")
         chats.chatChanges.emit(OpenChat("Theo.png", "Theo - 2"))

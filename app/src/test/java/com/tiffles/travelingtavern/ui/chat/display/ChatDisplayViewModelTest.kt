@@ -105,7 +105,7 @@ class ChatDisplayViewModelTest {
     }
 
     @Test
-    fun `without Memory Books its part isn't there and nothing is read, until it is on`() = runTest(dispatcher) {
+    fun `the Memory Books switches show only while Memory Books is on`() = runTest(dispatcher) {
         repository.available.value = false
         repository.failure = MemoryBooksFailure.Failed
         val vm = opened()
@@ -120,7 +120,7 @@ class ChatDisplayViewModelTest {
     }
 
     @Test
-    fun `the font size shows and a tap picks another, also when Memory Books' settings can't be read`() = runTest(dispatcher) {
+    fun `the text size can be changed even when Memory Books' settings couldn't be read`() = runTest(dispatcher) {
         repository.failure = MemoryBooksFailure.Failed
         val vm = opened()
         advanceUntilIdle()
@@ -169,7 +169,7 @@ class ChatDisplayViewModelTest {
     }
 
     @Test
-    fun `the chat re-opens after the reply also when the page was left`() = runTest(dispatcher) {
+    fun `the chat is opened again after the reply, even when the page was left meanwhile`() = runTest(dispatcher) {
         val vm = opened()
         advanceUntilIdle()
         generating.value = true
@@ -204,7 +204,7 @@ class ChatDisplayViewModelTest {
     }
 
     @Test
-    fun `a page left while the change is still being saved re-opens the chat too`() = runTest(dispatcher) {
+    fun `a change that finishes saving after the page was left still opens the chat again`() = runTest(dispatcher) {
         val gate = CompletableDeferred<Unit>()
         val slow = object : MemoryBooksRepository by repository {
             override suspend fun setDisplay(display: MemoryBooksDisplay): Result<MemoryBooksDisplay> {
@@ -288,7 +288,7 @@ class ChatDisplayViewModelTest {
     }
 
     @Test
-    fun `the small chats show the neutral expression, else the portrait, once it is known which`() = runTest(dispatcher) {
+    fun `the sample chats show the neutral picture, or the portrait when there is none`() = runTest(dispatcher) {
         val vm = opened()
         advanceUntilIdle()
         assertEquals("not the portrait first", LookSample(), vm.uiState.value.sample)
@@ -309,7 +309,7 @@ class ChatDisplayViewModelTest {
     }
 
     @Test
-    fun `without a portrait of their own the small chats have no picture, and one that can't be told shows`() = runTest(dispatcher) {
+    fun `a character without a portrait has no picture in the samples, but one that couldn't be checked does`() = runTest(dispatcher) {
         isPlaceholder = true
         val vm = opened()
         vm.countExpressions()

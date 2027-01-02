@@ -26,7 +26,7 @@ class EditorConnectionViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     @Test
-    fun `an error shows until the page loads again, and Retry loads it`() {
+    fun `a page error shows until the page loads again, and Retry loads the page`() {
         val viewModel = EditorConnectionViewModel(page)
         assertNull(viewModel.error.value)
 

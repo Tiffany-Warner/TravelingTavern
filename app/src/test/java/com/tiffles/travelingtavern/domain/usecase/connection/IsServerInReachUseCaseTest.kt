@@ -24,7 +24,7 @@ class IsServerInReachUseCaseTest {
     private val isInReach = IsServerInReachUseCase(servers, TestConnectionUseCase(tester, servers))
 
     @Test
-    fun `any answer counts, asked with the saved login`() = runTest {
+    fun `any answer from the server counts as in reach, and the saved login is used`() = runTest {
         mapOf(
             ConnectionResult.Success to true, ConnectionResult.AuthFailed to true, ConnectionResult.NotSillyTavern to true,
             ConnectionResult.Unreachable to false
@@ -35,7 +35,7 @@ class IsServerInReachUseCaseTest {
     }
 
     @Test
-    fun `without a server there is none to reach`() = runTest {
+    fun `without a saved server nothing is in reach`() = runTest {
         every { servers.observe() } returns flowOf(null)
         assertFalse(isInReach())
     }

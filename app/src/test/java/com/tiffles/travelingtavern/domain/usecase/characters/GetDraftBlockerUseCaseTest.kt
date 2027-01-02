@@ -29,14 +29,14 @@ class GetDraftBlockerUseCaseTest {
     private fun run(state: SummaryRunState) = SummaryRun("Mara.png", "Mara - 1", SummaryKind.Arc, state)
 
     @Test
-    fun `a connected and quiet SillyTavern can draft, and so can one that hasn't reported`() = runTest {
+    fun `drafting is possible while SillyTavern is connected and quiet`() = runTest {
         assertNull(blocker().first())
         connections.connection.value = connection(connected = true)
         assertNull(blocker().first())
     }
 
     @Test
-    fun `no AI, a reply and Memory Books each stand in the way`() = runTest {
+    fun `drafting is blocked without an AI, during a reply and while Memory Books works`() = runTest {
         connections.connection.value = connection(connected = false)
         assertEquals(DraftBlocker.NotConnected, blocker().first())
 

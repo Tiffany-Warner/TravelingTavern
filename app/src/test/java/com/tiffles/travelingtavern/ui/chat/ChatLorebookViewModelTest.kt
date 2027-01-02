@@ -189,7 +189,7 @@ class ChatLorebookViewModelTest {
     }
 
     @Test
-    fun `a failed read says so`() = runTest {
+    fun `an error shows when the chat's lorebook can't be read`() = runTest {
         lorebooks.chatLorebookFailure = LorebookFailure.Failed
         val vm = openedWith(null)
 

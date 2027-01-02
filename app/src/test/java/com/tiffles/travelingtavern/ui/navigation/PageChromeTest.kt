@@ -19,7 +19,7 @@ class PageChromeTest {
     }
 
     @Test
-    fun `every other destination covers a clean page with chat's geometry`() {
+    fun `every other screen hides the page but keeps the chat's look and size`() {
         listOf(Routes.Tab.CHATS_ROOT, Routes.Tab.SETTINGS_ROOT, Routes.FullScreen.CONNECT, Routes.FullScreen.ChatDisplay.ROUTE, null).forEach { route ->
             val chrome = pageChromeFor(route)
 

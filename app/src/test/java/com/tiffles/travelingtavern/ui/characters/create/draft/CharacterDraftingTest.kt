@@ -98,7 +98,7 @@ class CharacterDraftingTest {
     private val twoParts = "## Name\nWren\n## Description\nBakes.\n## Scenario\nA shop."
 
     @Test
-    fun `written parts start unticked and the empty usual ones ticked`() = runTest(dispatcher) {
+    fun `parts that already have text start unticked, and the usual empty ones ticked`() = runTest(dispatcher) {
         val vm = viewModel(CharacterCard(description = "Mine."))
         vm.openDraft()
         assertEquals(setOf(DraftPart.FirstMessage, DraftPart.Scenario), vm.draft.ticked)
@@ -159,7 +159,7 @@ class CharacterDraftingTest {
     }
 
     @Test
-    fun `one tap is one request, also when tapped twice`() = runTest(dispatcher) {
+    fun `tapping Draft twice sends one request`() = runTest(dispatcher) {
         val vm = writing()
         vm.drafter.draft()
         vm.openDraft()
@@ -169,7 +169,7 @@ class CharacterDraftingTest {
     }
 
     @Test
-    fun `Use puts what is on in the form, where the character isn't saved yet`() = runTest(dispatcher) {
+    fun `Use puts only the parts that are on into the form, without saving the character`() = runTest(dispatcher) {
         val vm = writing(CharacterCard(firstMessage = "Mine.", otherGreetings = listOf("Rain.")))
         answer("$twoParts\n## Other greeting\nSnow.")
         // Not asked for.
@@ -196,7 +196,7 @@ class CharacterDraftingTest {
     }
 
     @Test
-    fun `with nothing on, Use asks as Back does, and Discard keeps the idea`() = runTest(dispatcher) {
+    fun `Use with every part turned off asks to discard, and Discard keeps the idea`() = runTest(dispatcher) {
         val vm = writing()
         answer(twoParts)
         repeat(3) { vm.drafter.keep(it, false) }
@@ -227,7 +227,7 @@ class CharacterDraftingTest {
     }
 
     @Test
-    fun `an answer that is there when Stop is tapped is ignored too`() = runTest(dispatcher) {
+    fun `an answer that arrives at the same moment as Stop is ignored`() = runTest(dispatcher) {
         val vm = writing()
         drafts.answers.last().complete(DraftResult.Written(twoParts, cutOff = false))
         vm.drafter.stop()
@@ -265,7 +265,7 @@ class CharacterDraftingTest {
     }
 
     @Test
-    fun `an answer without text and one that was never sent`() = runTest(dispatcher) {
+    fun `an answer with only thinking shows a failure, and a request that was never sent shows none`() = runTest(dispatcher) {
         val empty = writing()
         answer("<think>hm</think>")
         assertEquals(DraftFailureCause.NoRoomLeft, empty.asking.failure?.cause)
@@ -275,7 +275,7 @@ class CharacterDraftingTest {
     }
 
     @Test
-    fun `an answer that can't be split is shown whole`() = runTest(dispatcher) {
+    fun `an answer that can't be split into parts is shown as one text`() = runTest(dispatcher) {
         val vm = writing()
         answer("[CHAR] bakes.", cutOff = true)
         assertEquals(DraftStep.Raw("{{char}} bakes.", cutOff = true), vm.step)
@@ -314,7 +314,7 @@ class CharacterDraftingTest {
     }
 
     @Test
-    fun `Write again during a reply sends nothing and says why`() = runTest(dispatcher) {
+    fun `Write again during a reply sends nothing and says why, until the reply ends`() = runTest(dispatcher) {
         val vm = writing()
         answer(twoParts)
         connections.generating.value = true

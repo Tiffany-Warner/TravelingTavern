@@ -54,7 +54,7 @@ class CharactersViewModelTest {
     }
 
     @Test
-    fun `empty library is Empty`() = runTest {
+    fun `a server without characters shows the empty state`() = runTest {
         collectState()
         repository.characters.value = emptyList()
 
@@ -179,7 +179,7 @@ class CharactersViewModelTest {
     }
 
     @Test
-    fun `a failure says so with the name, busy asks to wait, and a lease refusal adds nothing to its scrim`() = runTest {
+    fun `a failed delete names the character, a busy chat asks to wait, and a lease refusal shows nothing`() = runTest {
         val events = collectOptions()
         repository.deleteFailure = DeleteCharacterException(DeleteCharacterFailure.Failed, "failed")
         viewModel.onCharacterLongPress(ash)

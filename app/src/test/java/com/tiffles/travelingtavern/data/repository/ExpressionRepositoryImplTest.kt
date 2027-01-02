@@ -96,7 +96,7 @@ class ExpressionRepositoryImplTest {
     private suspend fun add(mayReplace: Boolean = false) = repository.add("Ivy.png", Emotion.Joy, file, mayReplace)
 
     @Test
-    fun `no pictures right after some is asked twice, and what can't be read is told apart`() = scope.runTest {
+    fun `an empty list right after some pictures were shown is asked for twice`() = scope.runTest {
         lists += listOf(list(), list("joy.png?t=1"))
         assertEquals(ExpressionsResult.Loaded(mapOf(Emotion.Joy to picture("joy.png?t=1"))), repository.load("Ivy.png", hadSome = true))
         assertEquals(2, listsAsked)
@@ -136,7 +136,7 @@ class ExpressionRepositoryImplTest {
     }
 
     @Test
-    fun `an added picture, and one that replaces another`() = scope.runTest {
+    fun `a picture is added to an empty place, and can replace an existing one when allowed`() = scope.runTest {
         lists += listOf(list(), list("joy.webp?t=1"))
         onSend = answers(""""ok":true""")
         assertEquals(ExpressionChange(true, mapOf(Emotion.Joy to picture("joy.webp?t=1"))), add())
@@ -162,7 +162,7 @@ class ExpressionRepositoryImplTest {
     }
 
     @Test
-    fun `after an error or no answer, the list tells whether it was added, and it is sent only once`() = scope.runTest {
+    fun `when an upload gets no answer, SillyTavern's list tells whether it arrived, and it isn't sent again`() = scope.runTest {
         lists += listOf(list("joy.png?t=1"), list("joy.webp?t=9"), list("joy.webp?t=9"))
         onSend = answers(""""ok":false,"error":"noAnswer"""")
         assertEquals(true to false, add(mayReplace = true).let { it.isDone to it.lostConnection })
@@ -179,7 +179,7 @@ class ExpressionRepositoryImplTest {
     }
 
     @Test
-    fun `the next file of an emotion showing up after a failure is not the new one`() = scope.runTest {
+    fun `after a failed upload, another old picture of the same emotion doesn't count as the new one`() = scope.runTest {
         lists += listOf(list("joy.png?t=1", "joy-1.png?t=1"), list("joy-1.png?t=1"))
         onSend = answers(""""ok":false,"error":"failed"""")
         val change = add(mayReplace = true)
@@ -209,7 +209,7 @@ class ExpressionRepositoryImplTest {
     }
 
     @Test
-    fun `a list or a hand-over that Android cut in the background is tried again after it`() = scope.runTest {
+    fun `a list or upload that Android cut off in the background is tried again once the app is back`() = scope.runTest {
         onSend = answers(""""ok":true""")
         lists += listOf(""""ok":false,"error":"noAnswer"""", list())
         coEvery { client.requestExpressions(any(), any()) } coAnswers {
@@ -261,7 +261,7 @@ class ExpressionRepositoryImplTest {
     }
 
     @Test
-    fun `nothing goes to another server that was picked meanwhile`() = scope.runTest {
+    fun `an upload isn't sent to a server that was picked meanwhile`() = scope.runTest {
         lists += list("joy.png?t=1")
         coEvery { client.startImport(any(), any()) } answers { address.value = address.value.copy(baseUrl = "http://192.0.2.2:8000"); true }
         assertFalse(add(mayReplace = true).isDone)
@@ -269,7 +269,7 @@ class ExpressionRepositoryImplTest {
     }
 
     @Test
-    fun `Stop also stops it in the page`() = scope.runTest {
+    fun `stopping an upload also cancels it in the page`() = scope.runTest {
         lists += list()
         onSend = {}
         val adding = async { add() }

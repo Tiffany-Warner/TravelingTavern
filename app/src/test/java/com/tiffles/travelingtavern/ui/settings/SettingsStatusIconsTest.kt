@@ -45,7 +45,7 @@ class SettingsStatusIconsTest {
     }
 
     @Test
-    fun `connected is ok`() {
+    fun `a working connection shows the check mark`() {
         assertEquals(RowStatusIcon.Ok, apiIcon(ApiRowStatus(previewConnection())))
     }
 

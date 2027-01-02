@@ -10,7 +10,7 @@ class PageStateTrackerTest {
     private val tracker = PageStateTracker()
 
     @Test
-    fun `starts in loading`() {
+    fun `the page starts as loading`() {
         assertEquals(PageState.Loading, tracker.state.value)
     }
 
@@ -97,7 +97,7 @@ class PageStateTrackerTest {
     }
 
     @Test
-    fun `an early error is used once`() {
+    fun `an error that came before the page started is used only once`() {
         tracker.onMainFrameError(PageError.AuthFailed, url = URL)
         tracker.onPageStarted(OTHER_URL)
         tracker.onPageFinished()

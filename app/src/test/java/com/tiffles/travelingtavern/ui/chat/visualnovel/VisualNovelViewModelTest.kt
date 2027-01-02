@@ -97,7 +97,7 @@ class VisualNovelViewModelTest {
     }
 
     @Test
-    fun `the character's own background is told, not another one's`() = runTest(dispatcher) {
+    fun `only this character's background shows, not another character's`() = runTest(dispatcher) {
         backgrounds.set("Bob.png", "content://bob", PhotoCrop.Full)
         val viewModel = opened()
         assertNull(viewModel.uiState.value.background)
@@ -118,7 +118,7 @@ class VisualNovelViewModelTest {
     }
 
     @Test
-    fun `the emotion's picture shows while the mode is on, and the color stays the portrait's`() = runTest(dispatcher) {
+    fun `the picture of the emotion shows while the mode is on, and the color stays the portrait's`() = runTest(dispatcher) {
         pictures(ExpressionsResult.Loaded(mapOf(Emotion.Joy to ExpressionPicture("joy", emptyList()))))
         repository.settings.value = VisualNovelSettings(isOn = true)
         val viewModel = opened()
@@ -134,7 +134,7 @@ class VisualNovelViewModelTest {
     }
 
     @Test
-    fun `before the settings are read a tap does nothing`() = runTest(dispatcher) {
+    fun `a tap does nothing until the settings have been read`() = runTest(dispatcher) {
         repository.settings.value = null
         val viewModel = opened()
         tap(viewModel)
@@ -142,7 +142,7 @@ class VisualNovelViewModelTest {
     }
 
     @Test
-    fun `the first time a sheet explains it, and never again`() = runTest(dispatcher) {
+    fun `the first time the mode is turned on a sheet explains it, and never again`() = runTest(dispatcher) {
         val viewModel = opened()
         tap(viewModel)
         assertEquals(VisualNovelSheet.Intro, viewModel.uiState.value.sheet)
@@ -157,7 +157,7 @@ class VisualNovelViewModelTest {
     }
 
     @Test
-    fun `without a portrait the other sheet comes`() = runTest(dispatcher) {
+    fun `for a character without a portrait the first sheet offers to choose a picture`() = runTest(dispatcher) {
         isPlaceholder = true
         val viewModel = opened()
         tap(viewModel)
@@ -174,7 +174,7 @@ class VisualNovelViewModelTest {
     }
 
     @Test
-    fun `when something can't be read there is no sheet, and it comes at a later tap`() = runTest(dispatcher) {
+    fun `when the pictures couldn't be read, the first sheet waits for a later tap`() = runTest(dispatcher) {
         val viewModel = opened()
         val fine = portrait
         val failures = listOf<Pair<() -> Unit, () -> Unit>>(
@@ -198,7 +198,7 @@ class VisualNovelViewModelTest {
     }
 
     @Test
-    fun `turned off, or another screen opened, before the pictures are read - no sheet`() = runTest(dispatcher) {
+    fun `the first sheet stays away when the mode was turned off or the chat left meanwhile`() = runTest(dispatcher) {
         listOf<(VisualNovelViewModel) -> Unit>({ it.toggle() }, { it.onChatShown(false) }).forEach { leave ->
             repository.settings.value = VisualNovelSettings()
             val answer = CompletableDeferred<ExpressionsResult>()
@@ -231,7 +231,7 @@ class VisualNovelViewModelTest {
     }
 
     @Test
-    fun `a portrait that wasn't saved is said, and can be picked again`() = runTest(dispatcher) {
+    fun `a portrait that couldn't be saved shows a message, and another can be picked`() = runTest(dispatcher) {
         characters.updateSucceeds = false
         val viewModel = opened()
         viewModel.onPicked("content://picture")
@@ -245,7 +245,7 @@ class VisualNovelViewModelTest {
     }
 
     @Test
-    fun `a portrait that couldn't be loaded is looked at again when the chat comes back`() = runTest(dispatcher) {
+    fun `a portrait that couldn't be loaded is tried again when the chat comes back`() = runTest(dispatcher) {
         val fine = portrait
         portrait = null
         repository.settings.value = VisualNovelSettings(isOn = true)
@@ -272,7 +272,7 @@ class VisualNovelViewModelTest {
     }
 
     @Test
-    fun `a new address shows only once it could be loaded, and one that can't be leaves the old picture`() = runTest(dispatcher) {
+    fun `a changed portrait replaces the old one only after it has loaded`() = runTest(dispatcher) {
         val fine = portrait
         repository.settings.value = VisualNovelSettings(isOn = true)
         val viewModel = opened()

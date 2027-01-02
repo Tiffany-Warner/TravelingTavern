@@ -39,7 +39,7 @@ class OkHttpSampleDownloaderTest {
     }
 
     @Test
-    fun `nothing but https is asked, and errors and huge answers fail`() {
+    fun `a sample is loaded only over https, and an error or a huge answer fails`() {
         assertTrue(runCatching { download("http://samples.example/a.mp3") }.exceptionOrNull() is IOException)
         assertTrue(runCatching { download("not an address") }.exceptionOrNull() is IOException)
         assertEquals(0, requests.size)

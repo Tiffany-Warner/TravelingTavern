@@ -61,7 +61,7 @@ class PicturesReaderTest {
     }
 
     @Test
-    fun `an answer that is an error isn't asked for again`() = runTest(dispatcher) {
+    fun `an error answer is not asked for again`() = runTest(dispatcher) {
         listOf(PicturesProblem.NotLoaded, PicturesProblem.NotConnected(PageError.AuthFailed)).forEach {
             problem = it
             reads = 0
@@ -73,7 +73,7 @@ class PicturesReaderTest {
     }
 
     @Test
-    fun `it rests while the page doesn't show, and starts with a look when it does`() = runTest(dispatcher) {
+    fun `hiding the page stops the repeated reading, and showing it again reads at once`() = runTest(dispatcher) {
         problem = outOfReach
         val reader = reader()
         reader.onShown()
@@ -93,7 +93,7 @@ class PicturesReaderTest {
     }
 
     @Test
-    fun `Retry shows at once, and more taps don't start a read over`() = runTest(dispatcher) {
+    fun `Retry shows connecting at once, and tapping it again doesn't start a second read`() = runTest(dispatcher) {
         problem = outOfReach
         val reader = reader()
         reader.onShown()
@@ -119,7 +119,7 @@ class PicturesReaderTest {
     }
 
     @Test
-    fun `a read that fails at once still shows that the tap did something`() = runTest(dispatcher) {
+    fun `Retry shows connecting for a moment even when the read fails at once`() = runTest(dispatcher) {
         problem = outOfReach
         val reader = reader()
         reader.onShown()
@@ -131,7 +131,7 @@ class PicturesReaderTest {
     }
 
     @Test
-    fun `never during a change, and after it when there is something to find out`() = runTest(dispatcher) {
+    fun `the list isn't read while a change runs, but after it if a read was asked for meanwhile`() = runTest(dispatcher) {
         val reader = reader()
         fun change(during: () -> Unit) {
             isChanging = true
@@ -193,7 +193,7 @@ class PicturesReaderTest {
     }
 
     @Test
-    fun `Retry during a change shows, and the page is loaded for the change`() = runTest(dispatcher) {
+    fun `Retry during a change shows connecting and reloads a failed page, but reads only after the change`() = runTest(dispatcher) {
         problem = outOfReach
         val reader = reader()
         reader.onShown()
@@ -220,7 +220,7 @@ class PicturesReaderTest {
     }
 
     @Test
-    fun `a page that went away during a change is loaded again after it`() = runTest(dispatcher) {
+    fun `a page that failed during a change is loaded again once the change ends`() = runTest(dispatcher) {
         val reader = reader()
         reader.onShown()
         isChanging = true
@@ -233,7 +233,7 @@ class PicturesReaderTest {
     }
 
     @Test
-    fun `a page with another error isn't loaded by itself, and a new page is read`() = runTest(dispatcher) {
+    fun `a page that needs setup isn't reloaded by itself, and the list is read once a new page is ready`() = runTest(dispatcher) {
         page.pageState.value = PageState.Error(PageError.SetupNeeded)
         val reader = reader()
         reader.onShown()

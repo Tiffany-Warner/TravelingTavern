@@ -83,7 +83,7 @@ class ChatBackgroundRepositoryImplTest {
     }
 
     @Test
-    fun `another part is cut from the whole picture, under a new name, and the old part goes`() = runBlocking {
+    fun `a new crop is cut from the whole picture, and the old crop's file is deleted`() = runBlocking {
         val repository = repository().apply { set("Ivy.png", "content://1", crop) }
         val before = repository.of("Ivy.png")!!
         assertEquals(ChatBackgroundResult.Saved, repository.recrop("Ivy.png", other))

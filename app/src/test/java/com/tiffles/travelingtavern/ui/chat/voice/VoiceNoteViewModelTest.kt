@@ -105,7 +105,7 @@ class VoiceNoteViewModelTest {
     }
 
     @Test
-    fun `without a model or the permission nothing is recorded`() = runTest(dispatcher) {
+    fun `recording needs a connected model first, and then the microphone permission`() = runTest(dispatcher) {
         val vm = viewModel()
         connections.connection.value = connection(connected = false)
         vm.start(here.chatFile, mayRecord = false)
@@ -117,7 +117,7 @@ class VoiceNoteViewModelTest {
     }
 
     @Test
-    fun `an unknown connection holds the tap up for a moment only`() = runTest(dispatcher) {
+    fun `a tap waits a moment while the connection is unknown, and two taps make one recording`() = runTest(dispatcher) {
         connections.connection.value = null
         val vm = recordingViewModel()
         vm.start(here.chatFile, mayRecord = true)
@@ -128,7 +128,7 @@ class VoiceNoteViewModelTest {
     }
 
     @Test
-    fun `a tap that still waits for the connection never records once the bar would be hidden or the chat has changed`() = runTest(dispatcher) {
+    fun `a tap that waits for the connection doesn't record once the bar is hidden or the chat changed`() = runTest(dispatcher) {
         connections.connection.value = null
         val vm = recordingViewModel()
         vm.onBarHidden()
@@ -141,7 +141,7 @@ class VoiceNoteViewModelTest {
     }
 
     @Test
-    fun `less than a second is thrown away without a word, and a microphone that fails says so`() = runTest(dispatcher) {
+    fun `a recording under a second is dropped silently, and a microphone that fails shows a message`() = runTest(dispatcher) {
         notes.recorded = RecordingResult.TooShort
         val vm = recordingViewModel()
         vm.stop()
@@ -157,7 +157,7 @@ class VoiceNoteViewModelTest {
     }
 
     @Test
-    fun `what can't be turned into text stays in the bar, and nothing is sent`() = runTest(dispatcher) {
+    fun `a recording that can't be turned into text stays in the bar with the reason, and isn't sent`() = runTest(dispatcher) {
         val problems = mapOf(
             HeardResult.NoWords to VoiceNoteProblem.NoWords,
             HeardResult.Failed to VoiceNoteProblem.NotHeard,
@@ -202,7 +202,7 @@ class VoiceNoteViewModelTest {
     }
 
     @Test
-    fun `X throws away at every step`() = runTest(dispatcher) {
+    fun `X throws the recording away at every step`() = runTest(dispatcher) {
         val vm = recordingViewModel()
         vm.discard()
         assertEquals(Idle, vm.state)
@@ -235,7 +235,7 @@ class VoiceNoteViewModelTest {
     }
 
     @Test
-    fun `hidden, a recording is kept and waits for a tap, and a send goes on`() = runTest(dispatcher) {
+    fun `hiding the app stops and keeps a recording, and a send that runs goes on`() = runTest(dispatcher) {
         val vm = recordingViewModel()
         vm.onBarHidden()
         assertEquals(Kept(notes.recording), vm.state)
@@ -250,7 +250,7 @@ class VoiceNoteViewModelTest {
     }
 
     @Test
-    fun `a cover over the app ends the recording too`() = runTest(dispatcher) {
+    fun `a screen that covers the app also stops and keeps the recording`() = runTest(dispatcher) {
         val vm = recordingViewModel()
         lease.status.value = LeaseStatus.Holder(busy = false, connected = true)
         assertTrue(vm.state is Recording)
@@ -259,7 +259,7 @@ class VoiceNoteViewModelTest {
     }
 
     @Test
-    fun `another chat throws it away, the same one or a page that starts again doesn't`() = runTest(dispatcher) {
+    fun `opening another chat deletes the recording, reading the same chat again doesn't`() = runTest(dispatcher) {
         val vm = keptViewModel()
         chats.chatChanges.emit(OpenChat(here.characterId, here.chatFile))
         chats.chatChanges.emit(OpenChat(null, null))
@@ -281,7 +281,7 @@ class VoiceNoteViewModelTest {
     }
 
     @Test
-    fun `Pause keeps the place, the end starts over, and a call only pauses`() = runTest(dispatcher) {
+    fun `Pause keeps the place, playing to the end starts over, and a phone call pauses`() = runTest(dispatcher) {
         val vm = keptViewModel()
         vm.togglePlay()
         notes.onPlayed(2.seconds)
@@ -307,7 +307,7 @@ class VoiceNoteViewModelTest {
     }
 
     @Test
-    fun `Home, Send, Record again and the trash can stop playing`() = runTest(dispatcher) {
+    fun `leaving the app, Send, Record again and the trash can all stop the playing`() = runTest(dispatcher) {
         val vm = keptViewModel()
         vm.togglePlay()
         vm.onBarHidden()
@@ -334,7 +334,7 @@ class VoiceNoteViewModelTest {
     }
 
     @Test
-    fun `the arrow makes the words once, shows and hides them, and sends nothing`() = runTest(dispatcher) {
+    fun `the arrow makes the text once, then shows or hides it, and sends nothing`() = runTest(dispatcher) {
         val vm = keptViewModel()
         notes.hearGate = CompletableDeferred()
         vm.toggleWords()
@@ -372,7 +372,7 @@ class VoiceNoteViewModelTest {
     }
 
     @Test
-    fun `Try again after the arrow never sends, and after Send it does`() = runTest(dispatcher) {
+    fun `Try again sends the voice note only when Send was tapped before`() = runTest(dispatcher) {
         val vm = keptViewModel()
         notes.heard = HeardResult.NoWords
         vm.toggleWords()
@@ -422,7 +422,7 @@ class VoiceNoteViewModelTest {
     }
 
     @Test
-    fun `Record again throws away the old one and its words, and a late answer never shows`() = runTest(dispatcher) {
+    fun `Record again deletes the old recording and its text, and ignores text that arrives late`() = runTest(dispatcher) {
         val vm = keptViewModel()
         notes.hearGate = CompletableDeferred()
         vm.toggleWords()
@@ -437,7 +437,7 @@ class VoiceNoteViewModelTest {
     }
 
     @Test
-    fun `Record again keeps the old one until the new one can start`() = runTest(dispatcher) {
+    fun `Record again keeps the old recording until the new one can start`() = runTest(dispatcher) {
         val vm = keptViewModel()
         connections.connection.value = connection(connected = false)
         vm.recordAgain(mayRecord = true)

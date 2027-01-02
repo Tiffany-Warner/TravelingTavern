@@ -10,7 +10,7 @@ class PresetNamesTest {
     private val names = listOf("Default", "Évening", "Short")
 
     @Test
-    fun `a new name is free, taken or empty, whatever the capital letters`() {
+    fun `a new name that is empty or already taken is refused, whatever the capitals`() {
         assertNull(PresetNames.check("Story", names))
         assertNull(PresetNames.check("Evening", names))
         assertEquals(PresetNameError.Taken, PresetNames.check(" DEFAULT ", names))
@@ -19,7 +19,7 @@ class PresetNamesTest {
     }
 
     @Test
-    fun `a rename keeps its name or changes more than capital letters or accents`() {
+    fun `a rename that changes only capitals or accents is refused`() {
         assertNull(PresetNames.check("Évening", names, renaming = "Évening"))
         assertNull(PresetNames.check("Evenings", names, renaming = "Évening"))
         listOf("évening", "Evening", "E\u0301vening ").forEach {
@@ -29,14 +29,14 @@ class PresetNamesTest {
     }
 
     @Test
-    fun `a name is cut at 100 characters, never through an emoji`() {
+    fun `a name is cut at 100 characters without splitting an emoji`() {
         assertEquals("a".repeat(100), PresetNames.limit("a".repeat(120)))
         assertEquals("a".repeat(99), PresetNames.limit("a".repeat(99) + "😀"))
         assertEquals("a".repeat(98) + "😀", PresetNames.limit("a".repeat(98) + "😀b"))
     }
 
     @Test
-    fun `the name to suggest is the file's, with a number when it is taken`() {
+    fun `the suggested name is the file's, with a number when it is taken`() {
         fun suggest(file: String, names: List<String> = this.names) = PresetNames.suggest(file, names, "Imported preset")
         assertEquals("Story v1.2", suggest("Story v1.2.JSON"))
         assertEquals("No ending", suggest("No ending"))
@@ -51,12 +51,12 @@ class PresetNamesTest {
     }
 
     @Test
-    fun `a name is checked as SillyTavern would save it`() {
+    fun `a name is checked in the form SillyTavern would save it`() {
         assertEquals(PresetNameError.Taken, PresetNames.check("Short?", names))
         assertEquals(PresetNameError.Empty, PresetNames.check("***", names))
         assertEquals(PresetNameError.Empty, PresetNames.check("NUL.txt", names))
     }
 
     @Test
-    fun `no name in the log`() = assertFalse("Short" in Presets(names, "Short").toString())
+    fun `preset names never show in toString`() = assertFalse("Short" in Presets(names, "Short").toString())
 }

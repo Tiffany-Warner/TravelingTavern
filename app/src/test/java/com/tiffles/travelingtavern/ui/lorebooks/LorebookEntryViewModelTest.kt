@@ -195,7 +195,7 @@ class LorebookEntryViewModelTest {
     }
 
     @Test
-    fun `a space after a comma leaves the line empty, so nothing counts as a change`() = runTest(dispatcher) {
+    fun `typing a space after a comma adds nothing and doesn't count as a change`() = runTest(dispatcher) {
         val vm = viewModel(4)
         advanceUntilIdle()
 
@@ -341,7 +341,7 @@ class LorebookEntryViewModelTest {
     }
 
     @Test
-    fun `a missing entry is NotFound`() = runTest(dispatcher) {
+    fun `an entry that no longer exists shows as not found`() = runTest(dispatcher) {
         val vm = viewModel(42)
         advanceUntilIdle()
         assertEquals(LorebookEntryUiState.NotFound, vm.uiState.value)
@@ -468,7 +468,7 @@ class LorebookEntryViewModelTest {
     }
 
     @Test
-    fun `Back while loading leaves`() = runTest(dispatcher) {
+    fun `Back while the entry loads closes the screen`() = runTest(dispatcher) {
         val vm = viewModel(4)
         val (done, _) = events(vm)
 

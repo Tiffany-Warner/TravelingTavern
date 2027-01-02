@@ -129,7 +129,7 @@ class PresetImportRepositoryImplTest {
     }
 
     @Test
-    fun `a file that says it is too big, can't be opened or breaks off`() = scope.runTest {
+    fun `a file that is too big, can't be opened or breaks off isn't read`() = scope.runTest {
         files.file = CardFile("Mine.json", MAX_PRESET_BYTES + 1)
         assertEquals(PresetFileResult.Failed(PresetImportFailure.TooBig), repository.read("content://x"))
         files.file = null
@@ -141,7 +141,7 @@ class PresetImportRepositoryImplTest {
     }
 
     @Test
-    fun `the file goes over whole and in order, once, with the name and the switch`() = scope.runTest {
+    fun `the file is sent once, in order and unchanged, with its name and the text rules switch`() = scope.runTest {
         assertEquals(PresetAdd.Added("Secret"), adding(useRules = true).await())
         assertArrayEquals(file.content, given.toByteArray())
         coVerify(exactly = 1) { client.addPreset(any(), file.content.size.toLong(), "Secret", true) }
@@ -150,7 +150,7 @@ class PresetImportRepositoryImplTest {
     }
 
     @Test
-    fun `each answer that says no`() = scope.runTest {
+    fun `each refusal by SillyTavern has its own failure`() = scope.runTest {
         mapOf(
             "notPreset" to PresetImportFailure.NotAPreset,
             "busy" to PresetImportFailure.Generating,
@@ -164,7 +164,7 @@ class PresetImportRepositoryImplTest {
     }
 
     @Test
-    fun `refused by the lease`() = scope.runTest {
+    fun `an import refused by the lease sends nothing more`() = scope.runTest {
         coEvery { client.startImport(any(), any()) } returns false
         assertEquals(PresetAdd.Refused, adding().await())
         coEvery { client.startImport(any(), any()) } returns true
@@ -174,7 +174,7 @@ class PresetImportRepositoryImplTest {
     }
 
     @Test
-    fun `an unclear add is settled by the list, never by adding again`() = scope.runTest {
+    fun `after an unclear answer the list of presets decides, and the file isn't sent again`() = scope.runTest {
         answer = """"ok":false,"error":"unsure""""
         outcomes = listOf(""""ok":true,"name":"Secret (2)"""")
         assertEquals(PresetAdd.Added("Secret (2)"), adding(useRules = true).await())
@@ -183,7 +183,7 @@ class PresetImportRepositoryImplTest {
     }
 
     @Test
-    fun `no answer in 2 minutes with nothing new, something new late, and an unclear list`() = scope.runTest {
+    fun `after 2 minutes without an answer the list of presets decides`() = scope.runTest {
         answer = null
         val expected = listOf(
             listOf(NOTHING) to failed(PresetImportFailure.NothingAdded),
@@ -202,7 +202,7 @@ class PresetImportRepositoryImplTest {
     }
 
     @Test
-    fun `a file that never got as far as SillyTavern needs no look`() = scope.runTest {
+    fun `when the file never reached SillyTavern, the import failed without checking the list`() = scope.runTest {
         answer = null
         saves = false
         assertEquals(failed(PresetImportFailure.NothingAdded), adding().await())
@@ -210,7 +210,7 @@ class PresetImportRepositoryImplTest {
     }
 
     @Test
-    fun `a page that loads again and a takeover end the wait`() = scope.runTest {
+    fun `a page reload or a takeover ends the wait at once`() = scope.runTest {
         answer = null
         val reloaded = adding()
         bridge.onPageStarted()
@@ -225,7 +225,7 @@ class PresetImportRepositoryImplTest {
     }
 
     @Test
-    fun `another server's list says nothing about it`() = scope.runTest {
+    fun `when the server changed meanwhile its list isn't checked, and the preset may have been added`() = scope.runTest {
         answer = null
         val adding = adding()
         bridge.onPageStarted()
@@ -235,7 +235,7 @@ class PresetImportRepositoryImplTest {
     }
 
     @Test
-    fun `cancelling stops it, looks quietly with the rules off, and the next add waits for that`() = scope.runTest {
+    fun `cancelling checks the list quietly and leaves the text rules off, and the next import waits for that`() = scope.runTest {
         answer = null
         val adding = adding(useRules = true)
         adding.cancelAndJoin()

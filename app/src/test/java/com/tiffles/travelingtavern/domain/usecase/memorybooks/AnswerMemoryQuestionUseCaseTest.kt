@@ -31,7 +31,7 @@ class AnswerMemoryQuestionUseCaseTest {
     private val unfinished = MemoryQuestion.UnfinishedSummary(1, chat, SummaryKind.Arc, "Harbor", "Mara memories", isUnsure = false)
 
     @Test
-    fun `a lorebook becomes the chat's, then the memory is made of the messages it was due of`() = runTest {
+    fun `a picked lorebook is set as the chat's, then the memory is made from the messages that were due`() = runTest {
         assertTrue(answer(needsLorebook, MemoryAnswer.Lorebook("Harbor")).isSuccess)
 
         assertEquals(listOf(Triple("Mara.png", "Mara - 1", "Harbor")), lorebooks.chatLorebookChanges)
@@ -40,7 +40,7 @@ class AnswerMemoryQuestionUseCaseTest {
     }
 
     @Test
-    fun `in Manual mode the chat's own lorebook stays as it is`() = runTest {
+    fun `in Manual mode the chat keeps its own lorebook`() = runTest {
         answer(needsLorebook.copy(isManual = true), MemoryAnswer.Lorebook("Harbor"))
 
         assertTrue(lorebooks.chatLorebookChanges.isEmpty())
@@ -48,14 +48,14 @@ class AnswerMemoryQuestionUseCaseTest {
     }
 
     @Test
-    fun `without messages a lorebook makes no memory`() = runTest {
+    fun `no memory is made when the question wasn't about messages`() = runTest {
         answer(needsLorebook.copy(messages = null), MemoryAnswer.Lorebook("Harbor"))
 
         assertTrue(memoryBooks.made.isEmpty())
     }
 
     @Test
-    fun `a lorebook that can't be set answers nothing and makes nothing`() = runTest {
+    fun `when the lorebook can't be set, the question isn't answered and no memory is made`() = runTest {
         lorebooks.failure = LorebookFailure.Busy
 
         assertTrue(answer(needsLorebook, MemoryAnswer.Lorebook("Harbor")).isFailure)
@@ -64,7 +64,7 @@ class AnswerMemoryQuestionUseCaseTest {
     }
 
     @Test
-    fun `a yes makes the memory only when Memory Books isn't waiting to do it itself`() = runTest {
+    fun `Make it anyway makes the memory, unless Memory Books is waiting to do it itself`() = runTest {
         answer(confirm, MemoryAnswer.Make)
         answer(confirm.copy(isWaiting = true), MemoryAnswer.Make)
 
@@ -73,7 +73,7 @@ class AnswerMemoryQuestionUseCaseTest {
     }
 
     @Test
-    fun `saving a cut-off summary asks for nothing, and takes back that it may be lost`() = runTest {
+    fun `saving a cut-off summary starts nothing new and clears its unknown state`() = runTest {
         summaries.run.value = SummaryRun("Mara.png", "Mara - 1", SummaryKind.Arc, SummaryRunState.Unknown)
         answer(unfinished, MemoryAnswer.Later)
         assertEquals(SummaryRunState.Unknown, summaries.run.value?.state)
@@ -84,7 +84,7 @@ class AnswerMemoryQuestionUseCaseTest {
     }
 
     @Test
-    fun `no other answer ever makes a memory`() = runTest {
+    fun `every other answer makes no memory`() = runTest {
         answer(needsLorebook, MemoryAnswer.Later)
         answer(confirm, MemoryAnswer.Later)
         answer(confirm, MemoryAnswer.FewerMessages)
@@ -96,7 +96,7 @@ class AnswerMemoryQuestionUseCaseTest {
     }
 
     @Test
-    fun `an answer that didn't get through makes nothing`() = runTest {
+    fun `when the answer couldn't be sent, no memory is made`() = runTest {
         memoryBooks.failure = MemoryBooksFailure.Failed
 
         assertTrue(answer(confirm, MemoryAnswer.Make).isFailure)

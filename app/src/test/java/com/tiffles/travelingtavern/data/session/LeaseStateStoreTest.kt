@@ -66,14 +66,14 @@ class LeaseStateStoreTest {
     }
 
     @Test
-    fun `holder ignores a reason`() {
+    fun `a page that holds the lease has no reason for being parked`() {
         store.onLeaseState(state("holder", reason = "held"))
 
         assertEquals(LeaseStatus.Holder(busy = false, connected = true), store.status.value)
     }
 
     @Test
-    fun `every known park reason`() {
+    fun `every reason for being parked is read`() {
         val expected = mapOf(
             "held" to ParkReason.Held,
             "lost" to ParkReason.Lost,

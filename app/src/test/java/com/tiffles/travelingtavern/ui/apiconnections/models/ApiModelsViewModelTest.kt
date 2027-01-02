@@ -148,7 +148,7 @@ class ApiModelsViewModelTest {
     }
 
     @Test
-    fun `no pick while a reply generates`() = runTest(dispatcher) {
+    fun `no model can be picked while a reply is written`() = runTest(dispatcher) {
         val vm = viewModel()
         repository.generating.value = true
 

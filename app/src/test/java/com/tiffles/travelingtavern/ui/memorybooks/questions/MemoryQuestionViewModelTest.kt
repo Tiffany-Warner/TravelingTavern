@@ -82,7 +82,7 @@ class MemoryQuestionViewModelTest {
     }
 
     @Test
-    fun `a created lorebook that couldn't be used is picked next, not created twice`() = runTest(dispatcher) {
+    fun `when a new lorebook was created but couldn't be used, the list of lorebooks opens`() = runTest(dispatcher) {
         val vm = viewModel(needsLorebook)
         memoryBooks.failure = MemoryBooksFailure.Failed
         vm.startNewLorebook("Mara memories")
@@ -105,7 +105,7 @@ class MemoryQuestionViewModelTest {
     }
 
     @Test
-    fun `one answer at a time, and a failed one can be given again`() = runTest(dispatcher) {
+    fun `a second answer waits for the first, and can be given again after a failure`() = runTest(dispatcher) {
         val vm = viewModel(rollBack)
         memoryBooks.gate = CompletableDeferred()
         memoryBooks.failure = MemoryBooksFailure.Busy
@@ -124,7 +124,7 @@ class MemoryQuestionViewModelTest {
     }
 
     @Test
-    fun `not now closes at once, and is asked again when it didn't get through`() = runTest(dispatcher) {
+    fun `Not now closes the question at once, and it returns when the answer couldn't be sent`() = runTest(dispatcher) {
         val vm = viewModel(rollBack)
         memoryBooks.gate = CompletableDeferred()
         memoryBooks.failure = MemoryBooksFailure.Failed
@@ -137,7 +137,7 @@ class MemoryQuestionViewModelTest {
     }
 
     @Test
-    fun `closing the sheet while an answer is on its way doesn't give another`() = runTest(dispatcher) {
+    fun `closing the sheet while an answer is being sent doesn't send a second answer`() = runTest(dispatcher) {
         val vm = viewModel(rollBack)
         memoryBooks.gate = CompletableDeferred()
         vm.answer(MemoryAnswer.DeleteAffected)
@@ -150,7 +150,7 @@ class MemoryQuestionViewModelTest {
     }
 
     @Test
-    fun `a failure after the question closed is told apart`() = runTest(dispatcher) {
+    fun `an answer that fails after the question has closed is still reported`() = runTest(dispatcher) {
         val vm = viewModel(rollBack)
         memoryBooks.gate = CompletableDeferred()
         memoryBooks.failure = MemoryBooksFailure.Failed
@@ -162,7 +162,7 @@ class MemoryQuestionViewModelTest {
     }
 
     @Test
-    fun `the next question starts afresh`() = runTest(dispatcher) {
+    fun `a new question starts at its first step`() = runTest(dispatcher) {
         val vm = viewModel(needsLorebook)
         vm.startChoosing()
         memoryBooks.question.value = needsLorebook.copy(id = 9)

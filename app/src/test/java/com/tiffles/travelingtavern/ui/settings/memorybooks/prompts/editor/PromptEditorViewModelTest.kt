@@ -72,7 +72,7 @@ class PromptEditorViewModelTest {
     }
 
     @Test
-    fun `a built-in without text, a missing key and an unreadable file`() = runTest(dispatcher) {
+    fun `a built-in without text or a missing prompt shows as gone, an unreadable file as unreadable`() = runTest(dispatcher) {
         val builtin = viewModel("sumup")
         val missing = viewModel("nope")
         advanceUntilIdle()
@@ -203,7 +203,7 @@ class PromptEditorViewModelTest {
     }
 
     @Test
-    fun `Make a copy takes unsaved changes into the copy and opens it, the built-in stays`() = runTest(dispatcher) {
+    fun `Make a copy puts unsaved changes into a new prompt and opens it, and the built-in stays as it was`() = runTest(dispatcher) {
         val vm = viewModel("summary")
         advanceUntilIdle()
         val original = vm.editing().text

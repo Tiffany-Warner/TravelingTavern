@@ -11,7 +11,7 @@ class ExampleChatsTest {
     private fun changed(from: String, to: List<String>) = card(from).copy(exampleChats = to).changesFrom(card(from))[CharacterField.Examples]
 
     @Test
-    fun `no text or only the start line is no example`() {
+    fun `an empty text, or only start lines, gives no examples`() {
         listOf("", "  \n", "<START>", "<START>\n<START>\n").forEach { assertEquals(it, emptyList<String>(), ExampleChats.split(it)) }
     }
 
@@ -21,42 +21,42 @@ class ExampleChatsTest {
     }
 
     @Test
-    fun `it splits at every start line in any case, with text before the first one as an example too`() {
+    fun `examples are split at every start line, and text before the first one is an example too`() {
         assertEquals(listOf("zero", "one", "two\nlines", "three"), ExampleChats.split("zero\n<START>\none\n<start>\ntwo\nlines\n<Start>three"))
     }
 
     @Test
-    fun `Windows line breaks split the same way`() {
+    fun `Windows line breaks are read like ordinary ones`() {
         assertEquals(listOf("a\nb", "c"), ExampleChats.split("<START>\r\na\r\nb\r\n<START>\r\nc\r\n"))
     }
 
     @Test
-    fun `joined examples read back the same`() {
+    fun `examples that were joined into one text are read back the same`() {
         val examples = listOf("{{user}}: Hi\n{{char}}: \"Hey\" \\ 🍞", "two")
         assertEquals("<START>\n{{user}}: Hi\n{{char}}: \"Hey\" \\ 🍞\n<START>\ntwo\n", ExampleChats.join(examples))
         assertEquals(examples, ExampleChats.split(ExampleChats.join(examples)))
     }
 
     @Test
-    fun `an untouched text of any shape sends nothing`() {
+    fun `an example text that wasn't edited isn't saved, however it is written`() {
         listOf("odd text", "<start>\r\na\r\n\r\n<START>b", "x\n<START>\n\n<START>\ny").forEach { text ->
             assertTrue(text, card(text).changesFrom(card(text)).isEmpty())
         }
     }
 
     @Test
-    fun `one edit rewrites the whole field`() {
+    fun `editing one example saves the whole field in the usual form`() {
         assertEquals("<START>\nzero\n<START>\nnew\n", changed("zero\n<start>\none", listOf("zero", "new")))
     }
 
     @Test
-    fun `an untouched new example is dropped, and deleting the last one clears the field`() {
+    fun `a new example left untouched isn't saved, and deleting the last one clears the field`() {
         assertEquals(null, changed("<START>\na", listOf("a", ExampleChats.STARTING_LINES)))
         assertEquals("", changed("<START>\na", emptyList()))
     }
 
     @Test
-    fun `only the starting lines count as empty, one typed word doesn't`() {
+    fun `an example with only the two names counts as empty, with one typed word it doesn't`() {
         assertTrue(ExampleChats.isEmpty(ExampleChats.STARTING_LINES))
         assertTrue(ExampleChats.isEmpty("{{user}}:\n{{char}}:"))
         assertFalse(ExampleChats.isEmpty("{{user}}: Hi\n{{char}}: "))

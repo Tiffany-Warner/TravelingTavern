@@ -19,7 +19,7 @@ class MemoryQuestionMapperTest {
     }
 
     @Test
-    fun `each kind keeps what it asks about`() {
+    fun `each kind of question is read with what it asks about`() {
         assertEquals(
             MemoryQuestion.NeedsLorebook(7, chat, missingBook = null, messages = 1..50, isManual = true),
             question("needsLorebook", ""","manual":true,"start":1,"end":50""")
@@ -43,7 +43,7 @@ class MemoryQuestionMapperTest {
     }
 
     @Test
-    fun `an unknown kind, or one without what it is about, isn't asked`() {
+    fun `a question of an unknown kind, or with parts missing, is ignored`() {
         assertNull(question("somethingNew"))
         assertNull(question("confirmMemory"))
         assertNull(question("confirmMemory", ""","start":9,"end":2"""))

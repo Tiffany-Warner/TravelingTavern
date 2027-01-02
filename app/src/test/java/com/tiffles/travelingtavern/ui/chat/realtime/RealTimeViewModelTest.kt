@@ -79,7 +79,7 @@ class RealTimeViewModelTest {
     }
 
     @Test
-    fun `a card that can't be read says so, and an answer after closing doesn't open the sheet`() = runTest(dispatcher) {
+    fun `a card that can't be read says so, and an answer after closing doesn't reopen the sheet`() = runTest(dispatcher) {
         realTime.saved = Result.failure(IllegalStateException())
         val vm = viewModel()
         vm.open()
@@ -128,7 +128,7 @@ class RealTimeViewModelTest {
     }
 
     @Test
-    fun `a newer version's setting is never changed`() = runTest(dispatcher) {
+    fun `a setting from a newer version of the app is never changed`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.open()
         realTime.result = RealTimeChange.Newer
@@ -139,7 +139,7 @@ class RealTimeViewModelTest {
     }
 
     @Test
-    fun `closed while saving, the result reaches neither the closed sheet nor the next one`() = runTest(dispatcher) {
+    fun `a save that ends after the sheet closed changes neither that sheet nor the next one`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.open()
         val first = CompletableDeferred<Unit>()
@@ -161,7 +161,7 @@ class RealTimeViewModelTest {
     }
 
     @Test
-    fun `the clock line shows once the chat is on view, from the page's copy, only while on and with a known zone`() = runTest(dispatcher) {
+    fun `the clock line shows only while Real time is on and the city's time zone is known`() = runTest(dispatcher) {
         val vm = viewModel()
         assertNull(vm.state.clockCity)
         listOf(
@@ -184,7 +184,7 @@ class RealTimeViewModelTest {
     }
 
     @Test
-    fun `a picked city shows at once, closes the list once saved and moves the clock line then`() = runTest(dispatcher) {
+    fun `a picked city shows at once, and the list closes and the clock line changes once it is saved`() = runTest(dispatcher) {
         realTime.saved = Result.success(RealTime(isOn = true))
         val vm = viewModel()
         vm.open()
@@ -229,7 +229,7 @@ class RealTimeViewModelTest {
     }
 
     @Test
-    fun `back while a city saves - the sheet shows the end, and the next list stays open`() = runTest(dispatcher) {
+    fun `a city saved after leaving the list shows in the sheet, and doesn't close a list opened later`() = runTest(dispatcher) {
         realTime.saved = Result.success(inTokyo)
         val vm = viewModel()
         vm.open()
@@ -258,7 +258,7 @@ class RealTimeViewModelTest {
     }
 
     @Test
-    fun `the list opened by itself, after Android closed the app, reads the card`() = runTest(dispatcher) {
+    fun `when Android closed the app on the list of cities, the card is read once it shows again`() = runTest(dispatcher) {
         realTime.saved = Result.success(inTokyo)
         val vm = viewModel()
         vm.onHomeListShown()
@@ -268,7 +268,7 @@ class RealTimeViewModelTest {
     }
 
     @Test
-    fun `after a restart the read waits for the page, but not forever`() = runTest(dispatcher) {
+    fun `after a restart the card is read once the page is ready, or given up on after a while`() = runTest(dispatcher) {
         characters.characters.value = null
         val vm = viewModel()
         vm.onHomeListShown()
@@ -302,7 +302,7 @@ class RealTimeViewModelTest {
     }
 
     @Test
-    fun `the current choice is told by zone and name, and picking it only closes the list`() = runTest(dispatcher) {
+    fun `the current city is marked by its zone and name, and picking it again only closes the list`() = runTest(dispatcher) {
         realTime.saved = Result.success(inTokyo.copy(city = "Osaka"))
         val vm = viewModel()
         assertEquals("not known yet", false, vm.state.isHome(null))
@@ -329,7 +329,7 @@ class RealTimeViewModelTest {
     }
 
     @Test
-    fun `a newer version's setting takes the clock line away`() = runTest(dispatcher) {
+    fun `the clock line goes when the setting turns out to be from a newer version of the app`() = runTest(dispatcher) {
         realTime.saved = Result.success(inTokyo)
         val vm = viewModel()
         vm.open()
@@ -339,7 +339,7 @@ class RealTimeViewModelTest {
     }
 
     @Test
-    fun `whether it is on is what the card has, and unknown before and with a newer version's setting`() = runTest(dispatcher) {
+    fun `whether Real time is on is unknown until the card is read, and for a newer version's setting`() = runTest(dispatcher) {
         val vm = viewModel()
         backgroundScope.launch(dispatcher) { vm.isOn.collect {} }
         assertNull(vm.isOn.value)

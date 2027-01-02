@@ -131,7 +131,7 @@ class LorebookImportRepositoryImplTest {
     }
 
     @Test
-    fun `a file that can't be opened or breaks off`() = scope.runTest {
+    fun `a file that can't be opened or breaks off is unreadable`() = scope.runTest {
         files.file = null
         assertEquals(LorebookFileResult.Failed(LorebookImportFailure.Unreadable), repository.read("content://x"))
         files.file = CardFile("Mine.json", 4)
@@ -141,7 +141,7 @@ class LorebookImportRepositoryImplTest {
     }
 
     @Test
-    fun `the file goes over whole and in order, once, and the name is the one it was saved under`() = scope.runTest {
+    fun `the file is sent once, in order and unchanged, and the saved name is returned`() = scope.runTest {
         assertEquals(LorebookAdd.Added("Secret (2)"), adding().await())
         assertArrayEquals(file.content, given.toByteArray())
         coVerify(exactly = 1) { client.importLorebook(any(), file, "Secret") }
@@ -150,14 +150,14 @@ class LorebookImportRepositoryImplTest {
     }
 
     @Test
-    fun `SillyTavern didn't add it`() = scope.runTest {
+    fun `when SillyTavern says it didn't add the lorebook, the import failed`() = scope.runTest {
         answer = """"ok":false,"error":"failed""""
         assertEquals(failed(LorebookImportFailure.NotAdded), adding().await())
         assertNeverLooked()
     }
 
     @Test
-    fun `refused by the lease`() = scope.runTest {
+    fun `an import refused by the lease sends nothing more`() = scope.runTest {
         coEvery { client.startImport(any(), any()) } returns false
         assertEquals(LorebookAdd.Refused, adding().await())
         coEvery { client.startImport(any(), any()) } returns true
@@ -167,7 +167,7 @@ class LorebookImportRepositoryImplTest {
     }
 
     @Test
-    fun `an unclear answer is settled by the list, never by sending it again`() = scope.runTest {
+    fun `after an unclear answer the list of lorebooks decides, and the file isn't sent again`() = scope.runTest {
         answer = """"ok":false,"error":"unsure""""
         outcomes = listOf(THERE)
         assertEquals(LorebookAdd.Added("Secret (2)"), adding().await())
@@ -176,7 +176,7 @@ class LorebookImportRepositoryImplTest {
     }
 
     @Test
-    fun `no answer in 2 minutes, by what the list says then`() = scope.runTest {
+    fun `after 2 minutes without an answer the list of lorebooks decides`() = scope.runTest {
         answer = null
         val expected = listOf(
             listOf(NOTHING) to failed(LorebookImportFailure.NothingAdded),
@@ -198,7 +198,7 @@ class LorebookImportRepositoryImplTest {
     }
 
     @Test
-    fun `a file that never got as far as SillyTavern needs no look`() = scope.runTest {
+    fun `when the file never reached SillyTavern, the import failed without checking the list`() = scope.runTest {
         sends = false
         listOf(null, """"ok":false,"error":"incomplete"""").forEach {
             answer = it
@@ -211,7 +211,7 @@ class LorebookImportRepositoryImplTest {
     }
 
     @Test
-    fun `a page that loads again and a takeover end the wait`() = scope.runTest {
+    fun `a page reload or a takeover ends the wait at once`() = scope.runTest {
         answer = null
         val reloaded = adding()
         bridge.onPageStarted()
@@ -226,7 +226,7 @@ class LorebookImportRepositoryImplTest {
     }
 
     @Test
-    fun `another server's list says nothing about it`() = scope.runTest {
+    fun `when the server changed meanwhile its list isn't checked, and the lorebook may have been added`() = scope.runTest {
         answer = null
         val adding = adding()
         bridge.onPageStarted()
@@ -236,7 +236,7 @@ class LorebookImportRepositoryImplTest {
     }
 
     @Test
-    fun `cancelling before and after it was sent, and the next one waits for the look`() = scope.runTest {
+    fun `cancelling a sent import checks the list quietly, and the next import waits for that`() = scope.runTest {
         answer = null
         sends = false
         adding().cancelAndJoin()

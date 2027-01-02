@@ -67,7 +67,7 @@ class SettingsMemoryBooksRowTest {
     }
 
     @Test
-    fun `settings that can't be read say so`() = runTest(dispatcher) {
+    fun `the Memory Books row says when its settings couldn't be read`() = runTest(dispatcher) {
         settings.failReads = true
         val vm = viewModel()
         backgroundScope.launch { vm.uiState.collect {} }

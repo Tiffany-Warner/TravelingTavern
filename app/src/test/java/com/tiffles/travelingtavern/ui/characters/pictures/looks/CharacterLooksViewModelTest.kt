@@ -84,7 +84,7 @@ class CharacterLooksViewModelTest {
     }
 
     @Test
-    fun `it starts with what is saved, saves a change once and closes`() = runTest(dispatcher) {
+    fun `the page starts with the saved Looks, saves a change once and closes`() = runTest(dispatcher) {
         val vm = viewModel()
         assertEquals("a beard", vm.state.text)
         assertFalse(vm.state.canSave)
@@ -103,7 +103,7 @@ class CharacterLooksViewModelTest {
     }
 
     @Test
-    fun `an emptied text is saved as none`() = runTest(dispatcher) {
+    fun `saving only spaces removes the character's Looks`() = runTest(dispatcher) {
         val vm = viewModel()
         type(vm, " ")
         vm.save()
@@ -163,7 +163,7 @@ class CharacterLooksViewModelTest {
     }
 
     @Test
-    fun `a description that couldn't be read is read again at the tap`() = runTest(dispatcher) {
+    fun `when the character couldn't be read, tapping Write it for me again reads it again`() = runTest(dispatcher) {
         pictures.settings.value = PictureSettings()
         val card = characters.card
         characters.card = null
@@ -180,7 +180,7 @@ class CharacterLooksViewModelTest {
     }
 
     @Test
-    fun `typed or emptied text that came back is asked about, also while the page still loads`() = runTest(dispatcher) {
+    fun `Back asks about unsaved Looks that were restored, even while the page still loads`() = runTest(dispatcher) {
         listOf("Red hair", "").forEach { typed ->
             val handle = handle()
             pictures.settings.value = PictureSettings(looks = mapOf("Theo.png" to "a beard"))
@@ -196,7 +196,7 @@ class CharacterLooksViewModelTest {
     }
 
     @Test
-    fun `it asks before it replaces, sends one request, and nothing is saved`() = runTest(dispatcher) {
+    fun `Write it for me asks before replacing a text, sends one request and doesn't save the answer`() = runTest(dispatcher) {
         val vm = viewModel()
         write(vm)
         assertEquals(LooksDialog.Replace, vm.state.dialog)
@@ -216,7 +216,7 @@ class CharacterLooksViewModelTest {
     }
 
     @Test
-    fun `into an empty field it writes at once, and a failure leaves it empty`() = runTest(dispatcher) {
+    fun `Write it for me needs no question when the field is empty, and a failure leaves it empty`() = runTest(dispatcher) {
         pictures.settings.value = PictureSettings()
         val vm = viewModel()
         write(vm)
@@ -265,7 +265,7 @@ class CharacterLooksViewModelTest {
     }
 
     @Test
-    fun `while a reply is written nothing is asked, and its line goes with it`() = runTest(dispatcher) {
+    fun `Write it for me sends nothing while a reply is written, and that message goes when the reply ends`() = runTest(dispatcher) {
         val vm = viewModel()
         write(vm)
         connections.generating.value = true

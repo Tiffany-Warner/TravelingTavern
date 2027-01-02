@@ -46,7 +46,7 @@ class MemoryBooksSettingsMapperTest {
     }
 
     @Test
-    fun `a value of the wrong type or out of Memory Books' limits reads as null, an unknown count as messages`() {
+    fun `a setting that Memory Books wouldn't accept reads as empty, and an unknown kind of count as messages`() {
         val raw = """{"v":1,"type":"memoryBooksSettings","requestId":"s1","ok":true,"checked":false,""" +
             """"settings":{"reviewMemories":"true","autoMemories":1,"autoCount":"words","autoMessages":4,"autoTokens":"8000",""" +
             """"hide":"some","keepVisible":51,"earlierMemories":2.5,"maxLength":-1,"suggestSummaries":"yes"}}"""
@@ -97,7 +97,7 @@ class MemoryBooksSettingsMapperTest {
     }
 
     @Test
-    fun `memory prompts parse`() {
+    fun `Memory Books' prompts are read`() {
         val raw = """{"v":1,"type":"memoryPrompts","requestId":"p1","ok":true,"prompts":[{"key":"summary","name":"Summary"}]}"""
         val prompts = BridgeMessageParser.parse(raw) as BridgeMessage.MemoryPrompts
         assertEquals(listOf("summary" to "Summary"), prompts.prompts.map { it.toDomain() }.map { it.key to it.name })

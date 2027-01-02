@@ -80,7 +80,7 @@ class VoiceViewModelsTest {
     // Voice
 
     @Test
-    fun `the Voice page before and after it is set up`() = runTest(dispatcher) {
+    fun `the Voice page shows loading, then which service is in use`() = runTest(dispatcher) {
         voiceRepository.use(null)
         val vm = VoiceSettingsViewModel(voiceRepository, prompts, page, chatDisplay)
         watch(vm.uiState)
@@ -102,13 +102,13 @@ class VoiceViewModelsTest {
     private val VoiceSettingsViewModel.content get() = uiState.value as VoiceSettingsUiState.Content
 
     @Test
-    fun `the Tone prompt is there only for a voice that follows directions`() = runTest(dispatcher) {
+    fun `the Tone prompt shows only for a voice that follows directions`() = runTest(dispatcher) {
         assertEquals(false, voicePage().content.hasTonePrompt)
         assertEquals(true, voicePage(VoiceSettings(VoiceSetup(VoiceService.None), canDirect = true)).content.hasTonePrompt)
     }
 
     @Test
-    fun `the switch for emotions is there for a voice that can act, and stays while it is on`() = runTest(dispatcher) {
+    fun `Show added emotions is offered for a voice that can act, and stays visible while it is on`() = runTest(dispatcher) {
         val acting = VoiceSettings(VoiceSetup(VoiceService.None), canAct = true)
         assertNull(voicePage().content.showsEmotions)
         val vm = voicePage(acting)
@@ -119,7 +119,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `the prompts' rows follow what is saved, and stay when it can't be read`() = runTest(dispatcher) {
+    fun `the prompts are marked as edited, and the marks stay when a later read fails`() = runTest(dispatcher) {
         val vm = voicePage()
         assertNull(vm.content.editedPrompts)
         vm.loadPrompts()
@@ -147,7 +147,7 @@ class VoiceViewModelsTest {
     private val YourVoiceViewModel.content get() = uiState.value as YourVoiceUiState.Content
 
     @Test
-    fun `the page opens on what is in use, and a chip only shows its part`() = runTest(dispatcher) {
+    fun `Your voice opens on what is in use, and tapping a chip changes only what shows`() = runTest(dispatcher) {
         val vm = yourVoice()
         assertEquals(VoiceSource.ThisPhone, vm.content.shown)
         assertTrue(vm.content.isInUse)
@@ -165,7 +165,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `Use this phone saves once, says when that failed, and closes`() = runTest(dispatcher) {
+    fun `Use this phone saves once and closes, or stays open and says that it failed`() = runTest(dispatcher) {
         val handle = SavedStateHandle()
         val vm = yourVoice(toText = TextService.Groq, handle = handle)
         val closes = watch(vm.saved)
@@ -191,7 +191,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `no service is picked by itself, and none can be used without a key`() = runTest(dispatcher) {
+    fun `no service is picked at first, and one without a key can't be used`() = runTest(dispatcher) {
         val vm = yourVoice(keys = setOf(TextService.Mistral))
         assertNull(vm.content.service)
         assertFalse(vm.content.canUse(hasTypedKey = true))
@@ -205,7 +205,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `Use this service saves the typed key once, empties the field and closes`() = runTest(dispatcher) {
+    fun `Use this service sends the typed key once, clears the field and closes`() = runTest(dispatcher) {
         val vm = yourVoice()
         val closes = watch(vm.saved)
         vm.pickService(TextService.OpenAi)
@@ -223,7 +223,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `a saved key is used as it is, and a service that wasn't saved stays open`() = runTest(dispatcher) {
+    fun `a service with a saved key is used without typing one, and a failed save keeps the page open`() = runTest(dispatcher) {
         val vm = yourVoice(toText = TextService.ElevenLabs, keys = setOf(TextService.ElevenLabs))
         val closes = watch(vm.saved)
         assertEquals(TextService.ElevenLabs, vm.content.service)
@@ -257,7 +257,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `a key typed for one service never goes to another, and the pick outlives Android closing the app`() = runTest(dispatcher) {
+    fun `switching the service clears a typed key, and the picked service comes back after Android closed the app`() = runTest(dispatcher) {
         val handle = SavedStateHandle()
         val vm = yourVoice(handle = handle)
         vm.pickService(TextService.Groq)
@@ -270,7 +270,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `an unreachable SillyTavern shows its error, but not over a save`() = runTest(dispatcher) {
+    fun `an unreachable SillyTavern shows its error, but not while a save runs`() = runTest(dispatcher) {
         val vm = yourVoice(keys = setOf(TextService.Groq))
         vm.pickService(TextService.Groq)
         voiceRepository.saveGate = CompletableDeferred()
@@ -306,7 +306,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `None saves at once and keeps the chosen voices, but not when it is already so`() = runTest(dispatcher) {
+    fun `None saves at once and keeps the chosen voices, and does nothing when it is already in use`() = runTest(dispatcher) {
         val chosen = VoiceChoices("b", mapOf("Theo.png" to "c"))
         voiceRepository.choices.value = chosen
         val vm = characterVoices(VoiceService.ThisPhone)
@@ -352,7 +352,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `a phone without voices for its language, or without an engine, offers no button`() = runTest(dispatcher) {
+    fun `Use this phone isn't offered when the phone has no voices for its language`() = runTest(dispatcher) {
         voiceRepository.onPhone = Voices(voices("fr").all, hasPhoneLanguage = false)
         val vm = characterVoices(VoiceService.None)
         vm.show(VoiceSource.ThisPhone)
@@ -371,7 +371,7 @@ class VoiceViewModelsTest {
     private val filledIn = VoiceServiceForm(model = "a", otherAddress = "https://192.0.2.1/v1", otherModel = "tts", otherVoices = "Ann, Ben")
 
     @Test
-    fun `nothing is picked at first, and each service asks for what it needs`() = runTest(dispatcher) {
+    fun `no service is picked at first, and Connect is off until the picked one has what it needs`() = runTest(dispatcher) {
         val vm = characterVoices(VoiceService.None)
         vm.show(VoiceSource.Service)
         assertNull(vm.content.service.service)
@@ -396,7 +396,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `Connect hands the key over once, empties the field and closes when it worked`() = runTest(dispatcher) {
+    fun `Connect sends the key once, clears the field and closes when it worked`() = runTest(dispatcher) {
         val vm = characterVoices(VoiceService.None)
         val closes = watch(vm.saved)
         vm.show(VoiceSource.Service)
@@ -418,7 +418,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `a service that doesn't work keeps the fields and says what to check`() = runTest(dispatcher) {
+    fun `a service that can't be connected keeps the fields and says what to check`() = runTest(dispatcher) {
         val vm = characterVoices(VoiceService.ThisPhone)
         val closes = watch(vm.saved)
         vm.show(VoiceSource.Service)
@@ -445,7 +445,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `Cancel ends the try, and a page that reloads meanwhile doesn't hide it`() = runTest(dispatcher) {
+    fun `Cancel ends a running Connect, which stays visible when the page reloads`() = runTest(dispatcher) {
         val vm = characterVoices(VoiceService.None)
         vm.show(VoiceSource.Service)
         vm.pickService(VoiceService.Other)
@@ -462,7 +462,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `a saved key counts for its own service and address only, and a typed one goes with the service`() = runTest(dispatcher) {
+    fun `a saved key counts only for the service and address it was saved for`() = runTest(dispatcher) {
         val vm = characterVoices(VoiceService.None)
         voiceRepository.use(
             VoiceService.Other,
@@ -515,7 +515,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `the Voice page reads the voices again once another service is in use`() = runTest(dispatcher) {
+    fun `the Voice page reads the voices again when another service is put in use`() = runTest(dispatcher) {
         val ofKokoro = Voices(listOf(Voice("bm_lewis", 1, "British, male", name = "Lewis")))
         val vm = VoiceSettingsViewModel(voiceRepository, prompts, page, chatDisplay)
         watch(vm.uiState)
@@ -527,7 +527,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `a service's voices - what Play costs, a failure, and one that stays after a failed reread`() = runTest(dispatcher) {
+    fun `a service's voices stay listed when reading them again fails`() = runTest(dispatcher) {
         voiceRepository.use(VoiceService.OpenRouter)
         val vm = pick()
         assertEquals(VoiceList.Failed, vm.uiState.value.list)
@@ -560,7 +560,7 @@ class VoiceViewModelsTest {
     private val VoicePickViewModel.list get() = uiState.value.list as VoiceList.Loaded
 
     @Test
-    fun `the default voice starts at the first, and Save keeps the pick`() = runTest(dispatcher) {
+    fun `Default voice starts at the first voice, and Save keeps the picked one`() = runTest(dispatcher) {
         val vm = pick()
         val closes = watch(vm.saved)
         assertNull(vm.uiState.value.characterName)
@@ -574,7 +574,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `a character starts at Default voice, takes a voice and gives it back`() = runTest(dispatcher) {
+    fun `a character starts with Default voice, and can take a voice and go back to it`() = runTest(dispatcher) {
         voiceRepository.choices.value = VoiceChoices(everyone = "b")
         val vm = pick(theo.id)
         assertEquals("Theo", vm.uiState.value.characterName)
@@ -591,7 +591,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `a pick survives Android closing the app, and a failed save`() = runTest(dispatcher) {
+    fun `a picked voice comes back after Android closed the app, and stays picked when saving fails`() = runTest(dispatcher) {
         val handle = SavedStateHandle()
         pick(theo.id, handle).pick("b")
         val vm = pick(theo.id, handle)
@@ -622,7 +622,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `closing the sheet forgets the pick, the sample and a save that still runs`() = runTest(dispatcher) {
+    fun `closing the sheet drops the pick and stops the sample and the save`() = runTest(dispatcher) {
         val vm = pick(theo.id)
         val closes = watch(vm.saved)
         vm.toggleSample(null)
@@ -646,7 +646,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `one sample at a time, a second tap stops it, and a failure is said`() = runTest(dispatcher) {
+    fun `only one sample plays at a time, a second tap stops it, and a failure shows an error`() = runTest(dispatcher) {
         val vm = pick()
         vm.toggleSample("a")
         assertEquals(VoiceSample("a", isPlaying = true), vm.uiState.value.sample)
@@ -700,7 +700,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `a list from before doesn't count while the voice settings aren't known`() = runTest(dispatcher) {
+    fun `voices read earlier aren't shown while it is unknown which service is in use`() = runTest(dispatcher) {
         voiceRepository.voices.value = voices("a")
         voiceRepository.onPhone = null
         voiceRepository.use(null)
@@ -728,7 +728,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `after 8 seconds the wait is said, until the sound starts`() = runTest(dispatcher) {
+    fun `after 8 seconds without sound the row says that it is waiting, until the sound starts`() = runTest(dispatcher) {
         val vm = waiting()
         voiceRepository.startGate?.complete(Unit)
         assertEquals(VoiceSample("a", isPlaying = true), vm.uiState.value.sample)
@@ -738,7 +738,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `the wait is over with a failure, and with Stop`() = runTest(dispatcher) {
+    fun `the waiting message goes when the sample fails or is stopped`() = runTest(dispatcher) {
         val vm = waiting()
         voiceRepository.samples.single().second.complete(VoiceFailure.Unreached)
         assertNull(vm.uiState.value.sample)
@@ -754,7 +754,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `the phone's own voices say nothing about waiting`() = runTest(dispatcher) {
+    fun `the phone's own voices never show the waiting message`() = runTest(dispatcher) {
         voiceRepository.startGate = CompletableDeferred()
         val vm = pick()
         vm.toggleSample("a")
@@ -763,7 +763,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `with the volume off the sample plays, and its row says so until the next tap`() = runTest(dispatcher) {
+    fun `with the volume off the sample plays and its row says so until the next tap`() = runTest(dispatcher) {
         voiceRepository.isVolumeOff = true
         val vm = pick()
         val expected = SampleProblem("a", VoiceFailure.VolumeOff, VoiceService.ThisPhone)
@@ -779,7 +779,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `voices that are set up from the empty page show there, and nothing is chosen or played`() = runTest(dispatcher) {
+    fun `after setting up voices from the empty page the voices show, and nothing is picked or played`() = runTest(dispatcher) {
         voiceRepository.use(VoiceService.None)
         val vm = pick(theo.id)
         val closes = watch(vm.saved)
@@ -801,7 +801,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `answering with voice notes starts off and is saved at the tap, apart from the voice`() = runTest(dispatcher) {
+    fun `Answer with voice notes starts off and is saved at the tap, apart from the voice`() = runTest(dispatcher) {
         val vm = pick(theo.id)
         val closes = watch(vm.saved)
         assertEquals(AnswerSwitchState(), vm.uiState.value.answers)
@@ -820,7 +820,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `a switch that wasn't saved goes back and says why`() = runTest(dispatcher) {
+    fun `an Answer with voice notes change that wasn't saved moves the switch back and says why`() = runTest(dispatcher) {
         val vm = pick(theo.id)
         voiceRepository.change = VoiceServiceChange.Newer
         vm.setAnswers(true)
@@ -833,7 +833,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `the switch is only for a character while there are voices, and tells of the cost unless they are free`() = runTest(dispatcher) {
+    fun `Answer with voice notes shows only for a character with voices, and warns when it may cost`() = runTest(dispatcher) {
         assertNull(pick().uiState.value.answers)
         val vm = pick(theo.id)
         val mayCharge = VoiceService.entries.associateWith { voiceRepository.use(it); vm.uiState.value.answers?.mayCharge }
@@ -849,7 +849,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `opening Character voices ends a sample and a save that still run`() = runTest(dispatcher) {
+    fun `opening Character voices stops a running sample and a running save`() = runTest(dispatcher) {
         val vm = pick(theo.id)
         val closes = watch(vm.saved)
         vm.toggleSample("a")
@@ -866,7 +866,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `a list that needs a key says so, and Default voice can still be saved`() = runTest(dispatcher) {
+    fun `a list of voices that needs a key says so, and Default voice can still be saved`() = runTest(dispatcher) {
         voiceRepository.use(VoiceService.ElevenLabs)
         voiceRepository.listFailure = VoiceFailure.NoKey
         val vm = pick(theo.id)
@@ -881,7 +881,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `what stays in use is said only while another service is shown`() {
+    fun `the service still in use is named only while another one is shown`() {
         fun meanwhile(shown: VoiceSource, saved: VoiceService, picked: VoiceService?) =
             CharacterVoicesUiState.Content(shown, saved, service = VoiceServiceState(picked)).inUseMeanwhile
         assertEquals(VoiceService.Kokoro, meanwhile(VoiceSource.Service, VoiceService.Kokoro, VoiceService.ElevenLabs))
@@ -893,7 +893,7 @@ class VoiceViewModelsTest {
     }
 
     @Test
-    fun `no voices, no engine, then voices again`() = runTest(dispatcher) {
+    fun `a phone without voices, without an engine, and with voices again each show their own list`() = runTest(dispatcher) {
         voiceRepository.onPhone = voices()
         val vm = pick()
         assertEquals(VoiceList.None, vm.uiState.value.list)

@@ -72,7 +72,7 @@ class ShowExpressionUseCaseTest {
     private val now get() = shown.last().url
 
     @Test
-    fun `the picture of the emotion shows, else neutral, else the portrait`() = runTest {
+    fun `the picture of the emotion shows, else the neutral one, else the portrait`() = runTest {
         start()
         assertEquals("neutral?t=1", now)
         says(Emotion.Joy)
@@ -89,7 +89,7 @@ class ShowExpressionUseCaseTest {
     }
 
     @Test
-    fun `an emotion that isn't known leaves the picture, and in another chat it is neutral until one is known`() = runTest {
+    fun `an unknown emotion keeps the picture, and a newly opened chat starts at neutral`() = runTest {
         start()
         says(null)
         says(Emotion.Joy)
@@ -100,7 +100,7 @@ class ShowExpressionUseCaseTest {
     }
 
     @Test
-    fun `nothing is read or asked for while the mode is off`() = runTest {
+    fun `nothing is read or watched while visual novel mode is off`() = runTest {
         isOn.value = false
         start()
         advanceTimeBy(5_000)
@@ -116,7 +116,7 @@ class ShowExpressionUseCaseTest {
     }
 
     @Test
-    fun `nothing is asked for while the chat isn't on view, or without pictures`() = runTest {
+    fun `no emotion is watched while the chat is off screen or the character has no pictures`() = runTest {
         there = pictures()
         start()
         assertEquals(0, emotions.starts)
@@ -130,7 +130,7 @@ class ShowExpressionUseCaseTest {
     }
 
     @Test
-    fun `back on the chat, a picture that was changed or removed is right, and the emotion is still known`() = runTest {
+    fun `back in the chat, pictures that were changed or removed are up to date, and the emotion is still known`() = runTest {
         start()
         says(Emotion.Joy)
         there = pictures(Emotion.Neutral, Emotion.Joy, version = 2)
@@ -143,7 +143,7 @@ class ShowExpressionUseCaseTest {
     }
 
     @Test
-    fun `pictures that can't be read again stay`() = runTest {
+    fun `when reading the pictures again fails, the old ones stay`() = runTest {
         start()
         says(Emotion.Joy)
         listOf(ExpressionsResult.NoAnswer, ExpressionsResult.LoginRefused, ExpressionsResult.Failed).forEach {
@@ -154,7 +154,7 @@ class ShowExpressionUseCaseTest {
     }
 
     @Test
-    fun `the portrait waits a moment for the pictures, but not for a slow server`() = runTest {
+    fun `the portrait waits about a second for the expression pictures, then shows`() = runTest {
         slow = CompletableDeferred()
         start()
         assertEquals(false, shown.last().isKnown)
@@ -171,7 +171,7 @@ class ShowExpressionUseCaseTest {
     }
 
     @Test
-    fun `pictures that couldn't be read while the chat opened are read once more when it shows`() = runTest {
+    fun `pictures that couldn't be read while the chat opened are read again when it shows`() = runTest {
         there = ExpressionsResult.NoAnswer
         isShown.value = false
         start()
@@ -184,7 +184,7 @@ class ShowExpressionUseCaseTest {
     }
 
     @Test
-    fun `a picture that couldn't be loaded ahead doesn't stop the others, and is tried again at the next visit`() = runTest {
+    fun `a picture that fails to load ahead doesn't stop the others, and is tried again at the next visit`() = runTest {
         there = pictures(Emotion.Neutral, Emotion.Joy, Emotion.Anger)
         isOnWifi = true
         broken += "joy?t=1"
@@ -196,7 +196,7 @@ class ShowExpressionUseCaseTest {
     }
 
     @Test
-    fun `the other pictures load ahead on Wi-Fi only, each once`() = runTest {
+    fun `the other pictures are loaded ahead once each, and only on Wi-Fi`() = runTest {
         there = pictures(Emotion.Neutral, Emotion.Joy, Emotion.Anger)
         start()
         assertEquals(emptyList<String>(), loaded)

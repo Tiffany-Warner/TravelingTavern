@@ -143,7 +143,7 @@ class MemoryEditorViewModelTest {
     }
 
     @Test
-    fun `a memory that's gone, and a read that failed`() = runTest(dispatcher) {
+    fun `a deleted memory shows as not found, and a failed read as not loaded`() = runTest(dispatcher) {
         memoryBooks.book = memoryBooks.book!!.copy(entries = emptyList())
         assertEquals(MemoryEditorUiState.NotFound, viewModel().first.uiState.value)
 
@@ -193,7 +193,7 @@ class MemoryEditorViewModelTest {
     }
 
     @Test
-    fun `an unchanged memory on the server is no other version`() = runTest(dispatcher) {
+    fun `saving asks nothing when the memory on the server hasn't changed`() = runTest(dispatcher) {
         val (vm, done) = viewModel()
         lorebooks.onServer = LorebookEntry(12, "[012] - The keeper", listOf("lighthouse"), "Mara met the keeper.", enabled = true)
         vm.update(vm.editing().form.copy(title = "The warning"))

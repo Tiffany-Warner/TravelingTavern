@@ -40,7 +40,7 @@ class KeepScreenOnViewModelTest {
         SummaryRun("Mara.png", "Mara - 1", SummaryKind.Arc, state, followed)
 
     @Test
-    fun `on while a memory or summary is made, not for other jobs, waiting ones or a review`() = runTest(dispatcher) {
+    fun `the screen stays on while a memory or summary is made, not for side prompts, waiting jobs or reviews`() = runTest(dispatcher) {
         val vm = KeepScreenOnViewModel(memoryBooks, summaries)
         assertFalse(vm.keepOn.value)
         memoryBooks.jobs.value = listOf(memoryJob(state = MemoryJobState.Making))
@@ -58,7 +58,7 @@ class KeepScreenOnViewModelTest {
     }
 
     @Test
-    fun `on for a summary without a job while it is followed, also when it can't be told, not behind a pop-up`() = runTest(dispatcher) {
+    fun `the screen stays on for a summary that runs without a job, but not behind a pop-up`() = runTest(dispatcher) {
         val vm = KeepScreenOnViewModel(memoryBooks, summaries)
         summaries.run.value = run(SummaryRunState.Running)
         assertTrue(vm.keepOn.value)
@@ -76,7 +76,7 @@ class KeepScreenOnViewModelTest {
     }
 
     @Test
-    fun `a stuck job lets go after 30 minutes, a newer one has its own`() = runTest(dispatcher) {
+    fun `one job keeps the screen on for 30 minutes at most, counted for each job on its own`() = runTest(dispatcher) {
         val vm = KeepScreenOnViewModel(memoryBooks, summaries)
         val stuck = memoryJob(id = "stuck")
         memoryBooks.jobs.value = listOf(stuck)

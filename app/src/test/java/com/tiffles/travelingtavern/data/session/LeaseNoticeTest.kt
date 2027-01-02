@@ -49,7 +49,7 @@ class LeaseNoticeTest {
     private fun notice(kind: String) = bridge.onRawMessage("""{"v":1,"type":"leaseNotice","kind":"$kind"}""")
 
     @Test
-    fun `no banner when the last report already says connected or parked`() {
+    fun `a notice that no model is connected is ignored once connected, or while parked`() {
         leaseState(connected = true)
         notice("notConnected")
         assertNull(store.modelBanner.value)
@@ -60,7 +60,7 @@ class LeaseNoticeTest {
     }
 
     @Test
-    fun `connected false alone never shows the banner`() {
+    fun `a report without a model alone doesn't show the banner`() {
         leaseState(connected = false)
         leaseState(connected = false)
 

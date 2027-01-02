@@ -45,7 +45,7 @@ class CharacterPicturesViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     @Test
-    fun `the switch shows the tap at once, and is back when it wasn't saved`() = runTest(dispatcher) {
+    fun `the offer pictures switch moves at the tap and moves back when saving fails`() = runTest(dispatcher) {
         val characters = FakeCharacterRepository()
         val vm = CharacterPicturesViewModel(
             SavedStateHandle(mapOf(Routes.FullScreen.CharacterPictures.ARG_CHARACTER_ID to "Theo.png")), characters, pictures, FakePageRepository()
@@ -77,7 +77,7 @@ class CharacterPicturesViewModelTest {
     }
 
     @Test
-    fun `who sets up a selfie is saved at the tap`() = runTest(dispatcher) {
+    fun `who sets up a selfie is saved at the tap and stays as it was when saving fails`() = runTest(dispatcher) {
         val vm = PictureSettingsViewModel(pictures, FakeAppPromptRepository(), FakePageRepository())
         backgroundScope.launch(dispatcher) { vm.uiState.collect {} }
         vm.setSelfieSetup(SelfieSetup.Myself)

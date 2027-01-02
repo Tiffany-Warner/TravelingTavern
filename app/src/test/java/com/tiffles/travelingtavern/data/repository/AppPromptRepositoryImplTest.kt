@@ -56,7 +56,7 @@ class AppPromptRepositoryImplTest {
         """{"id":"stir","text":"S","original":"S"},{"id":"side","text":"T","original":"T"},{"id":"write","text":"W","original":"W"}]"""
 
     @Test
-    fun `the prompts, once the page is ready`() = runTest(UnconfinedTestDispatcher()) {
+    fun `the Scene prompts are read once the page is ready`() = runTest(UnconfinedTestDispatcher()) {
         coEvery { client.requestAppPrompts(any(), any()) } answers { requestId = firstArg(); true }
         val read = async { repository.prompts(AppPromptSet.Scene) }
         coVerify(exactly = 0) { client.requestAppPrompts(any(), any()) }
@@ -73,7 +73,7 @@ class AppPromptRepositoryImplTest {
     }
 
     @Test
-    fun `no prompts after 10 seconds, a failure or an answer with a part missing`() = runTest(UnconfinedTestDispatcher()) {
+    fun `reading the prompts fails after 10 seconds, on an error, or when a part is missing`() = runTest(UnconfinedTestDispatcher()) {
         coEvery { client.requestAppPrompts(any(), any()) } answers { requestId = firstArg(); true }
         val early = async { repository.prompts(AppPromptSet.Scene) }
         advanceTimeBy(AppPromptRepositoryImpl.LOAD_LIMIT + 1.milliseconds)
@@ -87,7 +87,7 @@ class AppPromptRepositoryImplTest {
     }
 
     @Test
-    fun `the voice prompts are a set of their own, without How often`() = runTest(UnconfinedTestDispatcher()) {
+    fun `the voice prompts are read and saved as their own set, without How often`() = runTest(UnconfinedTestDispatcher()) {
         coEvery { client.requestAppPrompts(any(), any()) } answers { requestId = firstArg(); true }
         coEvery { client.saveAppPrompt(any(), any(), any(), any(), any()) } answers { requestId = firstArg(); true }
         page("ready")
@@ -103,7 +103,7 @@ class AppPromptRepositoryImplTest {
     }
 
     @Test
-    fun `the three prompts about pictures are a set of their own`() = runTest(UnconfinedTestDispatcher()) {
+    fun `the picture prompts are read and saved as their own set`() = runTest(UnconfinedTestDispatcher()) {
         coEvery { client.requestAppPrompts(any(), any()) } answers { requestId = firstArg(); true }
         coEvery { client.saveAppPrompt(any(), any(), any(), any(), any()) } answers { requestId = firstArg(); true }
         page("ready")
@@ -127,7 +127,7 @@ class AppPromptRepositoryImplTest {
     }
 
     @Test
-    fun `a prompt is sent as written, and its answer read`() = runTest(UnconfinedTestDispatcher()) {
+    fun `a prompt is saved exactly as written, and each answer is told apart`() = runTest(UnconfinedTestDispatcher()) {
         coEvery { client.saveAppPrompt(any(), any(), any(), any(), any()) } answers { requestId = firstArg(); true }
         coEvery { client.resetAppPrompt(any(), any(), any()) } answers { requestId = firstArg(); true }
         val written = " > \"Hi\"\n"
@@ -149,7 +149,7 @@ class AppPromptRepositoryImplTest {
     }
 
     @Test
-    fun `a save without an answer fails after the page's own limit, and a page that starts again ends it`() =
+    fun `a save fails when no answer comes in time or the page restarts`() =
         runTest(UnconfinedTestDispatcher()) {
             coEvery { client.saveAppPrompt(any(), any(), any(), any(), any()) } answers { requestId = firstArg(); true }
             val slow = async { repository.savePrompt(AppPromptKind.TheirSide, "x", null) }

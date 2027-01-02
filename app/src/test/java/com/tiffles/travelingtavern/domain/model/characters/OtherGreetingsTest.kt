@@ -11,30 +11,30 @@ class OtherGreetingsTest {
     private fun toSave(vararg greetings: String) = original.copy(otherGreetings = greetings.toList()).greetingsChangedFrom(original)
 
     @Test
-    fun `unchanged greetings, or only empty ones added, save nothing`() {
+    fun `nothing is saved when no greeting changed or only empty ones were added`() {
         assertNull(toSave("a", "b"))
         assertNull(toSave("a", "b", "", " \n"))
     }
 
     @Test
-    fun `a change saves the whole list in order, without the empty ones`() {
+    fun `when a greeting changed, the whole list is saved in order without the empty ones`() {
         assertEquals(listOf("a", "b", "c"), toSave("a", " ", "b", "c"))
         assertEquals(listOf("b", "a"), toSave("b", "a"))
     }
 
     @Test
-    fun `clearing all saves an empty list`() {
+    fun `removing all greetings saves an empty list`() {
         assertEquals(emptyList<String>(), toSave())
         assertEquals(emptyList<String>(), toSave("", " "))
     }
 
     @Test
-    fun `when the card's list isn't known the same list is saved again`() {
+    fun `when it is unclear what the card holds, the same list is saved again`() {
         assertEquals(listOf("a", "b"), original.greetingsChangedFrom(original, unsure = true))
     }
 
     @Test
-    fun `greetings the app couldn't read are never saved`() {
+    fun `greetings that couldn't be read are never saved over`() {
         val unread = CharacterCard(otherGreetings = null)
         assertNull(unread.greetingsChangedFrom(unread, unsure = true))
     }

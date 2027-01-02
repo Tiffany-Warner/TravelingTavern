@@ -28,7 +28,7 @@ class BackupRulesTest {
     }
 
     @Test
-    fun `the rules leave out everything`() {
+    fun `the rules for a new phone leave out every kind of stored data`() {
         assertEquals(everything, exclusions("cloud-backup"))
         assertEquals(everything, exclusions("device-transfer"))
     }

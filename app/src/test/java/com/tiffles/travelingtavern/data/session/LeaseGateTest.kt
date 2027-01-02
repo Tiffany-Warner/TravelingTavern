@@ -140,7 +140,7 @@ class LeaseGateTest {
     }
 
     @Test
-    fun `no lease file while holding parks as lost`() = runTest {
+    fun `a missing lease file parks the page as lost`() = runTest {
         store.onLeaseState(state())
         reader.result = LeaseFileRead.Missing
 

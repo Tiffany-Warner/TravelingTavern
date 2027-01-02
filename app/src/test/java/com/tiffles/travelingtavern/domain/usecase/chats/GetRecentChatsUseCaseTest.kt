@@ -26,7 +26,7 @@ class GetRecentChatsUseCaseTest {
     private val useCase = GetRecentChatsUseCase(repository, hidden, names)
 
     @Test
-    fun `null until both lists have arrived`() = runTest {
+    fun `there is no list until both the characters and the recent chats have arrived`() = runTest {
         assertNull(useCase().first())
 
         repository.characters.value = listOf(character("Bob"))
@@ -78,7 +78,7 @@ class GetRecentChatsUseCaseTest {
     }
 
     @Test
-    fun `undated chats go last, then by name`() = runTest {
+    fun `chats without a date go last, sorted by name`() = runTest {
         repository.characters.value = listOf(character("Zed"), character("Amy"), character("Bob"))
         repository.chatActivity.value = listOf(
             activity("Zed.png", null, null),
@@ -90,7 +90,7 @@ class GetRecentChatsUseCaseTest {
     }
 
     @Test
-    fun `hidden chats are left out and counted`() = runTest {
+    fun `hidden chats are left out of the list and counted`() = runTest {
         repository.characters.value = listOf(character("Bob"))
         repository.chatActivity.value = listOf(
             activity("Bob.png", "old chat", "2026-11-01T10:00:00Z", chatFile = "Bob - 1"),
@@ -105,7 +105,7 @@ class GetRecentChatsUseCaseTest {
     }
 
     @Test
-    fun `hidden entries for chats that no longer exist hide nothing and don't count`() = runTest {
+    fun `a hidden chat that no longer exists isn't counted`() = runTest {
         repository.characters.value = listOf(character("Bob"))
         repository.chatActivity.value = listOf(activity("Bob.png", "Hi", "2026-11-17T10:00:00Z", chatFile = "Bob - 2"))
         hidden.hiddenChats.value = setOf(ChatRef("Bob.png", "Bob - deleted"), ChatRef("Gone.png", "Gone - 1"))
@@ -117,7 +117,7 @@ class GetRecentChatsUseCaseTest {
     }
 
     @Test
-    fun `untouched chats are left out, including the one open in the page`() = runTest {
+    fun `chats with only a greeting are left out, even the one that is open`() = runTest {
         repository.characters.value = listOf(character("Bob", hasGreeting = true), character("Amy", hasGreeting = true))
         repository.chatActivity.value = listOf(
             // Amy was just opened and left without writing: still only her greeting.
@@ -130,7 +130,7 @@ class GetRecentChatsUseCaseTest {
     }
 
     @Test
-    fun `a one-message chat is kept when the character has no greeting or it's unknown`() = runTest {
+    fun `a chat with one message is kept when the character has no greeting`() = runTest {
         repository.characters.value = listOf(character("Bob", hasGreeting = false), character("Amy", hasGreeting = null))
         repository.chatActivity.value = listOf(
             activity("Bob.png", "My first line", "2026-11-17T10:00:00Z", chatFile = "Bob - 1", messageCount = 1),
@@ -141,7 +141,7 @@ class GetRecentChatsUseCaseTest {
     }
 
     @Test
-    fun `a one-message chat the user began is kept, an untouched greeting isn't`() = runTest {
+    fun `a chat with one message is kept when the user wrote or changed it`() = runTest {
         repository.characters.value = listOf(character("Bob", hasGreeting = true))
         val chat = activity("Bob.png", "Three weeks later.", "2026-11-17T10:00:00Z", chatFile = "Bob - 2", messageCount = 1)
         repository.chatActivity.value = listOf(chat.copy(isTouched = true), chat.copy(chatFile = "Bob - 1"))
@@ -158,7 +158,7 @@ class GetRecentChatsUseCaseTest {
     }
 
     @Test
-    fun `untouched chats don't count as hidden`() = runTest {
+    fun `chats with only a greeting don't count as hidden`() = runTest {
         repository.characters.value = listOf(character("Bob", hasGreeting = true))
         repository.chatActivity.value = listOf(
             activity("Bob.png", "Hello", "2026-11-17T12:00:00Z", chatFile = "Bob - greeting", messageCount = 1),
@@ -173,7 +173,7 @@ class GetRecentChatsUseCaseTest {
     }
 
     @Test
-    fun `untouched chats among the newest files don't push real chats out of the limit`() = runTest {
+    fun `chats with only a greeting don't use up the limit of chats in the list`() = runTest {
         val characters = (1..30).map { character("C$it", hasGreeting = true) }
         repository.characters.value = characters
         // Server order (newest file first): 30 greeting-only chats mixed into 110 real ones.
@@ -198,7 +198,7 @@ class GetRecentChatsUseCaseTest {
     }
 
     @Test
-    fun `a character's only chat has no label until the user names it`() = runTest {
+    fun `the only chat of a character has no label until the user names it`() = runTest {
         assertNull(rows("Old name - 2026-12-12@14h19m05s123ms").single().label)
 
         names.names.value = mapOf("id-0" to "Beach trip")
@@ -207,7 +207,7 @@ class GetRecentChatsUseCaseTest {
     }
 
     @Test
-    fun `several chats show their start, with the time only when two started that day`() = runTest {
+    fun `several chats of a character show their start date, with the time when two started the same day`() = runTest {
         val labels = rows(
             "Mara - 2026-12-12@14h19m05s123ms",
             "Mara - 2026-12-12@20h00m00s000ms",
@@ -221,19 +221,19 @@ class GetRecentChatsUseCaseTest {
     }
 
     @Test
-    fun `a hidden chat doesn't count as another one`() = runTest {
+    fun `a hidden chat doesn't make the other one show its date`() = runTest {
         hidden.hide(ChatRef("Mara.png", "Mara - 2026-12-13@09h00m00s000ms"))
         assertNull(rows("Mara - 2026-12-12@14h19m05s123ms", "Mara - 2026-12-13@09h00m00s000ms").single().label)
     }
 
     @Test
-    fun `the character's old name in a file name is no name for the chat`() = runTest {
+    fun `a character's old name in the chat file isn't shown as the chat's name`() = runTest {
         val labels = rows("Mara - 2026-12-12@14h19m05s123ms", "Mara - 2026-12-13@09h00m00s000ms", character = "Captain Mara").map { it.label!! }
         assertEquals(listOf(null, null), labels.map { it.name })
     }
 
     @Test
-    fun `a name kept by file is found for a chat that got its id later, and the id's name wins`() = runTest {
+    fun `a name saved by file is found after the chat got an id, and a name saved by id wins`() = runTest {
         val file = "Mara - 2026-12-12@14h19m05s123ms"
         names.names.value = mapOf("Mara.png/$file" to "By file")
         assertEquals("By file", rows(file).single().ownName)

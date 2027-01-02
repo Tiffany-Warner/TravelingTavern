@@ -10,7 +10,7 @@ class VoicesTest {
     private val phone = voices("a", "b", "c")
 
     @Test
-    fun `the character's own voice, else the one for everyone, else the first`() {
+    fun `a character uses its own voice, else the default voice, else the first one`() {
         val choices = VoiceChoices(everyone = "b", characters = mapOf("Theo.png" to "c"))
         assertEquals("c", phone.forCharacter("Theo.png", choices)?.id)
         assertEquals("b", phone.forCharacter("Mira.png", choices)?.id)
@@ -18,7 +18,7 @@ class VoicesTest {
     }
 
     @Test
-    fun `a voice that is gone counts as not chosen`() {
+    fun `a chosen voice that no longer exists counts as not chosen`() {
         val choices = VoiceChoices(everyone = "b", characters = mapOf("Theo.png" to "gone"))
         assertEquals("b", phone.forCharacter("Theo.png", choices)?.id)
         assertNull(phone.ownVoice("Theo.png", choices))
@@ -26,7 +26,7 @@ class VoicesTest {
     }
 
     @Test
-    fun `a phone without voices has none for anyone`() {
+    fun `a phone without voices gives no character a voice`() {
         assertNull(voices().forCharacter("Theo.png", VoiceChoices(everyone = "b")))
     }
 }

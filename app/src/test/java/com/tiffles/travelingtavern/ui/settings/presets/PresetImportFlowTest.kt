@@ -91,7 +91,7 @@ class PresetImportFlowTest {
     }
 
     @Test
-    fun `a file that can't be used says why`() = test {
+    fun `a file that can't be used shows the reason`() = test {
         PresetImportFailure.entries.forEach {
             imports.readAnswer = CompletableDeferred(PresetFileResult.Failed(it))
             import()
@@ -116,7 +116,7 @@ class PresetImportFlowTest {
     }
 
     @Test
-    fun `only adding it leaves the one in use, and names what SillyTavern saved`() = test {
+    fun `Only add it adds the preset without using it, and names it as SillyTavern saved it`() = test {
         willAdd(PresetAdd.Added("Mine (2)"))
         import()
         vm.setImportName(" Mine ")
@@ -146,7 +146,7 @@ class PresetImportFlowTest {
     }
 
     @Test
-    fun `added, but the switch failed or was refused`() = test {
+    fun `a preset that was added but couldn't be switched to says so`() = test {
         listOf(PresetSwitch.Failed, PresetSwitch.Refused).forEach {
             willAdd(PresetAdd.Added("N"))
             repository.switchAnswer = CompletableDeferred(it)
@@ -161,7 +161,7 @@ class PresetImportFlowTest {
     }
 
     @Test
-    fun `added with unsaved changes, called off, dropped and failed`() = test {
+    fun `adding and using a preset asks about unsaved changes, and says when the switch then fails`() = test {
         fun addWithUnsavedChanges() {
             willAdd(PresetAdd.Added("N"))
             repository.presets.value = Presets(listOf("Default", "B", "N"), "Default")
@@ -209,7 +209,7 @@ class PresetImportFlowTest {
     }
 
     @Test
-    fun `nothing is added while something is written`() = test {
+    fun `nothing can be added while a reply is written`() = test {
         import()
         connections.generating.value = true
         assertFalse(content.canAdd)
@@ -219,7 +219,7 @@ class PresetImportFlowTest {
     }
 
     @Test
-    fun `the sheet closes when the page loads again, an add on its way doesn't`() = test {
+    fun `a page reload closes the import sheet, but not while the preset is being added`() = test {
         import()
         repository.pageState.value = PageState.Loading
         assertNull(content.importing)
@@ -237,7 +237,7 @@ class PresetImportFlowTest {
     }
 
     @Test
-    fun `the file's rules, and back to the sheet with everything kept`() = test {
+    fun `the file's text rules can be viewed and turned on, and going back keeps the typed name`() = test {
         import()
         vm.setImportName("Mine")
         vm.showImportRules()
@@ -251,7 +251,7 @@ class PresetImportFlowTest {
     }
 
     @Test
-    fun `a saved preset's rules, not read, read, and gone with their preset`() = test {
+    fun `the rules page of a saved preset shows loading, a failure or the rules, and closes with its preset`() = test {
         vm.openRules("B")
         assertEquals(TextRulesUiState.LoadFailed, content.rulesPage)
         repository.rulesAnswer = CompletableDeferred()
@@ -284,7 +284,7 @@ class PresetImportFlowTest {
     }
 
     @Test
-    fun `while the rules change nothing else does, also after Back`() = test {
+    fun `no other preset change can start while text rules are being switched, even after Back`() = test {
         repository.rulesAnswer = CompletableDeferred(SavedRules.Read(rules))
         repository.rulesSetAnswer = CompletableDeferred()
         vm.openRules("B")

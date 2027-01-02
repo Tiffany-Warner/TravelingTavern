@@ -21,7 +21,7 @@ class TextRulesTest {
     private fun putting(text: String): TextRule = TextRules.ruleOf(buildJsonObject { put("replaceString", JsonPrimitive(text)) })
 
     @Test
-    fun `what a rule does`() {
+    fun `each kind of replacement text is described as what the rule does`() {
         val expected = mapOf(
             "" to RuleChange.Removes,
             "<b>x</b>" to RuleChange.OwnLayout,
@@ -40,7 +40,7 @@ class TextRulesTest {
     }
 
     @Test
-    fun `where a rule looks`() {
+    fun `a rule's places are listed in a fixed order, without unknown ones`() {
         val all = listOf(RulePlace.YourMessages, RulePlace.Replies, RulePlace.SlashCommands, RulePlace.LorebookEntries, RulePlace.Thinking)
         assertEquals(all, rule("""{"placement":[6,5,3,2,1]}""").places)
         assertEquals(listOf(RulePlace.Replies), rule("""{"placement":[2,0,4,9]}""").places)
@@ -50,7 +50,7 @@ class TextRulesTest {
     }
 
     @Test
-    fun `what a rule changes`() {
+    fun `whether a rule changes what is shown, sent or saved`() {
         val expected = mapOf(
             """{"markdownOnly":true,"promptOnly":false}""" to RuleEffect.Shown,
             """{"promptOnly":true}""" to RuleEffect.Sent,
@@ -63,7 +63,7 @@ class TextRulesTest {
     }
 
     @Test
-    fun `the addresses it links to, each host once, without a login or port`() {
+    fun `the addresses a rule links to are listed once per host, without login or port`() {
         val text = """<img src="https://Cards.example.com:8443/a.png"> <a href='http://user:pass@b.example.com/x?y'>b</a>
             <img src="//c.example.com/i"> https://cards.example.com/b // not a link"""
         assertEquals(listOf("cards.example.com", "b.example.com", "c.example.com"), putting(text).hosts)
@@ -71,7 +71,7 @@ class TextRulesTest {
     }
 
     @Test
-    fun `the exact rule`() {
+    fun `a rule's exact texts are kept as they are in the file`() {
         val rule = rule(
             """{"scriptName":" Hide ","findRegex":"/<status>/g","replaceString":"","trimStrings":["[","",3],"minDepth":0,"maxDepth":"4"}"""
         )
@@ -82,7 +82,7 @@ class TextRulesTest {
     }
 
     @Test
-    fun `missing and damaged fields say nothing`() {
+    fun `missing or damaged fields are left empty`() {
         listOf("{}", """{"scriptName":"  ","replaceString":7,"findRegex":[],"trimStrings":"x","minDepth":-1,"maxDepth":null}""").forEach {
             assertEquals(it, TextRule(null, change = null, places = emptyList(), effect = RuleEffect.Saved), rule(it))
         }
@@ -90,7 +90,7 @@ class TextRulesTest {
     }
 
     @Test
-    fun `a huge rule is read in no time and whole`() {
+    fun `a very long rule is read completely and within two seconds`() {
         listOf("<a".repeat(25_000), "<".repeat(50_000), "https://".repeat(6_000), "a".repeat(50_000)).forEach { text ->
             val start = System.nanoTime()
             assertEquals(text, putting(text).replacesWith)
@@ -99,7 +99,7 @@ class TextRulesTest {
     }
 
     @Test
-    fun `nothing of a rule is logged`() {
+    fun `the content of a text rule never shows in the log`() {
         val rule = rule("""{"scriptName":"Secret","findRegex":"Secret","replaceString":"Secret"}""")
         assertFalse("Secret" in rule.toString())
         assertNull(rule.newestMessage)

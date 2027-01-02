@@ -49,7 +49,7 @@ class LeaseGuardViewModelTest {
     }
 
     @Test
-    fun `every lease status maps to its row of the state table`() {
+    fun `each lease status shows the right cover over the app, or none`() {
         val expected = mapOf(
             LeaseStatus.NotReported to null,
             LeaseStatus.Holder(busy = true, connected = false) to null,
@@ -103,7 +103,7 @@ class LeaseGuardViewModelTest {
     }
 
     @Test
-    fun `unreadable without Refresh keeps its actions as they are`() = runTest(dispatcher) {
+    fun `the unreadable cover without Refresh keeps its buttons in the order they came`() = runTest(dispatcher) {
         val viewModel = collecting()
         val actions = listOf(LeaseAction.UseHere, LeaseAction.TakeOverAnyway, LeaseAction.TurnOffProtection)
 

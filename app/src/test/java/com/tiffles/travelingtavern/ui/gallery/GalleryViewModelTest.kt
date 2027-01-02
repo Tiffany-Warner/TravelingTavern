@@ -100,7 +100,7 @@ class GalleryViewModelTest {
     }
 
     @Test
-    fun `the first load fills the page, a later one keeps what is there until it ends`() = runTest(dispatcher) {
+    fun `the first load fills the page, and later ones keep the pictures until they are done`() = runTest(dispatcher) {
         loadGate = CompletableDeferred()
         val vm = viewModel()
         vm.onShown()
@@ -119,7 +119,7 @@ class GalleryViewModelTest {
     }
 
     @Test
-    fun `a load that fails keeps the pictures and says why, until one works`() = runTest(dispatcher) {
+    fun `a failed load keeps the pictures and says why, until a load works`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.onShown()
         val ends = mapOf(
@@ -140,7 +140,7 @@ class GalleryViewModelTest {
     }
 
     @Test
-    fun `without a first list a failure is never an empty gallery, and Retry shows the progress`() = runTest(dispatcher) {
+    fun `when the first load fails the gallery doesn't look empty, and Retry shows that it is loading`() = runTest(dispatcher) {
         result = GalleryResult.Failed
         val vm = viewModel()
         vm.onShown()
@@ -171,7 +171,7 @@ class GalleryViewModelTest {
     }
 
     @Test
-    fun `a page that is down says so at once, Retry loads it again, and a new page is read`() = runTest(dispatcher) {
+    fun `a page that is down shows at once, Retry reloads it, and the gallery is read from the new page`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.onShown()
         page.pageState.value = PageState.Error(PageError.Unreachable)
@@ -186,7 +186,7 @@ class GalleryViewModelTest {
     }
 
     @Test
-    fun `after a delete the next picture shows, after the last the one before, after the only one the page`() = runTest(dispatcher) {
+    fun `after a delete the next picture shows, or the one before, and the last one closes the large view`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.onShown()
         vm.open(all[1])
@@ -254,7 +254,7 @@ class GalleryViewModelTest {
     }
 
     @Test
-    fun `a list asked for during a delete waits, and what a swipe shows is what is deleted next`() = runTest(dispatcher) {
+    fun `a reload asked for during a delete waits, and the next delete takes the picture on screen`() = runTest(dispatcher) {
         listOf(true, false).forEach { answered ->
             deletes = answered
             result = GalleryResult.Loaded(all)
@@ -278,7 +278,7 @@ class GalleryViewModelTest {
     }
 
     @Test
-    fun `an open picture that a new list lacks makes way, and its dialog goes`() = runTest(dispatcher) {
+    fun `an open picture that is gone after a reload makes way for the next one, and its dialog closes`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.onShown()
         vm.open(all[1])
@@ -290,7 +290,7 @@ class GalleryViewModelTest {
     }
 
     @Test
-    fun `save and copy take the address, one at a time, and say how it ended`() = runTest(dispatcher) {
+    fun `Save and Copy use the open picture's address, one at a time, and say whether it worked`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.onShown()
         vm.save()
@@ -304,7 +304,7 @@ class GalleryViewModelTest {
     }
 
     @Test
-    fun `a picture can be asked for only from a chat, where SillyTavern can have them`() = runTest(dispatcher) {
+    fun `Make a picture is offered only when opened from a chat and when SillyTavern supports pictures`() = runTest(dispatcher) {
         assertTrue(viewModel(fromChat = true).state.canMakePicture)
         assertFalse(viewModel(fromChat = false).state.canMakePicture)
         settings.settings.value = PictureSettings(isSupported = false)

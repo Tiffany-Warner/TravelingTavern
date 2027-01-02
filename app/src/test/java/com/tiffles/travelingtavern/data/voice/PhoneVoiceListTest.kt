@@ -32,7 +32,7 @@ class PhoneVoiceListTest {
     }
 
     @Test
-    fun `it says when there is no voice for the phone's language`() {
+    fun `a phone without a voice for its own language is recognized`() {
         assertFalse(list(listOf(voice("f", "fr-FR"))).hasPhoneLanguage)
         assertFalse(list(emptyList()).hasPhoneLanguage)
     }

@@ -77,7 +77,7 @@ class LeaseFileParserTest {
     }
 
     @Test
-    fun `a whole number written with a fraction counts, as in JavaScript`() {
+    fun `a whole number written with a decimal point is accepted`() {
         assertEquals(LeaseFileRead.Found("t1.l1", 3), LeaseFileParser.parse(200, lease(epoch = "3.0")))
     }
 }

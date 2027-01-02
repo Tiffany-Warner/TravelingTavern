@@ -96,7 +96,7 @@ class GeneratePictureViewModelTest {
     }
 
     @Test
-    fun `one tap is one request, with the profile's art style until another is typed`() = runTest(dispatcher) {
+    fun `one tap sends one request, with the profile's art style unless the user typed another`() = runTest(dispatcher) {
         val vm = opened(shows = " A baker ")
         assertEquals("ink", vm.state.style)
         vm.pickProfile("b")
@@ -115,7 +115,7 @@ class GeneratePictureViewModelTest {
     }
 
     @Test
-    fun `nothing is made without a text or a profile, or while the chat makes a picture`() = runTest(dispatcher) {
+    fun `no picture is made without a text or a profile, or while the chat makes one`() = runTest(dispatcher) {
         val vm = opened(shows = " ")
         assertFalse(vm.state.canMake)
         vm.setShows("A baker")
@@ -132,7 +132,7 @@ class GeneratePictureViewModelTest {
     }
 
     @Test
-    fun `five pictures are kept, the oldest goes at the sixth, and all are gone with the page`() = runTest(dispatcher) {
+    fun `only the newest five pictures are kept, and leaving the page drops them`() = runTest(dispatcher) {
         val vm = opened()
         val made = List(6) { madeOne(vm) }
         assertEquals(made.drop(1), vm.state.pictures)
@@ -158,7 +158,7 @@ class GeneratePictureViewModelTest {
     }
 
     @Test
-    fun `Back from the fields asks first while there are pictures`() = runTest(dispatcher) {
+    fun `Back from the fields asks before it drops finished pictures`() = runTest(dispatcher) {
         val vm = opened()
         val made = madeOne(vm)
         vm.back()
@@ -182,7 +182,7 @@ class GeneratePictureViewModelTest {
     }
 
     @Test
-    fun `Back without a finished picture, and close after Use this picture, ask nothing`() = runTest(dispatcher) {
+    fun `Back doesn't ask when there is no finished picture or one was just used`() = runTest(dispatcher) {
         val vm = opened()
         make(vm)
         answer(OwnPictureResult.NotMade(OwnPictureFailure.NotAsked))
@@ -203,7 +203,7 @@ class GeneratePictureViewModelTest {
     }
 
     @Test
-    fun `a picture that fails after others leaves those`() = runTest(dispatcher) {
+    fun `a failed picture doesn't remove the ones made before`() = runTest(dispatcher) {
         val vm = opened()
         val first = madeOne(vm)
         make(vm)
@@ -221,7 +221,7 @@ class GeneratePictureViewModelTest {
     }
 
     @Test
-    fun `each failure shows, and nothing is asked for again`() = runTest(dispatcher) {
+    fun `each kind of failure shows, and none is tried again by itself`() = runTest(dispatcher) {
         val vm = opened()
         listOf(
             OwnPictureFailure.Refused(null, isMute = true), OwnPictureFailure.Unknown(isLate = true), OwnPictureFailure.Unknown(isLate = false),
@@ -236,7 +236,7 @@ class GeneratePictureViewModelTest {
     }
 
     @Test
-    fun `Back while it is made asks first, and Keep going goes on`() = runTest(dispatcher) {
+    fun `Back while a picture is made asks first, and Keep going lets it finish`() = runTest(dispatcher) {
         val vm = opened()
         make(vm)
         vm.back()
@@ -252,7 +252,7 @@ class GeneratePictureViewModelTest {
     }
 
     @Test
-    fun `Stop ends it at once, says so only when the service was asked, and drops a late picture`() = runTest(dispatcher) {
+    fun `Stop ends the request at once and ignores a picture that arrives late`() = runTest(dispatcher) {
         val vm = opened()
         make(vm)
         vm.stop()
@@ -271,7 +271,7 @@ class GeneratePictureViewModelTest {
     }
 
     @Test
-    fun `after a minute it says that it can take longer`() = runTest(dispatcher) {
+    fun `after a minute the page says that it can take longer`() = runTest(dispatcher) {
         val vm = opened()
         make(vm)
         advanceTimeBy(59.seconds)
@@ -281,7 +281,7 @@ class GeneratePictureViewModelTest {
     }
 
     @Test
-    fun `what was typed outlives Android closing the app, and a picture that was being made may have cost something`() = runTest(dispatcher) {
+    fun `the typed fields come back after Android closed the app, with a warning that the picture may have cost something`() = runTest(dispatcher) {
         val handle = SavedStateHandle()
         val vm = opened(handle)
         vm.setStyle("chalk")
@@ -296,7 +296,7 @@ class GeneratePictureViewModelTest {
     }
 
     @Test
-    fun `Use this picture hands out its file, and the page stays until it is cropped`() = runTest(dispatcher) {
+    fun `Use this picture hands out the file once, and the page stays open for the crop screen`() = runTest(dispatcher) {
         val vm = opened()
         madeOne(vm)
         vm.use()
@@ -311,7 +311,7 @@ class GeneratePictureViewModelTest {
     }
 
     @Test
-    fun `Write it for me fills the field, asks before it replaces a text, and says what went wrong`() = runTest(dispatcher) {
+    fun `Write it for me fills an empty field, asks before replacing a text, and shows a failure`() = runTest(dispatcher) {
         val vm = opened(shows = "")
         vm.write(CharacterCard(name = "Theo"))
         runCurrent()
@@ -338,7 +338,7 @@ class GeneratePictureViewModelTest {
     }
 
     @Test
-    fun `Back while it is written only stops that`() = runTest(dispatcher) {
+    fun `Back while the description is written stops the writing and keeps the page open`() = runTest(dispatcher) {
         val vm = opened(shows = "")
         vm.write(card)
         runCurrent()

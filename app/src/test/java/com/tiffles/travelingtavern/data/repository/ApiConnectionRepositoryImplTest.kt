@@ -56,7 +56,7 @@ class ApiConnectionRepositoryImplTest {
     }
 
     @Test
-    fun `connection is null until the page reports it, then typed`() = runTest {
+    fun `the connection is unknown until the page reports it`() = runTest {
         assertNull(repository.connection.first())
 
         bridge.onRawMessage(state)
@@ -116,7 +116,7 @@ class ApiConnectionRepositoryImplTest {
     }
 
     @Test
-    fun `generating follows the page`() = runTest {
+    fun `whether a reply is being written comes from the page`() = runTest {
         bridge.onRawMessage("""{"v":1,"type":"generationState","running":true}""")
 
         assertTrue(repository.generating.first())
@@ -198,7 +198,7 @@ class ApiConnectionRepositoryImplTest {
     }
 
     @Test
-    fun `models maps the page's list and fails when it has none`() = runTest {
+    fun `the models come from the page's list, and the read fails without one`() = runTest {
         bridge.onRawMessage("""{"v":1,"type":"ready"}""")
         coEvery { client.requestApiModels(any()) } answers {
             bridge.onRawMessage(

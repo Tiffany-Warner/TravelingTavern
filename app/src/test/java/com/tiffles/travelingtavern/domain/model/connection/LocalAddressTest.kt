@@ -12,19 +12,19 @@ class LocalAddressTest {
     private fun isLocal(ip: String) = isLocalAddress(InetAddress.getByName(ip))
 
     @Test
-    fun `home network addresses are local`() {
+    fun `addresses in a home network count as local`() {
         listOf("192.168.1.50", "10.0.0.5", "172.16.0.1", "172.31.255.254", "169.254.1.1", "fe80::1", "fd12:3456:789a::1")
             .forEach { assertTrue(it, isLocal(it)) }
     }
 
     @Test
-    fun `Tailscale, internet and the phone itself aren't local`() {
+    fun `Tailscale addresses, internet addresses and the phone itself don't count as local`() {
         listOf("100.64.0.2", "100.127.255.254", "fd7a:115c:a1e0::2", "192.0.2.1", "172.32.0.1", "2001:db8::1", "127.0.0.1", "::1")
             .forEach { assertFalse(it, isLocal(it)) }
     }
 
     @Test
-    fun `only names ending in local are local names`() {
+    fun `only names that end in dot local count as local`() {
         assertTrue(isLocalName("mypc.local"))
         assertTrue(isLocalName("MyPC.Local."))
         assertFalse(isLocalName("mypc"))

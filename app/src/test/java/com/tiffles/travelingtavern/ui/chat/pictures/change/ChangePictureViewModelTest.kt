@@ -46,7 +46,7 @@ class ChangePictureViewModelTest {
         ChangePictureViewModel(SavedStateHandle(mapOf(Routes.FullScreen.Chat.ARG_CHARACTER_ID to chat.characterId)), pictures, chats)
 
     @Test
-    fun `another picture closes the sheet and the large view`() = runTest(dispatcher) {
+    fun `Make another picture closes the sheet and the large view`() = runTest(dispatcher) {
         val vm = viewModel()
         val begun = mutableListOf<Unit>()
         backgroundScope.launch(dispatcher) { vm.begun.toList(begun) }
@@ -59,7 +59,7 @@ class ChangePictureViewModelTest {
     }
 
     @Test
-    fun `one that wasn't made is changed from its card`() = runTest(dispatcher) {
+    fun `Change it on a failed picture's card opens the sheet with its text`() = runTest(dispatcher) {
         val vm = viewModel()
         val begun = mutableListOf<Unit>()
         backgroundScope.launch(dispatcher) { vm.begun.toList(begun) }
@@ -74,7 +74,7 @@ class ChangePictureViewModelTest {
     }
 
     @Test
-    fun `a refusal keeps the text, and a closed sheet stays closed`() = runTest(dispatcher) {
+    fun `a refusal keeps the text, and doesn't reopen a sheet that was closed`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.open(inMessage)
         vm.setText("a blue boat")
@@ -90,7 +90,7 @@ class ChangePictureViewModelTest {
     }
 
     @Test
-    fun `it needs a text, and closes with its chat`() = runTest(dispatcher) {
+    fun `an empty text makes no picture, and the sheet closes when the chat changes`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.open(inMessage)
         vm.setText("  ")

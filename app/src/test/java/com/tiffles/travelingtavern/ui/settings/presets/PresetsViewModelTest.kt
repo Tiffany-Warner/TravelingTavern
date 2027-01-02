@@ -66,7 +66,7 @@ class PresetsViewModelTest {
     }
 
     @Test
-    fun `loading, then the banner when no list came, and Retry asks again without loading the page`() = test(presets = null) {
+    fun `the page shows loading, then an error when no list came, and Retry asks again without reloading the page`() = test(presets = null) {
         repository.refreshAnswer = CompletableDeferred()
         vm = PresetsViewModel(repository, FakePresetImportRepository(), IsGeneratingUseCase(connections, FakeMemoryBooksRepository(), FakeSummariesRepository()))
         backgroundScope.launch { vm.uiState.collect {} }
@@ -83,7 +83,7 @@ class PresetsViewModelTest {
     }
 
     @Test
-    fun `Retry loads a failed page again, also when the list didn't come before`() = test(presets = null) {
+    fun `Retry reloads a page that failed`() = test(presets = null) {
         repository.refreshAnswer = CompletableDeferred(false)
         vm = PresetsViewModel(repository, FakePresetImportRepository(), IsGeneratingUseCase(connections, FakeMemoryBooksRepository(), FakeSummariesRepository()))
         backgroundScope.launch { vm.uiState.collect {} }
@@ -96,7 +96,7 @@ class PresetsViewModelTest {
     }
 
     @Test
-    fun `a page error and its Retry, and another API`() = test {
+    fun `a page error shows with Retry, and another API shows that presets aren't available`() = test {
         repository.pageState.value = PageState.Error(PageError.AuthFailed)
         assertEquals(PresetsUiState.Error(PageError.AuthFailed), vm.uiState.value)
         vm.retry()
@@ -126,7 +126,7 @@ class PresetsViewModelTest {
     }
 
     @Test
-    fun `nothing happens on the one in use, one that is gone and while something is written`() = test {
+    fun `nothing happens when tapping the preset in use, a missing one, or any while a reply is written`() = test {
         vm.use("A")
         vm.use("Z")
         connections.generating.value = true
@@ -138,7 +138,7 @@ class PresetsViewModelTest {
     }
 
     @Test
-    fun `a failed switch says so, and a refused one doesn't`() = test {
+    fun `a failed switch shows a message, one refused by the lease doesn't`() = test {
         repository.switchAnswer = CompletableDeferred(PresetSwitch.Failed)
         vm.use("B")
         assertEquals(listOf(PresetsNotice.SwitchFailed), notices)
@@ -149,7 +149,7 @@ class PresetsViewModelTest {
     }
 
     @Test
-    fun `unsaved changes, dismissed or dropped`() = test {
+    fun `the unsaved changes sheet can be closed, or the switch made without saving them`() = test {
         openSheet()
         vm.dismissUnsaved()
         assertNull(content.unsaved)
@@ -165,7 +165,7 @@ class PresetsViewModelTest {
     }
 
     @Test
-    fun `a copy keeps the sheet until it is done, also when it failed`() = test {
+    fun `Save a copy and switch keeps the sheet open until the copy is saved, and shows a failure there`() = test {
         openSheet()
         val failing = holdSwitch()
         vm.saveCopyAndSwitch()
@@ -254,7 +254,7 @@ class PresetsViewModelTest {
     }
 
     @Test
-    fun `how a rename can end`() = test {
+    fun `each way a rename can fail shows in the dialog or as a message`() = test {
         fun rename(outcome: PresetRename): RenameDialog? {
             repository.renameAnswer = CompletableDeferred(outcome)
             vm.startRename("B")

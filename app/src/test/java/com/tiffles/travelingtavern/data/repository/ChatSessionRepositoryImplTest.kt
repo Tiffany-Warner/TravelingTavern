@@ -98,7 +98,7 @@ class ChatSessionRepositoryImplTest {
     }
 
     @Test
-    fun `the page's chat is null while it loads, then follows the open chat once ready`() = runTest {
+    fun `no chat is open while the page loads, then the page's open chat counts`() = runTest {
         val seen = mutableListOf<OpenChat?>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.pageChat.toList(seen) }
 
@@ -226,7 +226,7 @@ class ChatSessionRepositoryImplTest {
     }
 
     @Test
-    fun `a send given up before the page has it wasn't sent, one given up right after it may have been`() = runTest {
+    fun `a cancelled message wasn't sent if the page didn't have it yet, otherwise it may have been`() = runTest {
         coEvery { client.sendMessage(any(), "Hi", "Bob.png", any()) } coAnswers { awaitCancellation() }
         assertEquals(ChatActionResult.NotSent, repository.send("Hi", "Bob.png"))
 

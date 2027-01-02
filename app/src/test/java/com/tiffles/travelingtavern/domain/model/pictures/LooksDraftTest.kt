@@ -25,7 +25,7 @@ class LooksDraftTest {
     }
 
     @Test
-    fun `what is too long or cut off ends with a whole sentence`() {
+    fun `an answer that is too long or cut off is shortened to its last whole sentence`() {
         assertEquals("A beard. Tall.", read("A beard. Tall. Wears gla", cutOff = true))
         assertEquals("", read("A beard and", cutOff = true))
         val long = read("Brown eyes. ".repeat(200))

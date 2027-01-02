@@ -137,7 +137,7 @@ class LeaseMapperTest {
     }
 
     @Test
-    fun `the app's pre-check results always have a way out`() {
+    fun `every result of the app's own lease check offers a button`() {
         assertEquals(listOf(UseHere, Refresh), preCheckActions(ParkReason.Lost))
         assertEquals(listOf(Refresh), preCheckActions(ParkReason.Unreadable))
         assertEquals(listOf(Refresh), preCheckActions(ParkReason.UnknownFormat))

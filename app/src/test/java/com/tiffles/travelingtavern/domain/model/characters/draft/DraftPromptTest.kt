@@ -12,7 +12,7 @@ class DraftPromptTest {
         DraftPrompt.of(idea, card, parts.toSet()).user
 
     @Test
-    fun `only the ticked parts are asked for, in order, and empty sections are left out`() {
+    fun `only the ticked parts are asked for, in a fixed order, and empty sections are left out`() {
         assertEquals(
             "Write these parts:\nDescription\nScenario\n\nThe idea:\nA baker.",
             prompt(CharacterCard(name = " "), " A baker. ", DraftPart.Scenario, DraftPart.Description).replace("Name\n", "")
@@ -25,13 +25,13 @@ class DraftPromptTest {
     }
 
     @Test
-    fun `a name is asked for only when there is none`() {
+    fun `a name is asked for only when the character has none`() {
         assertTrue(prompt(CharacterCard(), "x", DraftPart.Scenario).startsWith("Write these parts:\nName\nScenario\n"))
         assertFalse(prompt(CharacterCard(name = "Wren"), "x", DraftPart.Scenario).startsWith("Write these parts:\nName"))
     }
 
     @Test
-    fun `what is written goes along, but not what gets replaced nor what is only for people`() {
+    fun `existing text is sent along, except what is being replaced and the card's notes for people`() {
         val card = CharacterCard(
             name = "Wren", description = "Old text.", firstMessage = "Hello.", personality = "dry", reminder = "Stay calm.",
             startInstructions = "S.", endInstructions = "E.", notes = "secret note", tags = "sometag", madeBy = "maker", version = "v9",
@@ -47,7 +47,7 @@ class DraftPromptTest {
     }
 
     @Test
-    fun `nothing SillyTavern would fill in is left in a request`() {
+    fun `no placeholder that SillyTavern would fill in is left in the request`() {
         val text = prompt(
             CharacterCard(name = "Wren", scenario = "{{Char}} meets {{ user }}. {{setvar::a::b}} {{{{ <USER> <bot> a lone {{"),
             "{{CHAR}}'s {{random:a,b}}", DraftPart.Description
@@ -59,7 +59,7 @@ class DraftPromptTest {
     }
 
     @Test
-    fun `the markers become names again and nothing else changes`() {
+    fun `the markers in an answer become SillyTavern's placeholders, and nothing else changes`() {
         assertEquals(
             "{{char}} waves at {{user}} and {{user}}. [Later] { x }",
             DraftNames.fromMarkers("[CHAR] waves at [USER] and [user]. [Later] { x }")
@@ -67,7 +67,7 @@ class DraftPromptTest {
     }
 
     @Test
-    fun `there is something to write from with an idea or another part`() {
+    fun `a draft needs an idea, or another part that already has text`() {
         val described = CharacterCard(description = "A baker.")
         assertFalse(DraftPrompt.hasMaterial(" ", CharacterCard(), setOf(DraftPart.Scenario)))
         assertTrue(DraftPrompt.hasMaterial("x", CharacterCard(), setOf(DraftPart.Scenario)))
@@ -77,7 +77,7 @@ class DraftPromptTest {
     }
 
     @Test
-    fun `no text is printed`() {
+    fun `the texts of a draft never show in toString`() {
         assertFalse(DraftPrompt.of("secret idea", CharacterCard(), setOf(DraftPart.Scenario)).toString().contains("secret"))
         assertFalse(DraftResult.Written("secret", cutOff = false).toString().contains("secret"))
         assertFalse(DraftResult.Failed(DraftFailure(DraftFailureCause.Unknown, "secret")).toString().contains("secret"))

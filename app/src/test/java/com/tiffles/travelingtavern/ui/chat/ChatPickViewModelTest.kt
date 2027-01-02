@@ -146,7 +146,7 @@ class ChatPickViewModelTest {
     }
 
     @Test
-    fun `Clear empties the range, stop removes the marks, a reload ends picking`() = runTest(dispatcher) {
+    fun `Clear empties the range, and Stop or a page reload ends picking`() = runTest(dispatcher) {
         val (vm, _) = started()
         repository.pickedMessages.emit(11)
         vm.clear()
@@ -186,7 +186,7 @@ class ChatPickViewModelTest {
     }
 
     @Test
-    fun `stop while the book is still loading starts nothing in the page, and a second start waits`() = runTest(dispatcher) {
+    fun `Stop while the book still loads marks nothing in the page, and a second start is ignored`() = runTest(dispatcher) {
         val gate = CompletableDeferred<Unit>()
         repository.beforeBookRead = { gate.await() }
         val vm = ChatPickViewModel(SavedStateHandle(mapOf(Routes.FullScreen.Chat.ARG_CHARACTER_ID to "Mara.png")), repository, chat)

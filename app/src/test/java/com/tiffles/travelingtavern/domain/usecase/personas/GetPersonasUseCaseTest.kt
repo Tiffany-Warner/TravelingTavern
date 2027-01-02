@@ -14,7 +14,7 @@ class GetPersonasUseCaseTest {
     private val useCase = GetPersonasUseCase(repository)
 
     @Test
-    fun `null until reported`() = runTest {
+    fun `there is no list until the page has reported the personas`() = runTest {
         assertNull(useCase().first())
     }
 

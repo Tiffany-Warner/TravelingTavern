@@ -31,19 +31,19 @@ class PortraitRepositoryImplTest {
     }
 
     @Test
-    fun `a copy of SillyTavern's question mark is no portrait, also with slightly other colors`() = runTest {
+    fun `SillyTavern's question mark is recognized as no portrait, even with slightly different colors`() = runTest {
         pictures.colors[IVY] = { at -> stripes(at) + 0x030303 }
         assertEquals(true, repository.isPlaceholder(IVY))
     }
 
     @Test
-    fun `a portrait of the same average color is one`() = runTest {
+    fun `a real portrait with the same average color as the question mark is still a portrait`() = runTest {
         pictures.colors[IVY] = { 0xFF808080.toInt() }
         assertEquals(false, repository.isPlaceholder(IVY))
     }
 
     @Test
-    fun `each portrait's color is looked at once, one that can't be loaded again`() = runTest {
+    fun `a portrait's color is worked out once, and tried again when the picture couldn't be loaded`() = runTest {
         assertNull(repository.tint(IVY))
         pictures.colors[IVY] = { 0xFF336699.toInt() }
         val tint = repository.tint(IVY)
@@ -53,7 +53,7 @@ class PortraitRepositoryImplTest {
     }
 
     @Test
-    fun `without the question mark to compare with, nobody knows whether it is one`() = runTest {
+    fun `when the question mark can't be loaded, whether a portrait is one stays unknown`() = runTest {
         pictures.colors[IVY] = stripes
         pictures.colors.remove(MARK)
         assertNull(repository.isPlaceholder(IVY))

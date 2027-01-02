@@ -54,7 +54,7 @@ class ChatMemoryReviewViewModelTest {
     }
 
     @Test
-    fun `a preview is opened once`() = runTest(dispatcher) {
+    fun `a preview can be opened only once`() = runTest(dispatcher) {
         val (vm, _, _) = chatFor()
         repository.preview.value = memoryPreview(id = 7)
 
@@ -63,7 +63,7 @@ class ChatMemoryReviewViewModelTest {
     }
 
     @Test
-    fun `a preview for this chat opens here, with no banner`() = runTest(dispatcher) {
+    fun `a preview for the open chat opens without a banner`() = runTest(dispatcher) {
         val (_, opened, waiting) = chatFor()
 
         repository.preview.value = memoryPreview(id = 1)
@@ -73,7 +73,7 @@ class ChatMemoryReviewViewModelTest {
     }
 
     @Test
-    fun `a preview for another character's chat shows the banner and doesn't open`() = runTest(dispatcher) {
+    fun `a preview for another character's chat shows a banner and doesn't open`() = runTest(dispatcher) {
         val (_, opened, waiting) = chatFor(characterId = "Pip.png")
         pageChat.value = OpenChat("Pip.png", "Pip - 1")
 
@@ -97,7 +97,7 @@ class ChatMemoryReviewViewModelTest {
     }
 
     @Test
-    fun `summaries open on their chat too, and wait as summaries on another`() = runTest(dispatcher) {
+    fun `a summary review opens in its own chat, and shows a banner in another`() = runTest(dispatcher) {
         val (_, opened, waiting) = chatFor()
         repository.preview.value = summaryPreview(id = 1)
         assertEquals(listOf(1L), opened)
@@ -110,7 +110,7 @@ class ChatMemoryReviewViewModelTest {
     }
 
     @Test
-    fun `nothing opens or shows until the chat is shown, then it opens`() = runTest(dispatcher) {
+    fun `a preview waits until the chat is on screen, then opens`() = runTest(dispatcher) {
         val (vm, opened, waiting) = chatFor()
         vm.onChatShown(false)
 
@@ -134,7 +134,7 @@ class ChatMemoryReviewViewModelTest {
     }
 
     @Test
-    fun `open that chat with nothing waiting gives nothing`() = runTest(dispatcher) {
+    fun `Open that chat does nothing when no preview is waiting`() = runTest(dispatcher) {
         val (vm, _, _) = chatFor()
 
         assertNull(vm.openWaiting())

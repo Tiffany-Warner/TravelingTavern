@@ -93,7 +93,7 @@ class ContinueChatViewModelTest {
     // The Memories card
 
     @Test
-    fun `counts only what is on, of each kind`() = runTest(dispatcher) {
+    fun `the card counts the memories, summaries, trackers and clips that are turned on`() = runTest(dispatcher) {
         memoryBooks.book = book(
             entries(MemoryKind.Memory, 25) + entries(MemoryKind.Memory, 4, enabled = false) + entries(MemoryKind.Summary, 2) +
                 entries(MemoryKind.Tracker, 1) + entries(MemoryKind.Clip, 3),
@@ -105,7 +105,7 @@ class ContinueChatViewModelTest {
     }
 
     @Test
-    fun `a book with nothing on brings nothing`() = runTest(dispatcher) {
+    fun `a book with every memory turned off brings nothing along`() = runTest(dispatcher) {
         memoryBooks.book = book(entries(MemoryKind.Memory, 2, enabled = false), boundary = null, count = 14)
         val vm = viewModel()
         assertEquals(MemoriesCard.Book(0, 0, 0, 0, uncovered = 14, noneCovered = true, first = MemoryFirst.Offer()), card(vm))
@@ -113,7 +113,7 @@ class ContinueChatViewModelTest {
     }
 
     @Test
-    fun `no Memory Book, in Automatic and in Manual mode`() = runTest(dispatcher) {
+    fun `a chat without a Memory Book says so, in Automatic and in Manual mode`() = runTest(dispatcher) {
         memoryBooks.book = book(emptyList(), name = null)
         assertEquals(MemoriesCard.NoBook(manual = false), card())
         memoryBooks.book = book(emptyList(), name = null, manual = true)
@@ -121,7 +121,7 @@ class ContinueChatViewModelTest {
     }
 
     @Test
-    fun `without Memory Books the chat's lorebook is named, or a failed read says so`() = runTest(dispatcher) {
+    fun `without Memory Books the card names the chat's lorebook, or says that it couldn't be read`() = runTest(dispatcher) {
         memoryBooks.availability.value = MemoryBooksAvailability.Off
         assertEquals(MemoriesCard.Off(null), card())
         lorebooks.chatBook = ChatLorebook("Harbor Story", memoryBooksSavesHere = false)
@@ -168,7 +168,7 @@ class ContinueChatViewModelTest {
     }
 
     @Test
-    fun `no greetings, a failed read and a slow one offer none`() = runTest(dispatcher) {
+    fun `no greetings are offered when there are none, or when the character couldn't be read`() = runTest(dispatcher) {
         characters.card = CharacterCard(name = "Mara", otherGreetings = null)
         assertEquals(emptyList<Greeting>(), viewModel().uiState.value.greetings)
         characters.card = null
@@ -238,7 +238,7 @@ class ContinueChatViewModelTest {
     private fun written(handle: SavedStateHandle = handle()) = viewModel(handle).also { it.onTextChange("Hello.") }
 
     @Test
-    fun `a start hands over the message and goes back to Chat`() = runTest(dispatcher) {
+    fun `Start hands over the message once and goes back to Chat`() = runTest(dispatcher) {
         val vm = written()
         val events = eventsOf(vm)
         vm.onStart()
@@ -249,7 +249,7 @@ class ContinueChatViewModelTest {
     }
 
     @Test
-    fun `tapped twice it starts once, and nothing can be changed meanwhile`() = runTest(dispatcher) {
+    fun `two taps on Start start one chat, and the text can't be changed meanwhile`() = runTest(dispatcher) {
         newChats.gate = CompletableDeferred()
         val vm = written()
         vm.onStart()
@@ -261,7 +261,7 @@ class ContinueChatViewModelTest {
     }
 
     @Test
-    fun `saved but not opened, Chat opens it`() = runTest(dispatcher) {
+    fun `a new chat that was saved but not opened is opened by Chat`() = runTest(dispatcher) {
         newChats.result = NewChatResult.NotOpened("Mara - 2")
         val vm = written()
         val events = eventsOf(vm)
@@ -270,7 +270,7 @@ class ContinueChatViewModelTest {
     }
 
     @Test
-    fun `each failure stays on the screen with the message, and the next start clears it`() = runTest(dispatcher) {
+    fun `each failure shows with the message kept, and the next start clears it`() = runTest(dispatcher) {
         NewChatFailure.entries.minus(NewChatFailure.NotSent).forEach { failure ->
             newChats.result = NewChatResult.Failed(failure, "Harbor Part 2")
             val vm = written()
@@ -286,7 +286,7 @@ class ContinueChatViewModelTest {
     }
 
     @Test
-    fun `refused by the session lease says nothing here`() = runTest(dispatcher) {
+    fun `a start refused by the session lease shows no failure here`() = runTest(dispatcher) {
         newChats.result = NewChatResult.Failed(NewChatFailure.NotSent)
         val vm = written()
         vm.onStart()
@@ -295,7 +295,7 @@ class ContinueChatViewModelTest {
     }
 
     @Test
-    fun `after a failed read Start asks, then goes without the memories`() = runTest(dispatcher) {
+    fun `when the memories couldn't be read, Start asks before starting without them`() = runTest(dispatcher) {
         memoryBooks.bookFailure = MemoryBooksFailure.Failed
         val vm = written()
         vm.onStart()
@@ -308,7 +308,7 @@ class ContinueChatViewModelTest {
     }
 
     @Test
-    fun `Back during a start leaves at once and cancels it`() = runTest(dispatcher) {
+    fun `Back during a start cancels it and leaves at once`() = runTest(dispatcher) {
         newChats.gate = CompletableDeferred()
         val vm = written()
         val events = eventsOf(vm)
@@ -322,7 +322,7 @@ class ContinueChatViewModelTest {
     // The app closed by Android, and the page loaded again
 
     @Test
-    fun `closed by Android during a start, the message is back and nothing runs`() = runTest(dispatcher) {
+    fun `after Android closed the app during a start, the message is back and nothing starts by itself`() = runTest(dispatcher) {
         newChats.gate = CompletableDeferred()
         val handle = handle()
         val before = written(handle)
@@ -341,7 +341,7 @@ class ContinueChatViewModelTest {
     }
 
     @Test
-    fun `closed by Android, the page's own chat is opened again and Chat is told which chat is new`() = runTest(dispatcher) {
+    fun `after Android closed the app, the old chat opens again and Chat learns of the new one`() = runTest(dispatcher) {
         val handle = handle()
         written(handle).viewModelScope.cancel()
         chat.pageChat.value = null
@@ -371,7 +371,7 @@ class ContinueChatViewModelTest {
     }
 
     @Test
-    fun `Start tapped before the page says it has no chat opens the chat first`() = runTest(dispatcher) {
+    fun `Start opens the chat first when the page turns out to have none open`() = runTest(dispatcher) {
         val vm = written()
         characters.openGate = CompletableDeferred()
         chat.pageChat.value = null
@@ -384,7 +384,7 @@ class ContinueChatViewModelTest {
     }
 
     @Test
-    fun `after a failure without a chat in the page, the chat is opened again for the next start`() = runTest(dispatcher) {
+    fun `after a failed start the chat is opened again if the page has none open`() = runTest(dispatcher) {
         newChats.gate = CompletableDeferred()
         newChats.result = NewChatResult.Failed(NewChatFailure.NoAnswer)
         val vm = written()
@@ -412,7 +412,7 @@ class ContinueChatViewModelTest {
     }
 
     @Test
-    fun `another character's chat in the page is left alone`() = runTest(dispatcher) {
+    fun `another character's chat in the page isn't closed or replaced`() = runTest(dispatcher) {
         viewModel()
         chat.pageChat.value = OpenChat("Pip.png", "Pip - 1")
         assertEquals(emptyList<String?>(), characters.requestedChatFiles)

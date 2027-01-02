@@ -14,7 +14,7 @@ class ExpressionMapperTest {
         BridgeMessage.Expressions("r", ok = true, files = paths.map { BridgeMessage.Expressions.Item(it) }).toDomain(server)
 
     @Test
-    fun `of several files for an emotion the plainly named one shows, and all are kept for deleting`() {
+    fun `when an emotion has several files, the one named exactly after it shows, and all are known for deleting`() {
         val now = pictures(
             "/characters/Ivy/joy-1.png?t=1", "/characters/Ivy/JOY.webp?t=2", "/characters/Ivy/joy.alt.png?t=3", "/characters/Ivy/joy.png?t=4",
             "/characters/Ivy/Anger-2.png?t=5", "/characters/Ivy/anger-1.png?t=6"
@@ -29,7 +29,7 @@ class ExpressionMapperTest {
     }
 
     @Test
-    fun `files with other names, and paths from elsewhere, are left out`() {
+    fun `files that aren't named after an emotion, and files outside the character's folder, are left out`() {
         assertEquals(
             emptyMap<Emotion, Any>(),
             pictures("/characters/Ivy/background.png", "/characters/Ivy/joyful.png", "https://example.com/joy.png", "/user/images/joy.png", "/characters/joy.png", "")
@@ -37,7 +37,7 @@ class ExpressionMapperTest {
     }
 
     @Test
-    fun `every sign a folder can have gets into the address, as both versions of SillyTavern list it`() {
+    fun `special characters in a folder name are encoded in the address, for both versions of SillyTavern`() {
         fun url(path: String) = expressionUrl(server, path)
         // 1.19.1 lists the name as it was asked for, 1.20.1 the folder on the disk.
         assertEquals("$server/characters/A%20%23%20B%20%2525%20C%20/joy.webp?t=7".replace("%20/", "/"), url("/characters/A # B % C ?/joy.webp?t=7"))

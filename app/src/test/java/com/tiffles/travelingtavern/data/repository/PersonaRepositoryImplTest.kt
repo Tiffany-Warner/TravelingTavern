@@ -183,7 +183,7 @@ class PersonaRepositoryImplTest {
     }
 
     @Test
-    fun `a new persona for a page that never got ready is a plain failure, as nothing was sent`() = runTest {
+    fun `creating a persona while the page never gets ready fails, and nothing was sent`() = runTest {
         bridge.onPageStarted()
 
         assertEquals(PersonaFailure.Failed, failureOf(repository.create(PersonaChanges(name = "Ash", title = "", description = ""))))

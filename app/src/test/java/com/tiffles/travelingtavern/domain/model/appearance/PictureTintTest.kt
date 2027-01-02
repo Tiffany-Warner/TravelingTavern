@@ -11,7 +11,7 @@ class PictureTintTest {
     )
 
     @Test
-    fun `white text reaches 7 to 1 on every tint, solid and over a white picture as solid as the chat has it`() {
+    fun `white text has enough contrast on every color taken from a picture`() {
         pictures.map(::pictureTint).forEach { tint ->
             assertTrue("$tint", Rgb.White.contrastOn(tint) >= 7)
             assertTrue("$tint", Rgb.White.contrastOn(tint.over(Rgb.White, IMMERSION_ALPHA)) >= 7)
@@ -19,7 +19,7 @@ class PictureTintTest {
     }
 
     @Test
-    fun `a tint keeps the picture's hue, but quietly`() {
+    fun `the color taken from a picture keeps its hue but is less strong`() {
         val tint = pictureTint(Rgb(200, 40, 40))
         assertTrue(tint.red > tint.green)
         assertEquals(tint.green.toDouble(), tint.blue.toDouble(), 1.0)
@@ -27,7 +27,7 @@ class PictureTintTest {
     }
 
     @Test
-    fun `gray, white and black pictures get a gray one`() {
+    fun `a gray, white or black picture gives a gray color`() {
         listOf(Rgb.White, Rgb.Black, Rgb(128, 128, 128)).map(::pictureTint).forEach {
             assertEquals(it.red, it.green)
             assertEquals(it.green, it.blue)
@@ -35,7 +35,7 @@ class PictureTintTest {
     }
 
     @Test
-    fun `contrast is counted as WCAG does`() {
+    fun `the contrast matches the values of the WCAG standard`() {
         assertEquals(21.0, Rgb.White.contrastOn(Rgb.Black), 0.01)
         assertEquals(1.0, Rgb.White.contrastOn(Rgb.White), 0.0)
         assertEquals(4.54, Rgb(118, 118, 118).contrastOn(Rgb.White), 0.01)

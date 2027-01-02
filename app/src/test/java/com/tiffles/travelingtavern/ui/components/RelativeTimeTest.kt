@@ -20,13 +20,13 @@ class RelativeTimeTest {
     }
 
     @Test
-    fun `under an hour is minutes`() {
+    fun `less than an hour ago shows minutes`() {
         assertEquals(RelativeTime.Minutes(1), at("2026-11-17T17:59:00Z"))
         assertEquals(RelativeTime.Minutes(59), at("2026-11-17T17:00:30Z"))
     }
 
     @Test
-    fun `earlier today is hours`() {
+    fun `earlier today shows hours`() {
         assertEquals(RelativeTime.Hours(1), at("2026-11-17T17:00:00Z"))
         // 07:01 UTC is 00:01 local — still today in the user's zone.
         assertEquals(RelativeTime.Hours(10), at("2026-11-17T07:01:00Z"))

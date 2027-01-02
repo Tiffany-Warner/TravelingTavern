@@ -18,7 +18,7 @@ class PresetFileParserTest {
         contents.forEach { assertEquals(it, PresetFileResult.Failed(failure), parse(it)) }
 
     @Test
-    fun `presets, today's and old ones`() {
+    fun `current and older chat completion presets are recognized`() {
         listOf(
             """{"prompts":[]}""",
             """{"prompt_order":[]}""",
@@ -33,7 +33,7 @@ class PresetFileParserTest {
     }
 
     @Test
-    fun `characters, also when they look like something else`() = assertFails(
+    fun `a character card is recognized as one, even when it also looks like a preset`() = assertFails(
         PresetImportFailure.IsCharacter,
         """{"spec":"chara_card_v2","data":{}}""",
         """{"spec":"chara_card_v3","prompts":[]}""",
@@ -41,7 +41,7 @@ class PresetFileParserTest {
     )
 
     @Test
-    fun `files for Text Completion`() = assertFails(
+    fun `a preset for Text Completion is recognized as one`() = assertFails(
         PresetImportFailure.ForTextCompletion,
         """{"temp":1,"rep_pen":1.1}""",
         """{"input_sequence":"","name":"x"}""",
@@ -51,7 +51,7 @@ class PresetFileParserTest {
     )
 
     @Test
-    fun `anything else is no preset`() = assertFails(
+    fun `any other file isn't a preset`() = assertFails(
         PresetImportFailure.NotAPreset,
         "", "   ", "[]", "null", "12", "\"text\"", "{", "{}", "\u0089PNG", """{"entries":{}}""",
         """{"prompts":{}}""", """{"temperature":1}""", """{"openai_max_context":1}""", """{"temp":1}""", """{"instruct":"x"}""",
@@ -59,7 +59,7 @@ class PresetFileParserTest {
     )
 
     @Test
-    fun `the content is kept as it is, with its byte order mark, and never logged`() {
+    fun `the file's content is kept byte for byte, and its name isn't logged`() {
         val text = "\uFEFF{\"prompts\": [ ],\n\"odd\":{\"a\":1}}"
         val file = fileOf(text)
         assertArrayEquals(text.toByteArray(), file.content)
@@ -68,7 +68,7 @@ class PresetFileParserTest {
     }
 
     @Test
-    fun `only the rules that are switched on count`() {
+    fun `only text rules that are turned on in the file count`() {
         val rules = fileOf("""{"prompts":[],"extensions":{"regex_scripts":[{"scriptName":"a"},{"disabled":true},{"disabled":false},7]}}""").rules
         assertEquals(2 to 1, rules.rules.size to rules.offInFile)
         listOf("null", "7", "[]", """{"regex_scripts":{}}""").forEach {

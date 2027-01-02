@@ -141,7 +141,7 @@ class BridgeRepositoryTest {
     }
 
     @Test
-    fun `the page says when the chat no longer rests, and a new page begins at rest`() {
+    fun `whether the newest message is at rest follows the page, and a new page starts at rest`() {
         assertTrue(repository.isChatAtRest.value)
         repository.onRawMessage("""{"v":1,"type":"visualNovelRest","rest":false}""")
         assertFalse(repository.isChatAtRest.value)

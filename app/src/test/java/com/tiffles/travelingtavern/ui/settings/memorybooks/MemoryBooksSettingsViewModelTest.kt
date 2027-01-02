@@ -49,7 +49,7 @@ class MemoryBooksSettingsViewModelTest {
     private fun MemoryBooksSettingsViewModel.ready() = uiState.value as MemoryBooksSettingsUiState.Ready
 
     @Test
-    fun `it reads the settings, and a failed read offers Retry`() = runTest(dispatcher) {
+    fun `the settings are read on opening, and a failed read offers Retry`() = runTest(dispatcher) {
         repository.failReads = true
         val vm = viewModel()
         advanceUntilIdle()
@@ -84,7 +84,7 @@ class MemoryBooksSettingsViewModelTest {
     }
 
     @Test
-    fun `a page reload shows Loading, and Off only once the page has had its chance to say`() = runTest(dispatcher) {
+    fun `a page reload shows Loading, and Off only when Memory Books is missing on the new page`() = runTest(dispatcher) {
         val vm = viewModel()
         advanceUntilIdle()
         memoryBooks.available.value = false
@@ -159,7 +159,7 @@ class MemoryBooksSettingsViewModelTest {
     }
 
     @Test
-    fun `a pick closes its sheet, Messages or Tokens keeps How often open`() = runTest(dispatcher) {
+    fun `picking a value closes the sheet, but picking Messages or Tokens keeps How often open`() = runTest(dispatcher) {
         val vm = viewModel()
         advanceUntilIdle()
         vm.openPicker(MemoryBooksPicker.HowOften)
@@ -211,7 +211,7 @@ class MemoryBooksSettingsViewModelTest {
     }
 
     @Test
-    fun `quick changes keep showing the newest while the earlier ones save`() = runTest(dispatcher) {
+    fun `when two settings are changed quickly, both new values show while they are saved`() = runTest(dispatcher) {
         val vm = viewModel()
         advanceUntilIdle()
         vm.set(MemoryBooksSettingChange.KeepVisible(5))

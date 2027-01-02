@@ -63,7 +63,7 @@ class LargePictureViewModelTest {
     private val LargePictureViewModel.state get() = checkNotNull(uiState.value)
 
     @Test
-    fun `the arrows stop at the ends, and the chat follows`() = runTest(dispatcher) {
+    fun `the arrows stop at the first and last picture, and the chat shows the same one`() = runTest(dispatcher) {
         val vm = viewModel(open(1, 3))
         vm.next()
         vm.next()
@@ -76,7 +76,7 @@ class LargePictureViewModelTest {
     }
 
     @Test
-    fun `save and copy take the one that shows and say how it went`() = runTest(dispatcher) {
+    fun `Save and Copy use the picture on screen and say whether it worked`() = runTest(dispatcher) {
         val vm = viewModel(open(1, 2))
         vm.save()
         vm.copy()
@@ -89,7 +89,7 @@ class LargePictureViewModelTest {
     }
 
     @Test
-    fun `nothing is deleted before the dialog's yes`() = runTest(dispatcher) {
+    fun `a picture is deleted only after the yes in the dialog`() = runTest(dispatcher) {
         val vm = viewModel(open(0, 2))
         vm.delete()
         vm.askToDelete()
@@ -99,7 +99,7 @@ class LargePictureViewModelTest {
     }
 
     @Test
-    fun `the others stay open after a delete, and the last one closes it`() = runTest(dispatcher) {
+    fun `after a delete the other pictures stay open, and deleting the last one closes the view`() = runTest(dispatcher) {
         val vm = viewModel(open(1, 2))
         pictures.removal = PictureRemoval.Done(open(0, 1))
         pictures.gate = CompletableDeferred()
@@ -131,7 +131,7 @@ class LargePictureViewModelTest {
     }
 
     @Test
-    fun `hide from AI and back, once per tap`() = runTest(dispatcher) {
+    fun `Hide from AI and Show to AI are sent once per tap`() = runTest(dispatcher) {
         val vm = viewModel(open(0, 2))
         chats.actionSuspends = true
         vm.toggleHidden()
@@ -160,7 +160,7 @@ class LargePictureViewModelTest {
     }
 
     @Test
-    fun `a late answer leaves another picture alone`() = runTest(dispatcher) {
+    fun `a late answer about one picture doesn't change another`() = runTest(dispatcher) {
         val vm = viewModel(open(0, 1))
         chats.actionSuspends = true
         vm.toggleHidden()
@@ -171,7 +171,7 @@ class LargePictureViewModelTest {
     }
 
     @Test
-    fun `without a tapped picture there is nothing to show`() = runTest(dispatcher) {
+    fun `without a picture nothing shows, and Save and Delete do nothing`() = runTest(dispatcher) {
         val vm = LargePictureViewModel(
             SavedStateHandle(mapOf(Routes.FullScreen.Chat.ARG_CHARACTER_ID to chat.characterId)), pictures, phone, chats
         )

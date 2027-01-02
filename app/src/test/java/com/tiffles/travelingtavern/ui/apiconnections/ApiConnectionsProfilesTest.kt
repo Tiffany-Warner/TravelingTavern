@@ -83,7 +83,7 @@ class ApiConnectionsProfilesTest {
     // ---- Name checks
 
     @Test
-    fun `name checks - empty, taken, the none name, and a rename may keep its own name`() {
+    fun `a profile name can't be empty, taken or the word for none, but a rename may keep its name`() {
         val profiles = listOf(mock, other)
         assertEquals(ProfileNameError.Empty, profileNameError("  ", profiles, "<None>", renamingId = null))
         assertEquals(ProfileNameError.Taken, profileNameError("Mock", profiles, "<None>", renamingId = null))
@@ -96,7 +96,7 @@ class ApiConnectionsProfilesTest {
     // ---- Section
 
     @Test
-    fun `profiles unavailable - the state says so and there is nothing selected`() = runTest(dispatcher) {
+    fun `when connection profiles aren't available the page says so, and none is selected`() = runTest(dispatcher) {
         val vm = viewModel(connection(available = false, profiles = emptyList(), selected = null))
 
         assertFalse(vm.content().connection.profilesAvailable)

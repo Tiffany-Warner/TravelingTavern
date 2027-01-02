@@ -88,7 +88,7 @@ class BridgeClientTest {
     }
 
     @Test
-    fun `a sender that gives up in the moment of the hand-over still hears of it`() = runTest {
+    fun `a message handed over at the moment its sender gives up still counts as sent`() = runTest {
         coEvery { gate.check(any()) } returns LeaseCheck.Allowed
         var isHandedOver = false
         lateinit var sending: Job
@@ -120,7 +120,7 @@ class BridgeClientTest {
     }
 
     @Test
-    fun `setAppState is checked`() = runTest {
+    fun `setting the app's state is checked by the lease first`() = runTest {
         coEvery { gate.check(any()) } returns LeaseCheck.Refused
 
         assertFalse(client.setAppState(true))
@@ -224,7 +224,7 @@ class BridgeClientTest {
     }
 
     @Test
-    fun `DOM and CSS only commands are exempt from the check`() = runTest {
+    fun `commands that only change the look are sent without a lease check`() = runTest {
         coEvery { gate.check(any()) } returns LeaseCheck.Refused
 
         assertTrue(client.followPlace("Ada.png", "Ada - 1", place = null))
@@ -241,7 +241,7 @@ class BridgeClientTest {
     }
 
     @Test
-    fun `the lease's own hooks are never gated`() = runTest {
+    fun `the lease's own commands are sent without a lease check`() = runTest {
         coEvery { gate.check(any()) } returns LeaseCheck.Refused
 
         client.useHere()
@@ -252,7 +252,7 @@ class BridgeClientTest {
     }
 
     @Test
-    fun `an import is checked, its pieces and its cancel aren't`() = runTest {
+    fun `starting an import needs the lease, but sending its pieces and cancelling it don't`() = runTest {
         coEvery { gate.check(any()) } returns LeaseCheck.Refused
         assertFalse(client.startImport("ci1", "png"))
         assertFalse(client.sendImport("ci1", 4))

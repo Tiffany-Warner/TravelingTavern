@@ -87,7 +87,7 @@ class ChatPictureRepositoryImplTest {
         page("pictureState", """"isMaking":$making,"isDescribing":$describing""" + problem?.let { ""","problem":$it""" }.orEmpty())
 
     @Test
-    fun `a tap asks the page once, and every refusal has its name`() = runTest(dispatcher) {
+    fun `a picture is asked for once, and each refusal has its own result`() = runTest(dispatcher) {
         val repository = repository()
         val ends = mapOf(
             """"ok":true""" to PictureStart.Begun,
@@ -112,7 +112,7 @@ class ChatPictureRepositoryImplTest {
     }
 
     @Test
-    fun `no answer, a page that starts again and a page that isn't the holder begin nothing`() = runTest(dispatcher) {
+    fun `no answer, a page restart and a refused command all count as not started`() = runTest(dispatcher) {
         val repository = repository()
         val late = async { repository.make(chat, wish) }
         advanceTimeBy(ChatPictureRepositoryImpl.START_LIMIT + 1.seconds)
@@ -125,7 +125,7 @@ class ChatPictureRepositoryImplTest {
     }
 
     @Test
-    fun `what the page is making, until it loads again`() = runTest(dispatcher) {
+    fun `whether a picture is being made follows the page, and ends with a page load`() = runTest(dispatcher) {
         val repository = repository()
         assertFalse(repository.isMaking.first())
         state(making = true, describing = true)
@@ -135,7 +135,7 @@ class ChatPictureRepositoryImplTest {
     }
 
     @Test
-    fun `why the moment wasn't described`() = runTest(dispatcher) {
+    fun `each reason the moment couldn't be described is told apart`() = runTest(dispatcher) {
         val repository = repository()
         val causes = mapOf(
             """"error":"background"""" to DraftFailure(DraftFailureCause.InBackground),
@@ -164,7 +164,7 @@ class ChatPictureRepositoryImplTest {
     }
 
     @Test
-    fun `taps on a card`() = runTest(dispatcher) {
+    fun `Stop, Describe it and a refusal on a picture's card are passed on`() = runTest(dispatcher) {
         val taps = mutableListOf<PictureCardTap>()
         val repository = repository()
         backgroundScope.launch(dispatcher) { repository.cardTaps.collect { taps += it } }
@@ -175,7 +175,7 @@ class ChatPictureRepositoryImplTest {
     }
 
     @Test
-    fun `the app's own stop isn't called a cut-off reply when it hit a picture`() = runTest(dispatcher) {
+    fun `a picture stopped by leaving the app doesn't show as a reply that was cut off`() = runTest(dispatcher) {
         repository()
         state(making = true, describing = true)
         lease.onReplyInterrupted()
@@ -195,7 +195,7 @@ class ChatPictureRepositoryImplTest {
     }
 
     @Test
-    fun `a reply that is cut off is still told, also while a picture is made or after one was stopped`() = runTest(dispatcher) {
+    fun `a reply that is cut off is still reported, even while a picture is made`() = runTest(dispatcher) {
         repository()
         state(making = true)
         page("generationState", """"running":true""")
@@ -211,12 +211,12 @@ class ChatPictureRepositoryImplTest {
     }
 
     @Test
-    fun `a description is in no log`() {
+    fun `a picture's description never shows in the log`() {
         assertFalse("red boat" in wish.toString())
     }
 
     @Test
-    fun `a tapped picture comes with its address, and one that isn't a picture of SillyTavern's doesn't`() = runTest(dispatcher) {
+    fun `a tapped picture opens with its address, but not one from outside SillyTavern's images`() = runTest(dispatcher) {
         val opened = mutableListOf<OpenPicture>()
         backgroundScope.launch(dispatcher) { repository().opened.toList(opened) }
         page("pictureOpened", message(1, "a.jpg", "b.jpg"))
@@ -228,14 +228,14 @@ class ChatPictureRepositoryImplTest {
     }
 
     @Test
-    fun `a hash in the name is encoded once, also when SillyTavern encoded it already`() {
+    fun `a hash sign in a file name is encoded only once in the address`() {
         val address = "http://192.0.2.1:8000/user/images/Theo%20%231/a.png"
         assertEquals(address, pictureUrl("http://192.0.2.1:8000", "/user/images/Theo %231/a.png"))
         assertEquals(address, pictureUrl("http://192.0.2.1:8000", "/user/images/Theo #1/a.png"))
     }
 
     @Test
-    fun `a deleted picture leaves the others, or nothing`() = runTest(dispatcher) {
+    fun `deleting a picture gives the ones that are left, or none, or why it failed`() = runTest(dispatcher) {
         coEvery { client.deletePicture(any(), any()) } answers { requestId = firstArg(); true }
         val repository = repository()
         val ends = mapOf(
@@ -265,7 +265,7 @@ class ChatPictureRepositoryImplTest {
     }
 
     @Test
-    fun `what the user checks, until it is made or dropped`() = runTest(dispatcher) {
+    fun `a described moment waits for the user's check until the picture is made or dropped`() = runTest(dispatcher) {
         val repository = repository()
         val check = """"id":"p1","characterId":"Theo.png","chatFile":"Theo - 1","profileId":"a","isSelfie":true,"outfit":"a coat","scene":"a pier""""
         page("pictureState", """"isMaking":false,"check":{$check}""")
@@ -276,7 +276,7 @@ class ChatPictureRepositoryImplTest {
     }
 
     @Test
-    fun `the taps that open a sheet`() = runTest(dispatcher) {
+    fun `the taps that open a sheet are passed on with what they are about`() = runTest(dispatcher) {
         val taps = mutableListOf<PictureCardTap>()
         backgroundScope.launch(dispatcher) { repository().cardTaps.toList(taps) }
         page("pictureSetUp", """"characterId":"Theo.png","chatFile":"Theo - 1","isSelfie":true""")

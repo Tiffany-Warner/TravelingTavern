@@ -66,7 +66,7 @@ class PresetRepositoryImplTest {
     private fun test(body: suspend TestScope.() -> Unit) = runTest(UnconfinedTestDispatcher(), testBody = body)
 
     @Test
-    fun `the page's list, kept until sign-out, its names never logged`() = test {
+    fun `the list of presets is kept until the user is signed out, and its names are never logged`() = test {
         assertNull(repository.presets.first())
         val read = async { repository.refresh() }
         page("presets", ""","isChatCompletion":true,"apiName":"Chat Completion","names":["Default","Secret"],"selected":"Secret"""")
@@ -101,7 +101,7 @@ class PresetRepositoryImplTest {
     }
 
     @Test
-    fun `a switch, each answer`() = test {
+    fun `each answer to a switch of presets is told apart`() = test {
         val answers = mapOf(
             """"ok":true""" to PresetSwitch.Done,
             """"ok":false,"error":"unsaved"""" to PresetSwitch.HasUnsavedChanges,
@@ -124,7 +124,7 @@ class PresetRepositoryImplTest {
     }
 
     @Test
-    fun `a switch fails after 20 seconds, with a copy after 40, and when the page starts again`() = test {
+    fun `a switch fails after 20 seconds, one that saves a copy after 40, or when the page restarts`() = test {
         val plain = async { repository.use("A") }
         val withCopy = async { repository.use("A", UnsavedChanges.SaveCopy) }
         advanceTimeBy(PresetRepositoryImpl.SWITCH_LIMIT + 1.milliseconds)
@@ -138,7 +138,7 @@ class PresetRepositoryImplTest {
     }
 
     @Test
-    fun `refused by the lease`() = test {
+    fun `a switch or rename refused by the lease is reported as refused`() = test {
         coEvery { client.selectPreset(any(), any(), any()) } returns false
         coEvery { client.renamePreset(any(), any(), any()) } returns false
         assertEquals(PresetSwitch.Refused, repository.use("A"))
@@ -165,7 +165,7 @@ class PresetRepositoryImplTest {
     }
 
     @Test
-    fun `an unclear rename, no answer in 30 seconds and a reload are settled by the server's list, once`() = test {
+    fun `after an unclear rename, the server's list of presets decides, asked for once`() = test {
         val unclear = listOf<TestScope.() -> Unit>(
             { result(""""ok":false,"error":"unsure"""") },
             { advanceTimeBy(PresetRepositoryImpl.RENAME_LIMIT + 1.milliseconds) },
@@ -190,7 +190,7 @@ class PresetRepositoryImplTest {
     }
 
     @Test
-    fun `a preset's rules, and why there are none`() = test {
+    fun `a preset's text rules are read, and each reason they can't be is told apart`() = test {
         coEvery { client.requestPresetRules(any(), any()) } answers { requestId = firstArg(); true }
         val read = async { repository.rules("A") }
         page("presetRules", ""","requestId":"$requestId","ok":true,"rules":[{"scriptName":"Hide"},{"disabled":true}]""")
@@ -206,7 +206,7 @@ class PresetRepositoryImplTest {
     }
 
     @Test
-    fun `turning the rules on or off`() = test {
+    fun `turning a preset's text rules on or off ends as the page says`() = test {
         coEvery { client.setPresetRules(any(), any(), any()) } answers { requestId = firstArg(); true }
         listOf(true, false).forEach { ok ->
             val change = async { repository.setRules("A", on = true) }
@@ -217,7 +217,7 @@ class PresetRepositoryImplTest {
     }
 
     @Test
-    fun `a list that can't be read, or not in 15 seconds, leaves it unknown`() = test {
+    fun `after an unclear rename, a list that can't be read leaves the result unknown`() = test {
         val unreadable = async { repository.rename("A", "B") }
         result(""""ok":false,"error":"unsure"""")
         page("presetNames", ""","requestId":"$requestId","ok":false""")

@@ -72,14 +72,14 @@ class ContinueChatRepositoryImplTest {
     }
 
     @Test
-    fun `the new chat is open`() = answers(""""ok":true,"chatFile":"Mara - 2"""", NewChatResult.Opened("Mara - 2"))
+    fun `a new chat that opened is reported as open`() = answers(""""ok":true,"chatFile":"Mara - 2"""", NewChatResult.Opened("Mara - 2"))
 
     @Test
-    fun `the new chat is saved but not open`() =
+    fun `a new chat that was saved but not opened is reported with its name`() =
         answers(""""ok":false,"error":"notOpened","chatFile":"Mara - 2"""", NewChatResult.NotOpened("Mara - 2"))
 
     @Test
-    fun `a failed save names the copy it left`() =
+    fun `a failed start names the lorebook copy it left behind`() =
         answers(""""ok":false,"error":"saveFailed","copy":"Harbor Part 2"""", NewChatResult.Failed(NewChatFailure.SaveFailed, "Harbor Part 2"))
 
     @Test
@@ -155,7 +155,7 @@ class ContinueChatRepositoryImplTest {
     }
 
     @Test
-    fun `it waits for the page to be ready before it sends`() = scope.runTest {
+    fun `the new chat is asked for only once the page is ready`() = scope.runTest {
         bridge.onPageStarted()
         answer = """"ok":true,"chatFile":"Mara - 2""""
         val start = starting()

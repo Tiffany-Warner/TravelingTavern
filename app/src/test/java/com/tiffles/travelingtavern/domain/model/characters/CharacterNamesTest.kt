@@ -6,12 +6,12 @@ import org.junit.Test
 class CharacterNamesTest {
 
     @Test
-    fun `both names are filled in, in any case and in the old markers`() {
+    fun `the placeholders for both names are filled in, in any case and in the old form`() {
         assertEquals("Mara waves at Kim. Mara! Kim!", "{{char}} waves at {{User}}. <BOT>! <USER>!".withNames("Mara", "Kim"))
     }
 
     @Test
-    fun `without a user name that marker stays`() {
+    fun `the user's placeholder stays when there is no user name`() {
         assertEquals("Mara waves at {{user}}.", "{{char}} waves at {{user}}.".withNames("Mara", null))
     }
 

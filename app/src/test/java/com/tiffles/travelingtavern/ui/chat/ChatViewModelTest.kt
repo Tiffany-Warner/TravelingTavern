@@ -128,7 +128,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `while on screen, the page moving to another character or none covers it and reopens once`() = runTest {
+    fun `when the page moves away from this chat, the chat is covered and opened again once`() = runTest {
         openReadyChat()
         chat.pageChat.value = ownChat
         viewModel.onScreenVisible(true)
@@ -344,7 +344,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `a message SillyTavern never took is back in the field`() = runTest {
+    fun `a message SillyTavern never took goes back into the message box`() = runTest {
         openReadyChat("current")
         val events = collectEvents()
         viewModel.onInputChange("Hello?")
@@ -360,7 +360,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `a new chat that would lose what is new says so`() = runTest {
+    fun `when a new chat would lose unsaved messages, it isn't started and a message says so`() = runTest {
         openReadyChat("current")
         val events = collectEvents()
         chat.newChatResult = ChatActionResult.Unsaved
@@ -369,7 +369,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `a restart that leaves the old chat says so`() = runTest {
+    fun `when a restart couldn't delete the old chat, a message says so`() = runTest {
         openReadyChat("current")
         val events = collectEvents()
         chat.newChatResult = ChatActionResult.OldChatLeft
@@ -630,7 +630,7 @@ class ChatViewModelTest {
     private val currentChat = ChatRef("Tide Pods.png", "current")
 
     @Test
-    fun `a chat opened from a list stays where SillyTavern put it`() = runTest {
+    fun `a chat opened from a list isn't scrolled to an earlier place`() = runTest {
         openReadyChat()
 
         assertEquals(listOf(ChatPlace(currentChat, null)), chat.followed)
@@ -666,7 +666,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `the end of the chat and another chat's place are not gone back to`() = runTest {
+    fun `the page isn't scrolled back to the end of the chat or to a place in another chat`() = runTest {
         openReadyChat()
         viewModel.onScreenVisible(true)
         chat.pageChat.value = ownChat
@@ -681,7 +681,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `after process death the followed chat opens, not the route's`() {
+    fun `after Android closed the app, the chat that was open last opens, not the one from the list`() {
         createViewModel(
             chatFile = "Tide Pods - original",
             saved = mapOf(ChatViewModel.KEY_FOLLOWED_CHAT_FILE to "Tide Pods - branch")
@@ -690,7 +690,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `without a chat file it follows whatever SillyTavern opened`() {
+    fun `without a chat file the screen follows the chat SillyTavern opens`() {
         repository.currentChatFile = "Tide Pods - current"
         createViewModel()
         assertEquals("Tide Pods - current", viewModel.followedChatFile)
@@ -870,7 +870,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `a send while SillyTavern is still finishing a reply keeps the text and says so`() = runTest {
+    fun `Send while SillyTavern is still finishing a reply keeps the text and says so`() = runTest {
         openReadyChat()
         val events = collectEvents()
         chat.sendResult = ChatActionResult.Busy
@@ -885,7 +885,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `a send, Write for me and Start new chat while the chat is still being read say so, and the text stays`() = runTest {
+    fun `Send, Write for me and Start new chat while the chat is still loading say so, and the text stays`() = runTest {
         openReadyChat()
         val events = collectEvents()
         chat.sendResult = ChatActionResult.Loading
@@ -903,7 +903,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `the same in a chat SillyTavern couldn't load`() = runTest {
+    fun `Send and Write for me in a chat that couldn't be loaded say so, and the text stays`() = runTest {
         openReadyChat()
         val events = collectEvents()
         chat.sendResult = ChatActionResult.NotLoaded
@@ -939,7 +939,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `the page going to another chat of this character swaps the text, and a new chat starts empty`() = runTest {
+    fun `switching to another chat of the character swaps the unsent text, and a new chat starts empty`() = runTest {
         openReadyChat(here.chatFile)
         viewModel.onInputChange("Good morn")
         chat.chatChanges.emit(OpenChat(there.characterId, there.chatFile))
@@ -949,7 +949,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `a chat opened without a file name takes its text once the page names it`() = runTest {
+    fun `a chat opened without a file name gets its unsent text once the page names the file`() = runTest {
         unsentTexts.keep(here, "Good morn")
         repository.currentChatFile = null
         openReadyChat()
@@ -982,7 +982,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `Write for me's text from the chat before never lands in the one that waits to open`() = runTest {
+    fun `Write for me's text from the previous chat isn't put into the chat that waits to open`() = runTest {
         unsentTexts.keep(here, "Good morn")
         repository.characters.value = listOf(character("Tide Pods"))
         chat.pageChat.value = OpenChat("Bob.png", "Bob - 1")
@@ -1070,7 +1070,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `Write for me's text for another chat of this character waits there`() = runTest {
+    fun `Write for me's text for another chat of this character is kept for that chat`() = runTest {
         openReadyChat(here.chatFile)
         viewModel.onInputChange("Good morn")
         chat.impersonations.emit(WrittenForMe(there, "I wave back."))
@@ -1389,7 +1389,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `before the voice sheet opens, the page says whether a reply could be asked for`() = runTest {
+    fun `the voice sheet opens only when the page says that a reply could be asked for`() = runTest {
         openSceneChat()
         val events = collectEvents()
         viewModel.onScreenVisible(true)
@@ -1445,7 +1445,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `write for me while a scene reply is starting says it is busy`() = runTest {
+    fun `Write for me while a scene reply is starting says that SillyTavern is busy`() = runTest {
         openSceneChat()
         val events = collectEvents()
         chat.impersonateResult = ChatActionResult.Busy
@@ -1456,7 +1456,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `a scene reply that couldn't start offers no Regenerate and puts no text back`() = runTest {
+    fun `a Scene reply that couldn't start says Try again, without Regenerate or text put back`() = runTest {
         openSceneChat()
         val notices = mutableListOf<ReplyNotStartedNotice>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.replyNotStarted.collect { notices += it } }
@@ -1469,7 +1469,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `a voice note whose reply couldn't start offers Regenerate, and keeps the typed text`() = runTest {
+    fun `a voice note whose reply couldn't start offers Regenerate, and the typed text stays`() = runTest {
         openReadyChat()
         val notices = mutableListOf<ReplyNotStartedNotice>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.replyNotStarted.collect { notices += it } }
@@ -1549,7 +1549,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `Write for me's text goes after what is typed, also what was typed while it was written`() = runTest {
+    fun `Write for me adds its text after what is typed, even what was typed meanwhile`() = runTest {
         openReadyChat(here.chatFile)
         viewModel.onInputChange("Good")
 
@@ -1597,7 +1597,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `connect asks the repository`() = runTest {
+    fun `Connect asks SillyTavern to connect`() = runTest {
         openReadyChat()
 
         viewModel.onConnectModel()
@@ -1646,7 +1646,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `a notice while the screen isn't collecting is dropped and the text stays out`() = runTest {
+    fun `when nobody sees the notice that a reply didn't start, the text isn't put back`() = runTest {
         openReadyChat()
         viewModel.onInputChange("Good morning!")
         viewModel.onSend()
@@ -1670,7 +1670,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `a notice outside any generation doesn't keep a later send alive`() = runTest {
+    fun `after a notice without a message, a reply that came still counts as the end of the next message`() = runTest {
         openReadyChat()
         assertEquals(ReplyNotStartedNotice.TryAgain, noticeShown())
         viewModel.onInputChange("Good morning!")
@@ -1803,7 +1803,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `switching chats forgets the send`() = runTest {
+    fun `after switching chats, a notice no longer offers to send the earlier message again`() = runTest {
         openReadyChat(chatFile = "Tide Pods - 1")
         viewModel.onInputChange("Good morning!")
         viewModel.onSend()

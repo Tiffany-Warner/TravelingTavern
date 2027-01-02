@@ -15,7 +15,7 @@ class DraftAnswerTest {
     private fun texts(answer: String, asked: Collection<DraftPart> = all) = (read(answer, asked) as DraftAnswer.Parts).texts.map { it.part to it.text }
 
     @Test
-    fun `all parts are read, with names put back`() {
+    fun `an answer is split into its parts, with the placeholders for names put back`() {
         val answer = "Sure!\n\n## Name\nWren\n\n## Description\n[CHAR] bakes.\n\nAt night.\n\n## First message\nHi [USER].\n## Scenario\nA shop.\r\n" +
             "## Example chats\n<START>\n[USER]: Open?\n[CHAR]: Yes.\n<START>\n[USER]: Bye.\n[CHAR]: Bye.\n## Other greeting\nRain.\n## Other greeting\nSnow."
         val parts = read(answer) as DraftAnswer.Parts
@@ -35,12 +35,12 @@ class DraftAnswerTest {
     }
 
     @Test
-    fun `parts in another order are shown in the form's`() {
+    fun `the parts show in the form's order, whatever their order in the answer`() {
         assertEquals(listOf(DraftPart.Description to "D", DraftPart.Scenario to "S"), texts("## Scenario\nS\n## Description\nD"))
     }
 
     @Test
-    fun `a heading is a line that holds only the name, however it is marked`() {
+    fun `a heading is recognized in any style when its line holds only the part's name`() {
         listOf("**Description:**", "DESCRIPTION", "### Description ###", "== description ==", "  **Description**: ", "Description:").forEach {
             assertEquals(it, listOf(DraftPart.Description to "D"), texts("$it\nD"))
         }
@@ -54,17 +54,17 @@ class DraftAnswerTest {
     }
 
     @Test
-    fun `a part that comes twice counts once, the first with text`() {
+    fun `when a part comes twice, the first one with text is used`() {
         assertEquals(listOf(DraftPart.Scenario to "One"), texts("## Scenario\n\n## Scenario\nOne\n## Scenario\nTwo"))
     }
 
     @Test
-    fun `an unknown heading stays in the text above it`() {
+    fun `a heading the app doesn't know stays in the text above it`() {
         assertEquals(listOf(DraftPart.Description to "D\n## Looks\nTall."), texts("## Description\nD\n## Looks\nTall."))
     }
 
     @Test
-    fun `a part nobody asked for is dropped, and one that didn't come is missing`() {
+    fun `a part that wasn't asked for is dropped, and one that didn't come is listed as missing`() {
         val parts = read("## Description\nD\n## Scenario\nS\n## First message\n ", listOf(DraftPart.Description, DraftPart.FirstMessage, DraftPart.Name))
             as DraftAnswer.Parts
         assertEquals(listOf(DraftPart.Description), parts.texts.map { it.part })
@@ -72,20 +72,20 @@ class DraftAnswerTest {
     }
 
     @Test
-    fun `one part asked for and no heading is that part`() {
+    fun `an answer without headings is taken as the one part that was asked for`() {
         assertEquals(listOf(DraftPart.Scenario to "A shop at {{char}}'s."), texts("A shop at [CHAR]'s.", listOf(DraftPart.Scenario)))
         assertEquals(listOf(DraftPart.Scenario to "A shop."), texts("A shop.", listOf(DraftPart.Name, DraftPart.Scenario)))
     }
 
     @Test
-    fun `an answer without headings to several parts is shown as it is`() {
+    fun `an answer without headings to several parts is kept as one text`() {
         assertEquals(DraftAnswer.Unsplit("{{char}} bakes."), read("[CHAR] bakes."))
         // It is something else than what was asked for, but it was paid for.
         assertEquals(DraftAnswer.Unsplit("## Description\nD"), read("## Description\nD", listOf(DraftPart.Scenario)))
     }
 
     @Test
-    fun `thinking is removed`() {
+    fun `the AI's thinking is removed from the answer`() {
         assertEquals(listOf(DraftPart.Scenario to "S"), texts("<think>\n## Scenario\nno\n</think>\n## Scenario\nS"))
         assertEquals(listOf(DraftPart.Scenario to "S"), texts("no start\n</think>\n## Scenario\nS"))
         assertEquals(DraftAnswer.Empty(onlyThinking = true), read("<think>hmm</think>\n "))
@@ -93,10 +93,10 @@ class DraftAnswerTest {
     }
 
     @Test
-    fun `nothing is empty`() = assertEquals(DraftAnswer.Empty(onlyThinking = false), read(" \n"))
+    fun `an answer without any text counts as empty`() = assertEquals(DraftAnswer.Empty(onlyThinking = false), read(" \n"))
 
     @Test
-    fun `cut off marks the last part that arrived, not a missing one`() {
+    fun `when the answer was cut off, the last part in it is marked as cut off`() {
         val parts = read("## Scenario\nS\n## Description\nD and th", listOf(DraftPart.Description, DraftPart.FirstMessage, DraftPart.Scenario), cutOff = true)
             as DraftAnswer.Parts
         assertEquals(listOf(DraftPart.Description to true, DraftPart.Scenario to false), parts.texts.map { it.part to it.isCutOff })
@@ -104,19 +104,19 @@ class DraftAnswerTest {
     }
 
     @Test
-    fun `a name is one line without decoration, and never a stand-in`() {
+    fun `a name is cleaned to one line, and a placeholder isn't accepted as a name`() {
         assertEquals(listOf(DraftPart.Name to "Wren Hale", DraftPart.Scenario to "S"), texts("## Name\n**\"Wren Hale\"**\nIt means bird.\n## Scenario\nS", listOf(DraftPart.Name, DraftPart.Scenario)))
         assertEquals(listOf(DraftPart.Scenario), texts("## Name\n[CHAR]\n## Scenario\nS").map { it.first })
     }
 
     @Test
-    fun `a part written under the name without its heading isn't lost`() {
+    fun `when text follows the name without a heading, the whole answer is kept as one text`() {
         val answer = "## Name\nWren\n\nShe bakes at night.\n## Scenario\nS"
         assertEquals(DraftAnswer.Unsplit(answer), read(answer, listOf(DraftPart.Name, DraftPart.Description, DraftPart.Scenario)))
     }
 
     @Test
-    fun `texts go in the form - added or in place of what is there`() {
+    fun `drafted texts replace what is in the form or are added to it, depending on the part`() {
         val card = CharacterCard(name = "Mine", description = "Old", exampleChats = listOf("One"), otherGreetings = listOf("Rain."))
         val drafts = listOf(
             DraftedText(DraftPart.Name, "Theirs"), DraftedText(DraftPart.Description, "New"),
@@ -129,7 +129,7 @@ class DraftAnswerTest {
     }
 
     @Test
-    fun `an answer near its limit was cut off when the service doesn't say`() {
+    fun `an answer close to the length limit counts as cut off when the service doesn't say`() {
         assertTrue(DraftLength.isCutOff(saysCutOff = null, tokens = 2850, length = 3000))
         assertFalse(DraftLength.isCutOff(saysCutOff = null, tokens = 2820, length = 3000))
         assertFalse(DraftLength.isCutOff(saysCutOff = null, tokens = null, length = 3000))

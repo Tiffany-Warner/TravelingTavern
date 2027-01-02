@@ -97,7 +97,7 @@ class AppPromptEditorViewModelTest {
     }
 
     @Test
-    fun `a save answered with newer leaves the text without Save or Reset`() {
+    fun `when saving finds prompts from a newer app version, the text stays and Save and Reset go`() {
         val viewModel = editor()
         viewModel.updateText("New")
         prompts.promptResult = AppPromptChange.Newer
@@ -183,7 +183,7 @@ class AppPromptEditorViewModelTest {
     }
 
     @Test
-    fun `a change of only How often follows a text changed elsewhere, and a reset with nothing left closes its dialog`() = runTest {
+    fun `a change of How often alone keeps following a text that was edited elsewhere`() = runTest {
         prompts.saved = Result.success(appPrompts(editedPrompt))
         val viewModel = editor()
         viewModel.updateHowOften(HowOften.EveryReply)
@@ -199,7 +199,7 @@ class AppPromptEditorViewModelTest {
     }
 
     @Test
-    fun `a time prompt has no How often, is saved and reset as its own, and its draft comes back`() {
+    fun `a time prompt has no How often, and is saved, reset and restored on its own`() {
         handle = SavedStateHandle(mapOf(Routes.FullScreen.AppPrompt.ARG_KIND to AppPromptKind.TimeAway.name))
         prompts.saved = Result.success(timePrompts(AppPrompt(AppPromptKind.TimeAway, "Mine", "Away text", isEdited = true)))
         val first = editor()

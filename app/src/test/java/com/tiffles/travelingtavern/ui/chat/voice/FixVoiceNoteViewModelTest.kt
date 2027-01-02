@@ -65,7 +65,7 @@ class FixVoiceNoteViewModelTest {
     private val FixVoiceNoteViewModel.fixing get() = uiState.value as FixingText
 
     @Test
-    fun `the new recording never starts in the background or in another chat`() {
+    fun `recording again starts only in the chat it was asked for, with the app on screen`() {
         assertTrue(mayRecordNow(Lifecycle.State.STARTED, "Theo - 1", "Theo - 1"))
         assertFalse(mayRecordNow(Lifecycle.State.CREATED, "Theo - 1", "Theo - 1"))
         assertFalse(mayRecordNow(Lifecycle.State.RESUMED, "Theo - 2", "Theo - 1"))
@@ -73,7 +73,7 @@ class FixVoiceNoteViewModelTest {
     }
 
     @Test
-    fun `only taps in this chat's screen count`() = runTest(dispatcher) {
+    fun `only taps on a voice note in this chat open the sheet`() = runTest(dispatcher) {
         val seen = mutableListOf<OwnVoiceNoteTap>()
         val vm = viewModel()
         backgroundScope.launch(dispatcher) { vm.taps.collect { seen += it } }
@@ -83,7 +83,7 @@ class FixVoiceNoteViewModelTest {
     }
 
     @Test
-    fun `nothing can be saved while the text is the same or empty`() = runTest(dispatcher) {
+    fun `a voice note's text can't be saved while it is unchanged or empty`() = runTest(dispatcher) {
         val vm = fixing()
         assertEquals(note.text, vm.fixing.text)
         listOf(note.text, " ${note.text} ", "", "  ").forEach {
@@ -116,7 +116,7 @@ class FixVoiceNoteViewModelTest {
     }
 
     @Test
-    fun `an older voice note never gets a new reply, and Only save the text asks for none`() = runTest(dispatcher) {
+    fun `an older voice note can only have its text saved, never a new reply`() = runTest(dispatcher) {
         val older = note.copy(isLatest = false)
         val vm = fixing(older)
         vm.onTextChange("I made it home.")
@@ -129,7 +129,7 @@ class FixVoiceNoteViewModelTest {
     }
 
     @Test
-    fun `a text that wasn't saved stays in the sheet, with why`() = runTest(dispatcher) {
+    fun `a text that couldn't be saved stays in the sheet with the reason`() = runTest(dispatcher) {
         val vm = fixing()
         vm.onTextChange("I made it home.")
         val problems = listOf(
@@ -149,7 +149,7 @@ class FixVoiceNoteViewModelTest {
     }
 
     @Test
-    fun `saved without a reply closes the sheet and says so`() = runTest(dispatcher) {
+    fun `when the text was saved but no reply came, the sheet closes and a message says so`() = runTest(dispatcher) {
         val vm = fixing()
         vm.onTextChange("I made it home.")
         notes.change = OwnVoiceNoteChange.NoReply
@@ -159,7 +159,7 @@ class FixVoiceNoteViewModelTest {
     }
 
     @Test
-    fun `a sheet closed while it saves still says when that failed, and leaves a new one alone`() = runTest(dispatcher) {
+    fun `a failed save is reported after its sheet was closed, without touching a newly opened sheet`() = runTest(dispatcher) {
         val vm = fixing()
         vm.onTextChange("I made it home.")
         notes.changeGate = CompletableDeferred()
@@ -219,7 +219,7 @@ class FixVoiceNoteViewModelTest {
     }
 
     @Test
-    fun `the microphone allowed goes on with the delete, but not for a question that is gone`() = runTest(dispatcher) {
+    fun `allowing the microphone continues with Record again, unless its question is gone`() = runTest(dispatcher) {
         val vm = recordingAgain()
         vm.deleteAndRecord(mayRecord = false)
         vm.onMicrophoneAnswer(isGranted = true)
@@ -229,7 +229,7 @@ class FixVoiceNoteViewModelTest {
     }
 
     @Test
-    fun `a connection that isn't known yet holds it up for a moment only`() = runTest(dispatcher) {
+    fun `Record again waits up to 2 seconds to learn whether a model is connected`() = runTest(dispatcher) {
         connections.connection.value = null
         recordingAgain().deleteAndRecord(mayRecord = true)
         assertTrue(notes.deleted.isEmpty())
@@ -238,7 +238,7 @@ class FixVoiceNoteViewModelTest {
     }
 
     @Test
-    fun `with something in the recording bar Record again only says so`() = runTest(dispatcher) {
+    fun `Record again is refused while the recording bar is in use, but Fix the text isn't`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.onTap(OwnVoiceNoteTap.RecordAgain(note), isBarInUse = true)
         assertEquals(Closed, vm.state)
@@ -248,7 +248,7 @@ class FixVoiceNoteViewModelTest {
     }
 
     @Test
-    fun `another chat closes what is open, the same one read again doesn't`() = runTest(dispatcher) {
+    fun `the sheet closes when another chat opens, not when the same chat is read again`() = runTest(dispatcher) {
         val vm = fixing()
         chats.chatChanges.emit(OpenChat(note.chat.characterId, null))
         chats.chatChanges.emit(OpenChat(note.chat.characterId, note.chat.chatFile))

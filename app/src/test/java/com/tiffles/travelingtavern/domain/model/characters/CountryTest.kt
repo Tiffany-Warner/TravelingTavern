@@ -22,5 +22,5 @@ class CountryTest {
     }
 
     @Test
-    fun `no cities, no countries`() = assertEquals(emptyList<Country>(), citiesByCountry(emptyList()))
+    fun `an empty list of cities gives no countries`() = assertEquals(emptyList<Country>(), citiesByCountry(emptyList()))
 }

@@ -77,7 +77,7 @@ class VisualNovelRepositoryImplTest {
     }
 
     @Test
-    fun `at first it is off, with Boxes in Half screen, also after a failed read and with unknown values`() = runTest {
+    fun `without readable settings the mode is off, with Boxes in Half screen`() = runTest {
         val unknown = FakeDataStore()
         unknown.updateData {
             it.toMutablePreferences().apply {

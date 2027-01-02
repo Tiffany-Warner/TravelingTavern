@@ -72,7 +72,7 @@ class ChatDisplayRepositoryImplTest {
     }
 
     @Test
-    fun `nothing saved, an unknown value and a failed read are Standard`() = runTest {
+    fun `without a saved or readable choice the text size is Standard`() = runTest {
         listOf(FakeDataStore(), FakeDataStore(saved = "Gigantic"), FakeDataStore(saved = "Large").apply { failReads = true })
             .forEach { assertEquals(MessageTextSize.Standard, started(it).textSize.value) }
     }

@@ -137,7 +137,7 @@ class PersonasViewModelTest {
     }
 
     @Test
-    fun `one action at a time`() = runTest(dispatcher) {
+    fun `a second action waits until the first one is done`() = runTest(dispatcher) {
         repository.personas.value = listOf(mira, rowan)
         repository.actionGate = CompletableDeferred()
         val vm = viewModel(inChat = false)

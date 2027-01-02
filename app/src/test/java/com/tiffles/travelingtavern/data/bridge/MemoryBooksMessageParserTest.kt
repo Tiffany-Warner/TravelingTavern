@@ -8,7 +8,7 @@ import org.junit.Test
 class MemoryBooksMessageParserTest {
 
     @Test
-    fun `a memory preview with every field`() {
+    fun `a memory preview is read with every field`() {
         val raw = """{"v":1,"type":"memoryPreview","id":3,"title":"The keeper","content":"Mara met the keeper.",""" +
             """"keywords":["lighthouse","keeper"],"titleLocked":false,"scene":{"start":120,"end":160,"count":41,"profile":"Main"},""" +
             """"chat":{"characterId":"Mara.png","chatFile":"Mara - 1","name":"Mara"}}"""
@@ -39,7 +39,7 @@ class MemoryBooksMessageParserTest {
     }
 
     @Test
-    fun `a locked title and a scene the page could only half read`() {
+    fun `a locked title and an incomplete scene are read`() {
         val raw = """{"v":1,"type":"memoryPreview","id":2,"title":"Assess (STMB SidePrompt)","content":"C","titleLocked":true,""" +
             """"trackerName":"Assess","scene":{"start":70},"chat":{"characterId":"Mara.png","chatFile":"Mara - 1","name":"Mara"}}"""
 
@@ -95,7 +95,7 @@ class MemoryBooksMessageParserTest {
     }
 
     @Test
-    fun `closed and the answer`() {
+    fun `a closed preview and the answer to a preview are read`() {
         assertEquals(BridgeMessage.MemoryPreviewClosed(4), BridgeMessageParser.parse("""{"v":1,"type":"memoryPreviewClosed","id":4}"""))
         assertEquals(
             BridgeMessage.MemoryPreviewResult("mb1", ok = false, error = "gone"),
@@ -135,7 +135,7 @@ class MemoryBooksMessageParserTest {
     }
 
     @Test
-    fun `a memory job result`() {
+    fun `the answer to a memory job's button is read`() {
         assertEquals(
             BridgeMessage.MemoryJobResult(requestId = "mbj1", ok = false, error = "gone"),
             BridgeMessageParser.parse("""{"v":1,"type":"memoryJobResult","requestId":"mbj1","ok":false,"error":"gone"}""")
@@ -143,13 +143,13 @@ class MemoryBooksMessageParserTest {
     }
 
     @Test
-    fun `a memory command that is over`() {
+    fun `a memory command that is over is read, and dropped without its request id`() {
         assertEquals(BridgeMessage.MemoryCommandOver("mbm1"), BridgeMessageParser.parse("""{"v":1,"type":"memoryCommandOver","requestId":"mbm1"}"""))
         assertNull(BridgeMessageParser.parse("""{"v":1,"type":"memoryCommandOver"}"""))
     }
 
     @Test
-    fun `a memory book answer with entries, and the state and change messages`() {
+    fun `a memory book is read with its entries, and so are its state and change messages`() {
         val raw = """{"v":1,"type":"memoryBook","requestId":"mbb1","ok":true,"book":"Harbor","chatLorebook":"City","manual":true,"boundary":29,""" +
             """"messageCount":32,"processing":false,"previews":true,"overlapAllowed":false,"profile":"Main",""" +
             """"entries":[{"uid":3,"title":"004 - Sea","keys":["sea"],"content":"C","disabled":false,"kind":"memory","start":14,"end":15,"chatId":"Mara - 1"}]}"""
@@ -164,7 +164,7 @@ class MemoryBooksMessageParserTest {
     }
 
     @Test
-    fun `a memory book error answer takes the defaults`() {
+    fun `a memory book that couldn't be read has its error and default values`() {
         assertEquals(
             BridgeMessage.MemoryBook(requestId = "mbb2", ok = false, error = "notOpen"),
             BridgeMessageParser.parse("""{"v":1,"type":"memoryBook","requestId":"mbb2","ok":false,"error":"notOpen"}""")
@@ -172,14 +172,14 @@ class MemoryBooksMessageParserTest {
     }
 
     @Test
-    fun `a picked message, and one without a whole-number id is malformed`() {
+    fun `a picked message is read, and dropped without a whole number as its id`() {
         assertEquals(BridgeMessage.MessagePicked(12), BridgeMessageParser.parse("""{"v":1,"type":"messagePicked","id":12}"""))
         assertNull(BridgeMessageParser.parse("""{"v":1,"type":"messagePicked"}"""))
         assertNull(BridgeMessageParser.parse("""{"v":1,"type":"messagePicked","id":"x"}"""))
     }
 
     @Test
-    fun `chat display answers, and one without its request id is malformed`() {
+    fun `chat display answers are read, and dropped without their request id`() {
         assertEquals(
             BridgeMessage.ChatDisplay("d1", ok = true, line = true, jumpButton = false, clipButton = true),
             BridgeMessageParser.parse("""{"v":1,"type":"chatDisplay","requestId":"d1","ok":true,"line":true,"jumpButton":false,"clipButton":true}""")
@@ -189,7 +189,7 @@ class MemoryBooksMessageParserTest {
     }
 
     @Test
-    fun `summary messages and a waiting pop-up, with their defaults`() {
+    fun `summary messages and a waiting pop-up are read, with default values for missing fields`() {
         assertEquals(
             BridgeMessage.SummarySources(
                 requestId = "r", ok = true, checked = true, book = "Harbor",

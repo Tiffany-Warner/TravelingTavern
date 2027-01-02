@@ -22,7 +22,7 @@ class BridgeScriptTest {
     }
 
     @Test
-    fun `call without arguments`() {
+    fun `a call without arguments has empty parentheses`() {
         assertEquals(
             "window.__ttBridge && window.__ttBridge.requestCharacters();",
             BridgeScript.call("requestCharacters")
@@ -30,7 +30,7 @@ class BridgeScriptTest {
     }
 
     @Test
-    fun `plain id is a quoted string literal`() {
+    fun `a plain id is written as a quoted text`() {
         assertEquals("$prefix\"Bob.png\");", BridgeScript.call("selectCharacter", JsonPrimitive("Bob.png")))
     }
 
@@ -162,7 +162,7 @@ class BridgeScriptTest {
     }
 
     @Test
-    fun `CharacterInput never shows the text or the picture in toString`() {
+    fun `a character's text and picture never show in toString`() {
         val text = CharacterInput(mapOf("name" to "secret words", "notes" to "more words"), "data:image/jpeg;base64,AA==").toString()
 
         assertFalse(text, "secret" in text || "more" in text || "base64" in text)
@@ -202,7 +202,7 @@ class BridgeScriptTest {
     }
 
     @Test
-    fun `ApiConnectInput never shows the key in toString`() {
+    fun `an API key never shows in toString`() {
         assertFalse(ApiConnectInput("openai", "openrouter", null, "sk-secret", null, null).toString().contains("sk-secret"))
     }
 

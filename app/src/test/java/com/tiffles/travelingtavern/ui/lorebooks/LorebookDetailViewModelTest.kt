@@ -357,7 +357,7 @@ class LorebookDetailViewModelTest {
     }
 
     @Test
-    fun `no picture shows no cover`() = runTest {
+    fun `a lorebook without a picture shows no cover`() = runTest {
         val state = collected(viewModel()).success
 
         assertEquals(null, state.coverUrl)
@@ -441,7 +441,7 @@ class LorebookDetailViewModelTest {
     }
 
     @Test
-    fun `removing saves no picture`() = runTest {
+    fun `removing the picture saves that the lorebook has none`() = runTest {
         val vm = collected(viewModel())
 
         vm.removePicture()

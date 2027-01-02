@@ -22,7 +22,7 @@ class ProfileRulesTest {
     }
 
     @Test
-    fun `a new name drops what Memory Books doesn't allow and counts up while taken`() {
+    fun `a new profile's name drops characters that Memory Books doesn't allow, and gets a number when taken`() {
         assertEquals("New profile", ProfileRules.newName("New profile", profiles))
         assertEquals("Main (2)", ProfileRules.newName("Main", profiles))
         assertEquals("Mainstay", ProfileRules.newName(" Main<st>ay? ", profiles))

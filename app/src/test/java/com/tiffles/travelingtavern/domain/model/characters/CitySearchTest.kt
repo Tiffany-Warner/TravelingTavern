@@ -11,7 +11,7 @@ class CitySearchTest {
     private fun names(query: String) = search.find(query)?.map { it.name }
 
     @Test
-    fun `finds the start of any word, without capitals and accents`() {
+    fun `a city is found by the start of any of its words, without regard to capitals and accents`() {
         assertEquals(listOf("São Paulo"), names("sao"))
         assertEquals(listOf("São Paulo"), names("PÃU"))
         assertEquals(listOf("New York"), names("york"))
@@ -22,7 +22,7 @@ class CitySearchTest {
     }
 
     @Test
-    fun `finds countries, and a city with its country, in the list's order`() {
+    fun `a country finds all its cities, and city plus country finds that city`() {
         assertEquals(listOf("Adelaide", "Sydney", "Vienna"), names("austr"))
         assertEquals(listOf("Osaka", "Tokyo"), names("japan"))
         assertEquals(listOf("Osaka"), names("Osaka, Japan"))
@@ -53,7 +53,7 @@ class CitySearchTest {
     private fun abroad(query: String) = abroad.find(query)?.map { it.name }
 
     @Test
-    fun `finds a country by its short and other names, in any language`() {
+    fun `a country is also found by its short names, such as US and UK`() {
         listOf("US", "usa", "Usa", "u.s.", "U.S", "U.S.A.", "America", "amer", "United States of America", "york usa").forEach {
             assertEquals(it, listOf("Nueva York"), abroad(it))
         }
@@ -67,7 +67,7 @@ class CitySearchTest {
     }
 
     @Test
-    fun `England, Scotland and Wales find their own cities`() {
+    fun `England, Scotland and Wales each find only their own cities`() {
         assertEquals(listOf("Londres", "Manchester"), abroad("England"))
         assertEquals(listOf("Edinburgh", "Glasgow"), abroad("scotland"))
         assertEquals(listOf("Cardiff"), abroad("Wales"))
@@ -75,7 +75,7 @@ class CitySearchTest {
     }
 
     @Test
-    fun `another name's first letters find nothing, so a city search stays as it was`() {
+    fun `the first letters of a country's other name find nothing extra`() {
         assertEquals(listOf("Ámsterdam"), abroad("am"))
         assertEquals(listOf("Edinburgh"), abroad("ed"))
         listOf("en", "bri", "gre").forEach { assertEquals(it, emptyList<String>(), abroad(it)) }
@@ -84,7 +84,7 @@ class CitySearchTest {
     }
 
     @Test
-    fun `nothing found is not the same as nothing to look for`() {
+    fun `a search without a match gives an empty list, and an empty search gives none`() {
         assertEquals(emptyList<String>(), names("Riverdale"))
         listOf("", "  ", "?", "'").forEach { assertNull(names(it)) }
     }

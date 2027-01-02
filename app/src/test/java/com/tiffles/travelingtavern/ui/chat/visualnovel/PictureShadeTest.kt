@@ -59,13 +59,13 @@ class PictureShadeTest {
     }
 
     @Test
-    fun `in Half screen the face stays clear, in Full screen it is dimmed`() {
+    fun `the face isn't dimmed in Half screen, and is in Full screen while scrolled up`() {
         assertEquals(0.0, alphaAt(180f, pictureShade(MessageLook.Boxes, TextRoom.HalfScreen, closed)), 0.0)
         assertTrue(alphaAt(180f, pictureShade(MessageLook.Boxes, TextRoom.FullScreen, closed)) > 0.6)
     }
 
     @Test
-    fun `at rest Full screen looks as Half screen, and on the way there each point is between both`() {
+    fun `Full screen starts with the same shade as Half screen and darkens gradually while scrolling up`() {
         MessageLook.entries.forEach { look ->
             val half = pictureShade(look, TextRoom.HalfScreen, closed)
             val full = pictureShade(look, TextRoom.FullScreen, closed)
@@ -80,7 +80,7 @@ class PictureShadeTest {
     }
 
     @Test
-    fun `while typing every look leaves the face free, and text can be read on a white picture`() {
+    fun `while typing, the face isn't dimmed and text on a white picture stays readable`() {
         val top = typingTextTop(open)
         assertEquals(915 * 0.22f, top, 0.01f)
         looks.forEach { (look, room) ->
@@ -99,7 +99,7 @@ class PictureShadeTest {
     }
 
     @Test
-    fun `the smaller picture ends its face above the messages`() {
+    fun `while typing, the picture shrinks so that the face ends above the messages`() {
         listOf(24f, 40f, 52f).forEach { bar ->
             val scale = typingScale(bar, 618f, 201f)
             assertTrue("$bar: $scale", scale in 0.4f..0.7f)
@@ -112,27 +112,27 @@ class PictureShadeTest {
     }
 
     @Test
-    fun `messages above a high keyboard keep some room, never behind the top bar`() {
+    fun `while typing, messages keep some room above a tall keyboard and stay below the top bar`() {
         assertEquals(180f, typingTextTop(open.copy(inputTop = 300f)), 0.01f)
         assertEquals(88f, typingTextTop(open.copy(inputTop = 150f)), 0.01f)
     }
 
     @Test
-    fun `where the picture ends the background is solid`() {
+    fun `below the end of the picture the shade is solid`() {
         looks.forEach { (look, room) ->
             listOf(618f, 700f, 915f).forEach { assertEquals(1.0, alphaAt(it, pictureShade(look, room, closed)), 0.0) }
         }
     }
 
     @Test
-    fun `messages begin at 35 percent, higher only when the keyboard needs the room, never behind the top bar`() {
+    fun `messages begin at 35 percent of the height, higher when the keyboard needs the room`() {
         assertEquals(915 * 0.35f, textTop(closed), 0.01f)
         assertEquals(280f, textTop(open), 0.01f)
         assertEquals(88f, textTop(closed.copy(inputTop = 300f)), 0.01f)
     }
 
     @Test
-    fun `the stops go down the screen without a gap`() {
+    fun `the shade runs from the top to the bottom of the screen without gaps`() {
         looks.forEach { (look, room) ->
             val stops = pictureShade(look, room, open)
             assertEquals(0f, stops.first().y)
@@ -155,7 +155,7 @@ class PictureShadeTest {
     }
 
     @Test
-    fun `a bright background gets darker until light text is readable on it, a dark one stays as it is`() {
+    fun `a bright background is darkened until light text is readable, and a dark one stays as it is`() {
         listOf(0f, 0.3f, 0.42f, 0.5f).forEach { assertEquals(0.45f, backgroundDim(it), 0.001f) }
         listOf(0.7f, 0.85f, 1f).forEach { brightness ->
             val dim = backgroundDim(brightness)
@@ -171,7 +171,7 @@ class PictureShadeTest {
     }
 
     @Test
-    fun `a keyboard that leaves no room keeps the background's shade in the screen`() {
+    fun `the background's shade stays inside the screen when the keyboard leaves no room`() {
         val stops = backgroundShade(height = 400f, barBottom = 88f, inputTop = -20f, dp = 1f, dim = backgroundDim(1f))
         assertTrue(stops.all { it.y in 0f..400f })
         assertEquals(0.86f, stops.last().alpha, 0.001f)

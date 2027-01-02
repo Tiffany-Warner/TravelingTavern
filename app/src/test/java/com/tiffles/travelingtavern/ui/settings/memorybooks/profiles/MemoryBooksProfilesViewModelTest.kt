@@ -50,7 +50,7 @@ class MemoryBooksProfilesViewModelTest {
     }
 
     @Test
-    fun `the menu follows Memory Books' rules`() = runTest(dispatcher) {
+    fun `each profile offers only the actions Memory Books allows for it`() = runTest(dispatcher) {
         val vm = viewModel()
         advanceUntilIdle()
         val (builtin, main, manual) = vm.ready().setup.profiles
@@ -109,7 +109,7 @@ class MemoryBooksProfilesViewModelTest {
     }
 
     @Test
-    fun `Memory Books off`() = runTest(dispatcher) {
+    fun `the Profiles page says so when Memory Books is turned off`() = runTest(dispatcher) {
         val vm = viewModel()
         memoryBooks.available.value = false
         advanceUntilIdle()
@@ -157,7 +157,7 @@ class MemoryBooksProfilesViewModelTest {
     }
 
     @Test
-    fun `a profile without a key offers nothing`() {
+    fun `a profile that has no id in Memory Books offers no actions`() {
         val setup = com.tiffles.travelingtavern.domain.fakeSetup()
         assertEquals(emptyList<ProfileAction>(), profileActions(setup.profiles[2].copy(key = ""), setup))
     }

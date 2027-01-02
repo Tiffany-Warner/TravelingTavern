@@ -72,7 +72,7 @@ class PictureRepositoryImplTest {
     )
 
     @Test
-    fun `the settings are what the page says, without services the app doesn't know`() {
+    fun `the picture settings come from the page, without services this version of the app doesn't know`() {
         assertNull(repository.settings.value)
         report("$fastJson,${fastJson.replace("openrouter", "later").replace("\"a\"", "\"b\"")}")
         assertEquals(PictureSettings(profiles = listOf(fast), defaultId = "a", keys = setOf(PictureService.Google)), repository.settings.value)
@@ -85,13 +85,13 @@ class PictureRepositoryImplTest {
     }
 
     @Test
-    fun `a profile goes to the page as it came`() {
+    fun `a saved profile is sent to the page with the same fields it came with`() {
         val dto = Json.encodeToString(BridgeMessage.PictureSettings.Profile.serializer(), fast.toDto())
         assertEquals(Json.parseToJsonElement(fastJson), Json.parseToJsonElement(dto))
     }
 
     @Test
-    fun `Looks, who can describe, and full SillyTavern's setup, there and back`() {
+    fun `Looks, describers and full SillyTavern's own setup are read, and sent back the same way`() {
         page(
             "pictureSettings",
             """"isSupported":true,"profiles":[{"id":"f","name":"Full","service":"sillytavern","model":"","modelName":"","takesPortrait":false,""" +
@@ -120,7 +120,7 @@ class PictureRepositoryImplTest {
     }
 
     @Test
-    fun `a save ends as the page says, or fails when it doesn't answer`() = runTest(UnconfinedTestDispatcher()) {
+    fun `a save ends as the page says, or fails without an answer`() = runTest(UnconfinedTestDispatcher()) {
         report("", defaultId = "")
         val ends = mapOf(
             """"ok":true""" to PictureChange.Saved,
@@ -153,7 +153,7 @@ class PictureRepositoryImplTest {
     }
 
     @Test
-    fun `the models, once each, or a failure`() = runTest(UnconfinedTestDispatcher()) {
+    fun `a service's models are read without repeats, or the read fails`() = runTest(UnconfinedTestDispatcher()) {
         val models = async { repository.loadModels(PictureService.OpenRouter) }
         coVerify(exactly = 0) { client.requestPictureModels(any(), any()) }
         bridge.onRawMessage("""{"v":1,"type":"ready"}""")
@@ -169,7 +169,7 @@ class PictureRepositoryImplTest {
     }
 
     @Test
-    fun `no key, name, style or model in the log or in a message's text`() = runTest(UnconfinedTestDispatcher()) {
+    fun `keys, names, styles and models never show in the log or in a message's text`() = runTest(UnconfinedTestDispatcher()) {
         report(fastJson)
         val change = async { repository.save(fast, "made-up") }
         page("pictureSettingsResult", """"requestId":"$requestId","ok":false,"error":"failed"""")
