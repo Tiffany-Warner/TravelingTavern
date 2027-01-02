@@ -22,17 +22,17 @@ async function read(pieces, status) {
     return plain(await request.readAnswer(answer(pieces, status), '/chat'));
 }
 
-test('names and Looks are filled in, and a line for Looks goes while they are empty', () => {
+test('the names and Looks are filled in, and without Looks their line is left out', () => {
     const prompt = '{{char}} for {{user}}\n\nLooks: {{looks}}\n\nNow: {{moment}}';
     assert.equal(request.filledIn(prompt, { char: 'Kai', user: 'Sam', looks: 'tall', moment: 'reads' }), 'Kai for Sam\n\nLooks: tall\n\nNow: reads');
     assert.equal(request.filledIn(prompt, { char: 'Kai', user: 'Sam', looks: '', moment: 'reads' }), 'Kai for Sam\n\nNow: reads');
 });
 
-test('a prompt that the user wrote without a place for the moment still gets it', () => {
+test("a prompt of the user's without a place for the moment still gets the moment", () => {
     assert.equal(request.filledIn('Draw this.', { looks: '', moment: 'Kai reads' }), 'Draw this.\n\nKai reads');
 });
 
-test('text that looks like a placeholder is put in as it is', () => {
+test('text that looks like a placeholder is put in unchanged', () => {
     assert.equal(request.filledIn('{{moment}}', { looks: '', moment: 'a sign: {{char}} $& $1', char: 'Kai' }), 'a sign: {{char}} $& $1');
 });
 
@@ -49,7 +49,7 @@ test('the line in the chat keeps its beginning when the picture shows something 
     assert.equal(request.movedText('Hello there', 'a blue coat'), null);
 });
 
-test('OpenRouter is asked for a picture by exactly one address', () => {
+test('each OpenRouter picture is asked for at only one address', () => {
     const profile = { service: 'openrouter', model: 'some/model', shape: 'wide', answersText: false };
     const now = plain(request.requestFor(profile, 'Draw this.', PICTURE, true));
     const before = plain(request.requestFor(profile, 'Draw this.', PICTURE, false));
@@ -65,7 +65,7 @@ test('a picture that arrives in pieces is put together', async () => {
     assert.deepEqual(await read([data.slice(0, 40), data.slice(40, 70), data.slice(70)]), { picture: PICTURE });
 });
 
-test("Google's picture is read too, and not one from its thinking", async () => {
+test("Google's picture is read, but not a picture from its thinking", async () => {
     const part = (data, thought) => ({ thought, inlineData: { mimeType: 'image/png', data } });
     const data = { candidates: [{ content: { parts: [part('T0xE', true), part('QUJD', false)] }, finishReason: 'STOP' }] };
     assert.deepEqual(await read(['data: ' + JSON.stringify(data) + '\n\n']), { picture: PICTURE });
@@ -76,11 +76,11 @@ test('a refusal is shown in the words of the service', async () => {
     assert.deepEqual(await read(['{"error":{"message":"Not enough credits"}}'], 402), { words: 'Not enough credits' });
 });
 
-test('an answer that broke off is lost, not refused', async () => {
+test('an answer that broke off counts as lost, not as refused', async () => {
     assert.deepEqual(await read(['data: {"choices":[{"delta":{"content":"Here"}}]}\n\n']), { isLost: true });
 });
 
-test("a web page or a bare status isn't shown as words", () => {
+test("a web page or a bare status number isn't shown as the service's words", () => {
     assert.equal(request.shortWords('<!DOCTYPE html><html></html>'), null);
     assert.equal(request.shortWords('Bad Gateway'), null);
     assert.equal(request.shortWords('x'.repeat(400)).length, 300);

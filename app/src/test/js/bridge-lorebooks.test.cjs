@@ -41,7 +41,7 @@ test('a new lorebook is empty, and the app gets the name SillyTavern saved it un
     assert.deepEqual(app.server.books.Tides, { entries: {} });
 });
 
-test('a new lorebook never replaces one, also not one made elsewhere since the page loaded', async () => {
+test('a new lorebook never replaces another one, not even one made elsewhere since the page loaded', async () => {
     const app = await openBooks();
     app.server.books['Made elsewhere'] = { entries: { 0: { uid: 0 } } };
     const before = structuredClone(app.server.books);
@@ -51,7 +51,7 @@ test('a new lorebook never replaces one, also not one made elsewhere since the p
     assert.deepEqual(app.server.books, before);
 });
 
-test('two new lorebooks with the same name, one tapped right after the other, are one', async () => {
+test('tapping Create twice makes one lorebook', async () => {
     const app = await openBooks();
     app.server.slow[EDIT] = 3000;
     const first = app.call('createLorebook', 'Tides');
@@ -154,7 +154,7 @@ test('an entry changed on the server since the app read it is neither saved over
     assert.deepEqual(await app.ask('deleteLorebookEntry', ['Isles', 0, mine]), OK);
 });
 
-test('nothing is saved for an entry or a lorebook that is gone, or one that could not be read', async () => {
+test("nothing is saved for an entry or lorebook that is gone or couldn't be read", async () => {
     const app = await openBooks();
     const entry = { uid: 5, title: 'x', keys: [], content: 'x', enabled: true };
     assert.deepEqual(await app.ask('saveLorebookEntry', ['Isles', entry]), NOT_FOUND);
@@ -212,7 +212,7 @@ test('a save that never ends does not keep the app from saving in another lorebo
     assert.equal((await app.ask('saveLorebookEntry', ['Ports', { uid: null, title: 'New', keys: [], content: 'Mine.', enabled: true }, null], 12000)).ok, true);
 });
 
-test('a copy in the page that never becomes the server\'s stops the first save, and the next one goes by the server', async () => {
+test("when the page's copy of a lorebook never reaches the server, the first save stops and the next one uses the server's copy", async () => {
     const app = await openBooks();
     await load(app, 'Isles');
     app.server.books.Isles.entries[1].content = 'Changed on the desktop.';
@@ -401,7 +401,7 @@ test("a card's lorebook that did not arrive is not linked, and one no longer wan
 
 const metadata = (app) => app.server.chats[KAI]['Kai - 1'][0].chat_metadata;
 
-test("a chat's lorebook is saved with the whole chat, and removed again", async () => {
+test("a chat's lorebook is saved with the whole chat, and can be removed again", async () => {
     const app = await openBooks();
     await app.open(KAI);
     assert.deepEqual(await app.ask('setChatLorebook', [KAI, 'Kai - 1', 'Isles'], 5000), OK);

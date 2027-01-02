@@ -50,7 +50,7 @@ test('another chat opens only once such a change is saved', async () => {
     assert.equal(saved(app).length, 2);
 });
 
-test('the app comes back during such a save: the chat is not read again from the old file', async () => {
+test("when the app comes back during such a save, the chat isn't read again from the old file", async () => {
     const app = await openKai();
     await slowSave(app, 5000);
     app.call('messageAction', 1, '2', 'delete', KAI);
@@ -90,7 +90,7 @@ test('a reply whose save failed is saved before another chat opens', async () =>
     assert.equal(texts(saved(app)).at(-1), 'A new reply.');
 });
 
-test('a chat that still cannot be saved stays open, and the app is told; it can be left all the same', async () => {
+test("a chat that still can't be saved stays open and the app is told, and the user can leave it all the same", async () => {
     const app = await withUnsavedReply();
     await app.open(HARBOR);
     assert.equal(isOpen(app, KAI), true);
@@ -110,7 +110,7 @@ test('New chat saves such a reply first, and starts nothing when it cannot', asy
     assert.equal(texts(saved(app)).at(-1), 'A new reply.');
 });
 
-test('Restart chat, which deletes the chat, does not need it saved', async () => {
+test('Restart chat works without that save, since it deletes the chat', async () => {
     const app = await withUnsavedReply();
     app.server.down = {};
     const before = app.server.asked('/api/chats/save').length;
@@ -151,7 +151,7 @@ test('New chat waits for a message that is on its way', async () => {
     assert.equal(texts(saved(app)).includes('Hello?'), true);
 });
 
-test('text that SillyTavern never takes does not keep other chats closed for good: the app hears that this one did not open', async () => {
+test("text that SillyTavern never takes doesn't block other chats for good, and the app is told that the chat didn't open", async () => {
     const app = await openKai();
     app.server.slow['/api/ping'] = 600000;
     app.call('sendMessage', 'Hello?', KAI);

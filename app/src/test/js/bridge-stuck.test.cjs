@@ -108,7 +108,7 @@ async function stopOnSwipeWithStuckSave(t) {
 
 // -- Stuck detection
 
-test('Send and Stop hidden for the bound: stuck once, then not stuck when the save ends', async () => {
+test('when Send and Stop stay hidden too long, the app is told once, and again when the save ends', async () => {
     const t = await boot();
     await stopOnSwipeWithStuckSave(t);
     await t.c.advance(STUCK_MS - 1);
@@ -144,7 +144,7 @@ test('a normal reply (Stop shown the whole time) is never stuck', async () => {
     assert.deepEqual(t.stuckPosts(), []);
 });
 
-test('Stop showing again ends a stuck state; a later occurrence gets its own timer', async () => {
+test('when Stop shows again the page no longer counts as stuck, and a later time is counted anew', async () => {
     const t = await boot();
     await stopOnSwipeWithStuckSave(t);
     await t.c.advance(STUCK_MS);
@@ -156,7 +156,7 @@ test('Stop showing again ends a stuck state; a later occurrence gets its own tim
     assert.deepEqual(t.stuckPosts(), ['reply', null, 'reply']);
 });
 
-test('data-generating with Stop hidden counts too', async () => {
+test('a page that SillyTavern marks as generating without showing Stop counts as stuck too', async () => {
     const t = await boot();
     t.setFlag('data-generating', true);
     await t.c.advance(STUCK_MS);
@@ -167,7 +167,7 @@ test('data-generating with Stop hidden counts too', async () => {
 
 // -- Busy check before the click
 
-test('sendMessage answers busy and leaves the textarea alone while SillyTavern would ignore it', async () => {
+test("a message answers busy and isn't typed in while SillyTavern would ignore it", async () => {
     for (const make of [
         (t) => t.setFlag('data-swiping', true),
         (t) => t.setFlag('data-generating', true),
@@ -184,7 +184,7 @@ test('sendMessage answers busy and leaves the textarea alone while SillyTavern w
     }
 });
 
-test('sendMessage types and clicks Send when SillyTavern is idle', async () => {
+test('a message is typed in and sent when SillyTavern is idle', async () => {
     const t = await boot();
     t.bridge().sendMessage('r1', 'Good morning', null);
     assert.equal(t.results()[0].ok, true);
@@ -212,7 +212,7 @@ test('Regenerate and Continue answer busy while swiping, and run when idle', asy
     assert.deepEqual(t.clicks, ['#option_continue:click']);
 });
 
-test('other message actions keep their old rule (only a running reply blocks them)', async () => {
+test('other message actions are blocked only while a reply is written', async () => {
     const t = await boot();
     t.setFlag('data-swiping', true);
     t.bridge().messageAction('r1', 1, 'd1', 'copy', null);
@@ -252,7 +252,7 @@ for (const [name, make] of Object.entries(SAVING)) {
     });
 }
 
-test('once the save is over, a new tap sends; the refused one is never sent by itself', async () => {
+test('after the save a new tap sends, and the refused message is never sent by itself', async () => {
     const t = await boot();
     t.script.isChatSaving = true;
     t.bridge().sendMessage('r1', 'Good morning', null);
@@ -274,7 +274,7 @@ test('copy and edit still work while a save runs', async () => {
 
 // -- A chat SillyTavern could not load (1.20)
 
-test('a chat that could not be loaded: every action says notLoaded, and the app hears that the chat is stuck', async () => {
+test("in a chat that couldn't be loaded every action answers notLoaded, and the app is told that the chat is stuck", async () => {
     const t = await boot();
     t.script.chatLoadFailed = true;
     t.textarea.value = 'before';
@@ -294,14 +294,14 @@ test('a chat that could not be loaded: every action says notLoaded, and the app 
     assert.deepEqual(t.stuckPosts(), ['chat']);
 });
 
-test('SillyTavern 1.19 has no such export: nothing changes', async () => {
+test("SillyTavern 1.19, which doesn't report a failed load, works as before", async () => {
     const t = await boot();
     assert.equal('chatLoadFailed' in t.script, false);
     t.bridge().sendMessage('r1', 'Good morning', null);
     assert.equal(t.results()[0].ok, true);
 });
 
-test('a save that never ends offers Refresh once a Send was refused for it, and takes that back when it ends', async () => {
+test('when Send was refused because of a save that never ends, Refresh is offered until that save ends', async () => {
     const t = await boot();
     t.script.isChatSaving = true;
     await t.c.advance(120000);
@@ -316,7 +316,7 @@ test('a save that never ends offers Refresh once a Send was refused for it, and 
     assert.deepEqual(t.stuckPosts(), ['reply', null]);
 });
 
-test('two short saves are not one long one', async () => {
+test("two short saves in a row don't count as one long one", async () => {
     const t = await boot();
     t.script.isChatSaving = true;
     t.bridge().sendMessage('r1', 'Good morning', null);
@@ -329,7 +329,7 @@ test('two short saves are not one long one', async () => {
     assert.deepEqual(t.stuckPosts(), []);
 });
 
-test('a chat that could not be loaded: Start new chat says so, and so do the parts that ask; each starts the wait for Refresh', async () => {
+test("in a chat that couldn't be loaded, Start new chat and the page scripts say so, and Refresh is offered", async () => {
     const t = await boot();
     t.script.chatLoadFailed = true;
     t.bridge().newChat('new', false, null);
@@ -338,7 +338,7 @@ test('a chat that could not be loaded: Start new chat says so, and so do the par
     assert.deepEqual(t.stuckPosts(), ['chat']);
 });
 
-test('a second Send, or a Regenerate, before SillyTavern has read the first message leaves that one alone', async () => {
+test('a second Send or a Regenerate before SillyTavern has read the first message leaves that message alone', async () => {
     const t = await boot();
     t.bridge().sendMessage('r1', 'first', null);
     await t.c.advance(3000);
@@ -359,7 +359,7 @@ test('a second Send, or a Regenerate, before SillyTavern has read the first mess
     assert.deepEqual(t.clicks, ['#send_but:click'], 'never sent by itself');
 });
 
-test('a Send whose check of the server failed holds nothing up; one that worked still does', async () => {
+test('a Send whose check of the server failed blocks nothing, and one that worked still does', async () => {
     const t = await boot();
     t.bridge().sendMessage('r1', 'first', null);
     await t.c.advance(2000); t.request('/api/ping', 200, 1500); t.request('/api/other', 500); t.request('/api/ping?extend=1', 0);

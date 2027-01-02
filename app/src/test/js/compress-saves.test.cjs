@@ -45,7 +45,7 @@ test('a large save goes out compressed, with the same text and its other headers
     assert.equal(sent[0].headers.get('X-CSRF-Token'), 't');
 });
 
-test('a small save and every other request go out as they are', async () => {
+test('a small save and every other request are sent unchanged', async () => {
     const { sent, save, fetch } = await started();
     await save('{"chat":[]}');
     await fetch('/api/settings/save', { method: 'POST', body: LARGE });
@@ -54,7 +54,7 @@ test('a small save and every other request go out as they are', async () => {
     assert.equal(sent[1].text, LARGE);
 });
 
-test("a server that doesn't take it gets the same save once more, plain, and only plain ones after that", async () => {
+test('a server that refuses a compressed save gets the same save once more, plain, and only plain ones after that', async () => {
     const { sent, save } = await started({ answers: [415] });
     assert.equal((await save(LARGE)).status, 200);
     await save(LARGE);
@@ -74,7 +74,7 @@ test('a small save asked for after a large one never overtakes it', async () => 
     assert.deepEqual(sent.map((entry) => entry.text), [LARGE, '{"chat":"newer"}']);
 });
 
-test('without the lease, the next save waits for the first answer, so a refused one is not put over it', async () => {
+test('without the lease a save waits for the answer to the one before, so an older save never replaces a newer one', async () => {
     let refuse;
     const { sent, save } = await started({ answers: [new Promise((resolve) => { refuse = () => resolve(415); })], isLeaseOn: false });
     const both = Promise.all([save(LARGE), save('{"chat":"newer"}')]);

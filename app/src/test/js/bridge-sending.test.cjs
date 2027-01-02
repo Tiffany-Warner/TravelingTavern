@@ -60,7 +60,7 @@ test("Regenerate on the user's own message asks for a reply to it", async () => 
     assert.deepEqual(texts(app), ["I'm Kai.", 'Where are we?', 'A new reply.']);
 });
 
-test('Try again after a reply that never started only runs on a message of the user', async () => {
+test("Try again after a reply that never started runs only when the last message is the user's", async () => {
     const app = await openKai();
     assert.deepEqual(await app.ask('regenerateReply', [KAI], 60000), { ok: false, error: 'stale' });
     assert.deepEqual(texts(app), ["I'm Kai.", 'Where are we?', 'At sea.']);
@@ -124,7 +124,7 @@ test('a message that changed since the tap is left alone', async () => {
     assert.equal(app.st.chat.length, 3);
 });
 
-test("a command is sent without a model, which SillyTavern's commands don't need", async () => {
+test('a slash command is sent even without a connected model', async () => {
     const app = await openKai();
     app.st.onlineStatus = 'no_connection';
     assert.deepEqual(await app.ask('sendMessage', ['/help', KAI]), { ok: true });

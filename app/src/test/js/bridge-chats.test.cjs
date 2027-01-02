@@ -137,7 +137,7 @@ test('deleting the open chat closes it first, so nothing brings the file back', 
     assert.deepEqual(app.st.chat, []);
 });
 
-test('deleting a chat that is not open leaves the open one as it is, also during a reply', async () => {
+test("deleting a chat that isn't open leaves the open one as it is, even during a reply", async () => {
     const app = await openKai();
     await app.ask('sendMessage', ['First', KAI]);
     assert.deepEqual(await app.ask('deleteChat', [KAI, 'Kai - 2']), { ok: true });
@@ -221,7 +221,7 @@ test('with other greetings it gets those too, as swipes, the way SillyTavern sta
     assert.deepEqual([app.st.chat[0].mes, [...app.st.chat[0].swipes]], ['Ahoy.', ['Ahoy.']]);
 });
 
-test('a greeting is never put in the place of anything else', async () => {
+test('a greeting never replaces any other message', async () => {
     const chats = {
         'a chat that was written in, with one message left': (server) => { untouched(server); server.chats[KAI]['Kai - 1'][0].chat_metadata.tainted = true; },
         'a message of the user': (server) => { untouched(server); server.chats[KAI]['Kai - 1'][1].is_user = true; },

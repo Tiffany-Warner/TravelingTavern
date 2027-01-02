@@ -39,7 +39,7 @@ async function openFullSillyTavern({ isWorking } = {}) {
     return Object.assign(app, { open, answers, state, setFull });
 }
 
-test('a pop-up left open is out of the chat, unanswered, and back in full SillyTavern with what was typed', async () => {
+test('a pop-up left open is hidden in the chat, without an answer, and is back in full SillyTavern with its text', async () => {
     const app = await openFullSillyTavern();
     const below = app.open();
     const editor = app.open();
@@ -62,7 +62,7 @@ test('a pop-up left open is out of the chat, unanswered, and back in full SillyT
     assert.deepEqual(app.answers, [editor.dlg], 'its own closing works as before');
 });
 
-test('nothing is said about a window without typed text, unless Memory Books may wait for an answer', async () => {
+test('the app mentions an open window only when text was typed in it or Memory Books may be waiting for an answer', async () => {
     for (const isWorking of [false, true]) {
         const app = await openFullSillyTavern({ isWorking });
         app.open();
@@ -80,7 +80,7 @@ test('a pop-up that SillyTavern closed meanwhile stays closed', async () => {
     assert.equal(dlg.open, false);
 });
 
-test('a pop-up that opens in the chat itself, or that the app shows or fills in, stays', async () => {
+test('a pop-up that opens in the chat itself or that the app uses stays', async () => {
     const app = await openFullSillyTavern();
     const review = app.open({ inside: 'textarea#stmb-preview-content' });
     const driven = app.open({ classes: '.tt-driven' });
@@ -91,7 +91,7 @@ test('a pop-up that opens in the chat itself, or that the app shows or fills in,
     assert.deepEqual([review, driven, loading, question].map(({ dlg }) => dlg.open), [true, true, true, true]);
 });
 
-test('a question that a save of the chat waits for stays; another window with it goes', async () => {
+test('a question that a chat save waits for stays, and another window next to it is hidden', async () => {
     const app = await openFullSillyTavern();
     const overwrite = app.open({ type: TYPES.INPUT });
     const window = app.open();
@@ -100,7 +100,7 @@ test('a question that a save of the chat waits for stays; another window with it
     assert.deepEqual([overwrite.dlg.open, window.dlg.open], [true, false]);
 });
 
-test('Memory Books is free again while its window is put aside', async () => {
+test('Memory Books can work again while its window is hidden', async () => {
     const app = await openFullSillyTavern();
     app.open();
     await app.wait(100);

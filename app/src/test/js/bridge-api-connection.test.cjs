@@ -102,7 +102,7 @@ test('where SillyTavern asks before it sends a key without encryption, the app a
     assert.equal(app.popups.length, 0);
 });
 
-test('nothing is asked where SillyTavern doesn\'t ask', async () => {
+test("the app asks nothing in the cases where SillyTavern doesn't ask either", async () => {
     const plain = 'http://192.0.2.1:5001/v1';
     const untied = await openCustom(null, plain);
     assert.deepEqual(await untied.connect({ key: 'typed' }), CONNECTED);
@@ -111,7 +111,7 @@ test('nothing is asked where SillyTavern doesn\'t ask', async () => {
     assert.deepEqual(noNewKey.sent, [{ url: plain, key: 'old' }]);
 });
 
-test('a connection SillyTavern didn\'t check is not checked for the app either', async () => {
+test("a connection that SillyTavern didn't check shows as not checked in the app", async () => {
     const app = await openCustom(null);
     const statuses = {
         'Valid': false, 'Status check bypassed': true, 'Not checked; use Test Message': true,

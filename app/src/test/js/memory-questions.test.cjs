@@ -67,7 +67,7 @@ function longMemory(app, start, end) {
     });
 }
 
-test('an automatic memory without a lorebook: its pop-up is closed at once, as the reply waits for it, and the app asks', async () => {
+test("when a memory is due without a lorebook, Memory Books' pop-up is closed at once and the app asks instead", async () => {
     const app = await openChat();
     const dialog = missing(app);
     await app.wait(300);
@@ -90,7 +90,7 @@ test('Not now keeps the question away for 20 messages', async () => {
     assert.deepEqual(app.pressed, ['cancel', 'cancel']);
 });
 
-test('the range leaves out what already is in a memory, and the newest messages Memory Books holds back', async () => {
+test('the messages for a new memory leave out those already in one and the newest ones Memory Books holds back', async () => {
     const app = await openChat({ settings: { autoSummaryBuffer: 2 } });
     app.data.highestMemoryProcessed = 1;
     missing(app);
@@ -98,14 +98,14 @@ test('the range leaves out what already is in a memory, and the newest messages 
     assert.deepEqual([app.last().start, app.last().end], [2, 7]);
 });
 
-test('without a memory that is due there is no range: something else needs the lorebook', async () => {
+test('when no memory is due, the question about a lorebook names no messages', async () => {
     const app = await openChat({ settings: { autoSummaryEnabled: false } });
     missing(app);
     await app.wait(300);
     assert.deepEqual(app.questions(), [{ kind: 'needsLorebook', manual: false, waits: false }]);
 });
 
-test('a long automatic memory is let go, and made at the user\'s yes without a second question', async () => {
+test('the question about a long memory is closed, and after a yes the memory is made without asking again', async () => {
     const app = await openChat();
     longMemory(app, 0, 9);
     await app.wait(300);
@@ -119,7 +119,7 @@ test('a long automatic memory is let go, and made at the user\'s yes without a s
     assert.deepEqual(app.pressed, ['cancel', 'cancel']);
 });
 
-test('Memory Books\' main window shows the marked messages too, but asks nothing', async () => {
+test("Memory Books' main window with marked messages isn't a question for the app", async () => {
     const app = await openChat();
     app.data.sceneStart = 0;
     app.data.sceneEnd = 9;
@@ -136,7 +136,7 @@ test('Memory Books\' main window shows the marked messages too, but asks nothing
     assert.equal(dialog.open, true);
 });
 
-test('enough memories for an Arc: the kind and the number, and no request', async () => {
+test('with enough memories for an Arc, the app is told the kind and the number, and nothing is sent to the AI', async () => {
     const app = await openChat();
     app.data.autoConsolidationLastPromptKey = '1:6';
     app.popUp('Consolidation Available');
@@ -149,7 +149,7 @@ test('enough memories for an Arc: the kind and the number, and no request', asyn
 const SCOPE = 'Deleting 2 message(s) from the middle of the chat affects 3 Memory entry or entries.';
 const scope = (app) => app.popUp('Choose memory rollback scope', { ok: false, custom: true, fill: (dialog) => { dialog.textContent = SCOPE; } });
 
-test('memories are only deleted by the button that says so', async () => {
+test('memories are deleted only by the button that says so', async () => {
     for (const [answer, button] of [['later', 'cancel'], ['affected', 'affected'], ['all', 'all']]) {
         const app = await openChat({ settings: { autoRollbackDeleteLastMemory: true } });
         const dialog = scope(app);
@@ -163,7 +163,7 @@ test('memories are only deleted by the button that says so', async () => {
     }
 });
 
-test('an answer the pop-up does not have presses nothing, and gives it back', async () => {
+test('an answer the pop-up has no button for presses nothing, and the question stays', async () => {
     const app = await openChat({ settings: { autoRollbackDeleteLastMemory: true } });
     const dialog = scope(app);
     await app.wait(300);
@@ -184,7 +184,7 @@ test('an answer to a question that is over presses nothing', async () => {
     assert.deepEqual(app.pressed, ['cancel']);
 });
 
-test('the summaries that would go too are named', async () => {
+test('the question about deleted messages names the summaries that would go too', async () => {
     const app = await openChat();
     app.popUp('Delete dependent consolidations?', { fill(dialog, add) { add('li', add('ul', dialog)).textContent = 'The harbor \u2014 Harbor memories (tier 1)'; } });
     await app.wait(300);
@@ -193,7 +193,7 @@ test('the summaries that would go too are named', async () => {
     assert.deepEqual(app.pressed, ['ok']);
 });
 
-test('in full SillyTavern the pop-up is Memory Books\' own, and the app asks once the chat is back', async () => {
+test('in full SillyTavern Memory Books shows its own pop-up, and the app asks once the chat is back', async () => {
     const app = await openChat({ settings: { autoRollbackDeleteLastMemory: true } });
     app.bridge.setClean(false);
     await app.wait(100);
@@ -210,7 +210,7 @@ test('in full SillyTavern the pop-up is Memory Books\' own, and the app asks onc
     assert.deepEqual(app.pressed, []);
 });
 
-test('pop-ups of others, and of a version the app does not know, are left alone', async () => {
+test('pop-ups of other extensions, and of an unknown Memory Books version, are left alone', async () => {
     const app = await openChat();
     const other = app.popUp('Rename chat');
     await app.wait(300);
@@ -221,7 +221,7 @@ test('pop-ups of others, and of a version the app does not know, are left alone'
     assert.deepEqual([app.questions(), newer.questions(), app.pressed, newer.pressed], [[], [], [], []]);
 });
 
-test('the delete dialog learns when a memory would go without a question', async () => {
+test('the app knows when deleting a message also deletes its memory without a question', async () => {
     for (const [settings, boundary, expected] of [
         [{ autoRollbackEnabled: true, autoRollbackDeleteLastMemory: true }, 9, true],
         [{ autoRollbackEnabled: true, autoRollbackDeleteLastMemory: true }, 8, false],
@@ -266,7 +266,7 @@ function recovery(app, records, resume = () => 'completed') {
 }
 const unfinished = (app) => app.posted('memoryQuestion').map(({ kind, tier, book, title, unsure, waits }) => JSON.parse(JSON.stringify({ kind, tier, book, title, unsure, waits })));
 
-test('an Arc that was cut off while it was saved is asked about, and only saved after a yes', async () => {
+test('a summary that was cut off while it was saved is asked about, and saved only after a yes', async () => {
     const app = await openChat();
     const dialog = recovery(app, [{ id: 'a', title: 'Act one' }]);
     await app.wait(300);
@@ -278,7 +278,7 @@ test('an Arc that was cut off while it was saved is asked about, and only saved 
     assert.equal(app.posted('memoryQuestionClosed').length, 1);
 });
 
-test('Not now leaves a cut-off Arc for the next time', async () => {
+test('Not now leaves a cut-off summary for the next time', async () => {
     const app = await openChat();
     recovery(app, [{ id: 'a', title: 'Act one' }]);
     await app.wait(300);
@@ -296,7 +296,7 @@ test('several cut-off summaries are asked about one after the other', async () =
     assert.deepEqual(app.pressed, ['resume a', 'resume b', 'cancel']);
 });
 
-test('one that could not be saved stays open, and one Memory Books is not sure of any more asks that', async () => {
+test("a cut-off summary that couldn't be saved stays in the question, and is then shown as unsure", async () => {
     const app = await openChat();
     let status = 'pending';
     const dialog = recovery(app, [{ id: 'a', title: 'Act one' }], () => status);
@@ -311,7 +311,7 @@ test('one that could not be saved stays open, and one Memory Books is not sure o
     assert.deepEqual(app.pressed, ['resume a', 'resume a', 'cancel']);
 });
 
-test('one Memory Books is not sure of is forgotten after Got it', async () => {
+test('an unsure summary is no longer asked about after Got it', async () => {
     const app = await openChat();
     recovery(app, [{ id: 'a', title: 'Act one', status: 'needsReview' }]);
     await app.wait(300);
@@ -320,7 +320,7 @@ test('one Memory Books is not sure of is forgotten after Got it', async () => {
     assert.deepEqual(app.pressed, ['dismiss a', 'cancel']);
 });
 
-test('one that is in its lorebook already is ticked off without asking', async () => {
+test('a cut-off summary that is already in its lorebook is ticked off without asking', async () => {
     const app = await openChat();
     const dialog = recovery(app, [{ id: 'a', title: 'Act one', status: 'completed' }, { id: 'b', title: 'Act two' }]);
     await app.wait(600);
@@ -329,7 +329,7 @@ test('one that is in its lorebook already is ticked off without asking', async (
     assert.ok(dialog.classList.contains('tt-asked'));
 });
 
-test('a cut-off Arc is asked about in whichever chat is open', async () => {
+test('a cut-off summary is asked about in any open chat', async () => {
     const app = await openChat();
     const dialog = recovery(app, [{ id: 'a', title: 'Act one' }]);
     await app.wait(300);
@@ -351,7 +351,7 @@ function contentHash({ disable, disabledBySummaryId, ...entry }) {
     return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
-test('a memory whose character filter SillyTavern rewrote counts as the same, one the user changed does not', async () => {
+test('a memory counts as unchanged when SillyTavern rewrote its character filter, but not when the user changed it', async () => {
     const memory = (uid, filter, more) => ({ uid, key: ['bridge'], content: 'They met', disable: false, ...(filter ? { characterFilter: filter } : {}), ...more });
     const old = { isExclude: false, names: ['Kai'], tags: [] };
     const before = [memory(0), memory(1, old), memory(2)];

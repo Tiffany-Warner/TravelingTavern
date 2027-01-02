@@ -35,7 +35,7 @@ async function openWithMemoryBooks(version = '9.6.1') {
     return Object.assign(app, { showJob, kit });
 }
 
-test('a memory that waits for its review keeps presets, Draft with AI and pictures from nothing', async () => {
+test("a memory that waits for its review doesn't block presets, Draft with AI or pictures", async () => {
     const app = await openWithMemoryBooks();
     await app.showJob('awaiting', 'Needs review');
     assert.notEqual((await app.ask('selectPreset', ['Wild', null])).error, 'busy');
@@ -43,7 +43,7 @@ test('a memory that waits for its review keeps presets, Draft with AI and pictur
     assert.equal(await app.kit.partBusy(), true, 'its lorebook and the page still have to stay');
 });
 
-test('a memory that is made, or is next, holds them up', async () => {
+test('a memory that is being made or is next blocks presets, Draft with AI and pictures', async () => {
     const app = await openWithMemoryBooks();
     for (const status of ['Generating', 'Queued']) {
         await app.showJob('running', status);

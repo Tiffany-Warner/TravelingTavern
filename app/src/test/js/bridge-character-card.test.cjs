@@ -140,7 +140,7 @@ test('a blank name is refused before anything is written, on create and update',
     assert.deepEqual(c.log, []);
 });
 
-test('a V1 card is made V2 with its whole data first, from a fresh read', async () => {
+test('an old V1 card is made V2 with all its data before an edit, from a fresh read', async () => {
     const file = v2({ spec: undefined });
     const t = setUp({ file });
     assert.equal((await update(t, { startInstructions: 'x' })).ok, true);
@@ -157,7 +157,7 @@ test('a card that became V2 elsewhere since the page read it is not rewritten', 
     assert.deepEqual(t.writes(), ['update']);
 });
 
-test('a lazy-loaded entry is read first, and a V1 card found that way', async () => {
+test('a card that is only partly loaded is read in full first, and is made V2 if it turns out to be V1', async () => {
     const t = setUp({ file: v2({ spec: undefined }), lazy: true });
     await update(t, { scenario: 'x' });
     assert.deepEqual(t.writes(), ['merge', 'update']);
@@ -172,7 +172,7 @@ test('when the V1 write or the read before it fails, nothing else is written', a
     assert.deepEqual(get.writes(), []);
 });
 
-test('clearing the notes clears the V1 notes too, only when there are any', async () => {
+test('clearing the notes also clears the old V1 notes when the card has any', async () => {
     const t = setUp({ file: v2({ creatorcomment: 'old' }) });
     await update(t, { notes: '' });
     assert.deepEqual(t.log[0], ['merge', { creatorcomment: '', avatar: 'Ash.png' }]);
@@ -226,7 +226,7 @@ test('the card is read with every field as text', async () => {
     });
 });
 
-test('missing fields read as empty, depth 0 stays 0, and the V1 notes stand in for missing ones', async () => {
+test('missing fields read as empty, a depth of 0 stays 0, and V1 notes are used when the newer ones are missing', async () => {
     const empty = await read(setUp({ file: { spec: 'chara_card_v2', name: 'Ash', creatorcomment: 'old' } }));
     assert.equal(empty.ok, true);
     assert.deepEqual([empty.reminder, empty.reminderDepth, empty.reminderFrom, empty.tags, empty.startInstructions, empty.scenario], ['', '', '', '', '', '']);
@@ -237,21 +237,21 @@ test('missing fields read as empty, depth 0 stays 0, and the V1 notes stand in f
 
 const greet = (t, list) => { t.bridge.saveOtherGreetings('r1', 'Ash.png', list); return answer(t, 'characterResult'); };
 
-test('the greetings write sends only its field, exactly as typed, and is ok when the card holds the list', async () => {
+test('saving greetings sends only the greetings, exactly as typed, and is ok when the card holds them afterwards', async () => {
     const t = setUp({ file: v2() });
     assert.deepEqual(plain(await greet(t, [NASTY, 'b'])).avatar, 'Ash.png');
     assert.deepEqual(t.log, [['merge', { avatar: 'Ash.png', data: { alternate_greetings: [NASTY, 'b'] } }]]);
     assert.deepEqual(t.reads, ['Ash.png']);
 });
 
-test('an empty list is written too', async () => {
+test('an empty list of greetings is saved too', async () => {
     const file = v2(); file.data.alternate_greetings = ['a'];
     const t = setUp({ file });
     assert.equal((await greet(t, [])).ok, true);
     assert.deepEqual(t.log[0][1].data, { alternate_greetings: [] });
 });
 
-test('the greetings write fails on an error status, a card that kept other greetings, or no re-read', async () => {
+test("saving greetings fails on an error, when the card kept other greetings, or when it can't be read again", async () => {
     assert.equal((await greet(setUp({ file: v2(), mergeStatus: 400 }), ['a'])).ok, false);
     const file = v2(); file.data.alternate_greetings = ['a', 'c'];
     for (const list of [['a'], ['a', 'b'], ['c', 'a'], []]) assert.equal((await greet(setUp({ file, merges: false }), list)).ok, false);

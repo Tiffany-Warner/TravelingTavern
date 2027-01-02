@@ -162,7 +162,7 @@ for (const [name, run] of Object.entries(ACTIONS)) {
     });
 }
 
-test('also loading during SillyTavern\'s own re-read, and while a chat loads for the first time', async () => {
+test('Send and opening a chat answer loading while SillyTavern re-reads a chat or loads one for the first time', async () => {
     const own = await boot();
     own.base.reloadCurrentChat();
     assert.equal(own.base.chat.length, 2, 'not emptied yet');
@@ -191,7 +191,7 @@ test('a loaded chat without messages (no greeting) still takes a message', async
     assert.equal(t.result('a'), 'ok');
 });
 
-test('a chat of another character is stale, not busy, and a copy still works', async () => {
+test("a message for another character's chat answers stale instead of busy, and Copy still works", async () => {
     const t = await rereading();
     t.bridge().sendMessage('a', 'hi', 'Bo.png');
     t.bridge().messageAction('b', 1, 'd1', 'copy', 'Ada.png');
@@ -202,7 +202,7 @@ test('a chat of another character is stale, not busy, and a copy still works', a
     assert.equal(t.result('c'), 'ok');
 });
 
-test('the lorebook: a re-read that starts while its code loads is noticed before the write', async () => {
+test("a chat's lorebook isn't written when a re-read starts while the code for it loads", async () => {
     const t = await boot();
     let load;
     t.modules['/scripts/world-info.js'] = new Promise((r) => { load = r; });
@@ -215,7 +215,7 @@ test('the lorebook: a re-read that starts while its code loads is noticed before
     assert.deepEqual(t.base.chatMetadata, { integrity: 'loaded' });
 });
 
-test('a persona waits for the chat, then is locked to it; without the chat it fails and never comes late', async () => {
+test("a picked persona is locked to the chat once it has loaded, and never later when it didn't load in time", async () => {
     const t = await rereading();
     t.bridge().selectPersona('a', 'p.png', true);
     t.bridge().deletePersona('b', 'p.png');
@@ -232,7 +232,7 @@ test('a persona waits for the chat, then is locked to it; without the chat it fa
     assert.deepEqual(hung.calls, []);
 });
 
-test('another chat opens only after the re-read, whose messages would land in it', async () => {
+test('another chat opens only after a running re-read, whose messages would otherwise land in it', async () => {
     const t = await rereading();
     t.bridge().selectCharacter('a', 'Bo.png', null, false);
     await t.c.advance(6000);
@@ -290,7 +290,7 @@ async function replyWithSlowSave() {
     return t;
 }
 
-test("a reply's save SillyTavern has given up on: the chat, newer than its file, is not read again until that save ends", async () => {
+test("when SillyTavern has given up on saving a reply, the chat isn't read again until that save ends", async () => {
     const t = await replyWithSlowSave();
     t.bridge().reloadChat(false);
     await t.c.advance(50000); t.script.isChatSaving = false; await t.c.advance(30000);
@@ -303,7 +303,7 @@ test("a reply's save SillyTavern has given up on: the chat, newer than its file,
     assert.equal(t.count('reread'), 1);
 });
 
-test('the same without streaming, where Stop goes away after the save; a save that failed keeps the chat too', async () => {
+test("without streaming, the chat isn't read again until the reply's save ends, nor after it failed", async () => {
     const t = await boot();
     t.setStop(true); await t.c.advance(1000); t.script.isChatSaving = true; await t.c.advance(9000);
     t.bridge().reloadChat(false);
@@ -328,7 +328,7 @@ test('a save that fails at once keeps the chat until one works', async () => {
     assert.equal(t.count('reread'), 1);
 });
 
-test('a compressed save answered 415 keeps the chat until its plain repeat worked', async () => {
+test("when a compressed save is refused with 415, the chat isn't read again until the plain save worked", async () => {
     const t = await boot();
     await t.c.advance(1000); t.request('/api/chats/save', 415, 100);
     t.bridge().reloadChat(false); await t.c.advance(1000);
@@ -346,7 +346,7 @@ test('an older save that ends says nothing about the one after it', async () => 
     assert.equal(t.count('reread'), 0);
 });
 
-test('a message SillyTavern has not taken yet keeps the chat, however long its check of the server takes', async () => {
+test("the chat isn't read again while SillyTavern hasn't taken a message yet, however slow the server is", async () => {
     const t = await boot();
     t.bridge().sendMessage('a', 'hi', 'Ada.png'); t.bridge().reloadChat(false);
     await t.c.advance(200000);
@@ -354,7 +354,7 @@ test('a message SillyTavern has not taken yet keeps the chat, however long its c
     assert.equal(t.base.chat.length, 2);
 });
 
-test('no longer than a request can take, and only for the chat it is in', async () => {
+test('an unfinished save holds back a re-read for five minutes at most, and only in its own chat', async () => {
     const t = await replyWithSlowSave();
     t.script.isChatSaving = false; await t.c.advance(300000);
     t.bridge().reloadChat(false); await t.c.advance(300);
@@ -369,7 +369,7 @@ test('no longer than a request can take, and only for the chat it is in', async 
     assert.equal(back.count('reread'), 1);
 });
 
-test('nothing being saved: the re-read starts at once, and a second one joins it', async () => {
+test('without a save the re-read starts at once, and a second one joins it', async () => {
     const t = await boot();
     t.bridge().reloadChat(false); t.bridge().reloadChat(true);
     await t.c.advance(0);
@@ -378,7 +378,7 @@ test('nothing being saved: the re-read starts at once, and a second one joins it
     assert.equal(t.count('reread'), 1);
 });
 
-test('a return while the chat still loads does not read it twice; one that never comes is read again', async () => {
+test("coming back while the chat still loads doesn't read it twice, but a chat that never arrives is read again", async () => {
     const t = await boot();
     t.base.chat.length = 0; t.base.chatMetadata = {};
     t.bridge().reloadChat(false);
@@ -410,7 +410,7 @@ test('a re-read that never ends offers Refresh after 30 s, once, and takes it ba
 // An extension that takes [ms] to handle CHAT_CHANGED.
 const slowListener = (t, ms) => t.base.eventSource.on('CHAT_CHANGED', () => new Promise((r) => t.c.setTimeout(r, ms)));
 
-test('once the messages are back Send works, however long an extension takes with the news', async () => {
+test('Send works as soon as the messages are back, however slowly another extension reacts', async () => {
     const t = await boot();
     slowListener(t, 60000);
     t.bridge().reloadChat(false); await t.c.advance(100);
@@ -421,7 +421,7 @@ test('once the messages are back Send works, however long an extension takes wit
     assert.deepEqual(t.stuck(), []);
 });
 
-test('loading from the moment a re-read is asked for, before SillyTavern empties the chat', async () => {
+test('Send answers loading from the moment a re-read is asked for, even before SillyTavern empties the chat', async () => {
     const t = await boot();
     t.base.reloadCurrentChat = () => new Promise(() => {});
     t.bridge().reloadChat(false); await t.c.advance(0);
@@ -447,7 +447,7 @@ test('a chat the page opened itself (the lease) is announced to everyone before 
     assert.equal(t.count('select'), 1);
 });
 
-test('a listener that never ends holds the next open for 5 s, not for good', async () => {
+test('an extension that never finishes reacting delays the next chat by 5 seconds only', async () => {
     const t = await boot();
     slowListener(t, 1e9);
     t.base.eventSource.emit('APP_READY'); await t.c.advance(10);
@@ -484,7 +484,7 @@ test('a re-read waits while a memory is being made or saved, and a second longer
     await hung.c.advance(603000); assert.equal(hung.count('reread'), 1, 'not for good');
 });
 
-test('a memory that starts as the reply ends is waited for too', async () => {
+test('a re-read also waits for a memory that starts just as the reply ends', async () => {
     const t = await boot();
     t.setStop(true); t.base.eventSource.emit('GENERATION_STARTED');
     t.bridge().reloadChat(false);
@@ -515,7 +515,7 @@ test('an editor opened while a re-read waits keeps its text: the re-read comes o
     await before.c.advance(2000); assert.equal(before.count('reread'), 1, 'one open before does not hold it');
 });
 
-test('an open that waited for a memory reads nothing again once another chat is open', async () => {
+test("an open that waited for a memory doesn't read the chat again once another chat is open", async () => {
     const t = await boot();
     t.partWrites = true;
     t.bridge().selectCharacter('a', 'Ada.png', null, true);
@@ -531,7 +531,7 @@ test('an open that waited for a memory reads nothing again once another chat is 
     await own.c.advance(5000); assert.equal(own.count('reread'), 0, 'opened by SillyTavern itself');
 });
 
-test('Send works while a listener is slow after SillyTavern\'s own re-read', async () => {
+test("Send works after SillyTavern's own re-read, even while another extension is still reacting", async () => {
     const t = await boot();
     slowListener(t, 60000);
     t.base.eventSource.emit('APP_READY'); await t.c.advance(10);
@@ -541,7 +541,7 @@ test('Send works while a listener is slow after SillyTavern\'s own re-read', asy
     t.bridge().sendMessage('b', 'hi', 'Ada.png'); assert.equal(t.result('b'), 'ok');
 });
 
-test('a finger put down on the messages without a tap holds nothing', async () => {
+test("touching the messages without tapping doesn't delay a re-read", async () => {
     const t = await boot();
     t.pressChat(); t.bridge().reloadChat(false);
     await t.c.advance(100); assert.equal(t.count('reread'), 1);
@@ -561,7 +561,7 @@ test('a persona picked for one chat is never locked to the one opened meanwhile'
     }
 });
 
-test('an extension that starts listening late is waited for too', async () => {
+test('a re-read also waits for an extension that started listening late', async () => {
     const t = await boot();
     t.base.eventSource.emit('APP_READY'); await t.c.advance(10);
     slowListener(t, 700);
@@ -574,14 +574,14 @@ test('an extension that starts listening late is waited for too', async () => {
     await t.c.advance(300); assert.equal(t.count('select'), 1);
 });
 
-test('the kit has the same check', async () => {
+test('chatIncomplete is true during a re-read and false after it, for the other page scripts too', async () => {
     const t = await rereading();
     assert.equal(t.kit.chatIncomplete(), true);
     t.answer(); await t.c.advance(10);
     assert.equal(t.kit.chatIncomplete(), false);
 });
 
-test('Delete runs a part before the message goes, and what it returns only afterwards', async () => {
+test('before a message is deleted the page scripts can prepare, and they clean up only after it is gone', async () => {
     const t = await boot();
     t.bridge().messageAction('a', 1, 'd1', 'delete', 'Ada.png'); await t.c.advance(100);
     assert.deepEqual(t.calls, ['before 1', 'deleteMessage', 'after']); assert.equal(t.result('a'), 'ok');
@@ -602,7 +602,7 @@ test('Write for me answers stale when the page shows another character', async (
     assert.equal(t.calls.filter((x) => /click/.test(x)).length, 1);
 });
 
-test('the written text names the chat it was asked for in, also when another one is open by then', async () => {
+test('the text from Write for me names the chat it was asked for in, even when another one is open by then', async () => {
     const t = await boot();
     const file = t.base.getCurrentChatId();
     await t.base.eventSource.emit('GENERATION_STARTED', 'impersonate', {}, false);
@@ -612,14 +612,14 @@ test('the written text names the chat it was asked for in, also when another one
     assert.deepEqual([m.text, m.characterId, m.chatFile], ['I wave.', 'Ada.png', file]);
 });
 
-test('a picture as the last message: Regenerate and Continue are refused, whatever asks; the rest works', async () => {
+test('when the last message is a picture, Regenerate and Continue are refused and everything else works', async () => {
     const t = await boot(); t.base.chat.push({ is_user: false, mes: 'x', send_date: 'd2', isPic: true });
     for (const action of ['regenerate', 'continue']) { t.bridge().messageAction(action, 2, 'd2', action, 'Ada.png'); await t.c.advance(50); assert.equal(t.result(action), 'failed'); }
     assert.deepEqual(t.calls, []); assert.equal(t.base.chat.length, 3);
     t.bridge().messageAction('d', 2, 'd2', 'delete', 'Ada.png'); await t.c.advance(50); assert.ok(t.calls.length > 0);
 });
 
-test('a reload of the page waits for a picture and names it; the memory checks do not count it', async () => {
+test("a page reload waits while a picture is made, but memories don't", async () => {
     const t = await boot(); t.partBusy = true; assert.equal(await t.kit.partBusy(), false);
     t.bridge().awaitReloadable('r'); await t.c.advance(200);
     assert.deepEqual(t.posted.filter((m) => m.requestId === 'r').map((m) => [m.type, m.reason]), [['reloadWaiting', 'picture']]);

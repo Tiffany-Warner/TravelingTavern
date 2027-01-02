@@ -32,7 +32,7 @@ test('the app\'s own background makes the page see-through and its text light, w
     });
 });
 
-test('it never shows together with visual novel mode, whichever is asked for first, and is back once that is off', () => {
+test('the background and visual novel mode never show together, and the background is back once the mode is off', () => {
     const { bridge, look } = page('backgrounds/forest.jpg');
     bridge.setChatBackground(true);
     bridge.setVisualNovel(LOOK);

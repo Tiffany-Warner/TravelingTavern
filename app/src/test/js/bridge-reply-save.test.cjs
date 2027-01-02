@@ -192,7 +192,7 @@ test('the select time limit does not end the select during the save wait', async
     assert.ok(!t.errors().some((e) => e.includes('No chat change')));
 });
 
-test('the wait ends after 60 s without a save: the switch goes ahead and an error is reported once', async () => {
+test('after 60 seconds without a save the other chat opens all the same, and one error is reported', async () => {
     const t = await boot();
     startReply(t);
     await t.c.advance(500);
@@ -206,7 +206,7 @@ test('the wait ends after 60 s without a save: the switch goes ahead and an erro
     assert.equal(reports.length, 1);
 });
 
-test('a failed stream (isStopped) is not waited for', async () => {
+test("a reply that was stopped or failed isn't waited for", async () => {
     const t = await boot();
     startReply(t);
     await t.c.advance(500);
@@ -218,7 +218,7 @@ test('a failed stream (isStopped) is not waited for', async () => {
     assert.equal(t.selects.length, 1);
 });
 
-test('a reply that is not streamed (no processor) is not waited for', async () => {
+test("opening another chat doesn't wait when no streamed reply is running", async () => {
     const t = await boot();
     t.script.is_send_press = true;
     t.setStop(true);
@@ -245,7 +245,7 @@ test('reloadChat queued during the reply runs only after its save', async () => 
     assert.deepEqual(reloads, [null]);
 });
 
-test('newChat answers busy in the unsaved window and goes ahead after the save', async () => {
+test('New chat answers busy until the reply is saved, and works after it', async () => {
     const t = await boot();
     startReply(t);
     await t.c.advance(500);
@@ -261,7 +261,7 @@ test('newChat answers busy in the unsaved window and goes ahead after the save',
     assert.notEqual(second && second.error, 'busy');
 });
 
-test('deleteChat of the open chat answers busy in the unsaved window and goes ahead after the save', async () => {
+test('deleting the open chat answers busy until the reply is saved, and works after it', async () => {
     const t = await boot();
     const closes = [];
     t.script.closeCurrentChat = () => { closes.push(t.script.streamingProcessor); return Promise.resolve(true); };
@@ -314,7 +314,7 @@ test('another chat of the same character waits for a running reply, then its sav
     assert.equal(opened[0].sendPress, false);
 });
 
-test('another chat of the same character is never opened late: the limit ends the wait', async () => {
+test('an open that waits too long is given up, and never happens late', async () => {
     const t = await boot();
     const opened = [];
     t.ctx.openCharacterChat = (file) => { opened.push(file); return Promise.resolve(); };
@@ -333,7 +333,7 @@ test('another chat of the same character is never opened late: the limit ends th
 
 // ---- Slow link (1.1.0 fix): the reply-save wait ends at the save, 60 s is only a cap ----
 
-test('a slow save: the wait outlasts 3 s and ends when the chat save completes', async () => {
+test('a slow save is waited for until it is done, longer than 3 seconds', async () => {
     const t = await boot();
     let reloads = [];
     t.ctx.reloadCurrentChat = () => { reloads.push(t.c.now()); return Promise.resolve(); };
@@ -403,7 +403,7 @@ test('an untouched chat with an outdated greeting is still refreshed and saved',
     assert.equal(t.ctx.chat[0].mes, 'New hello');
 });
 
-test('an open waits while SillyTavern is still loading a chat (the lease reopen), then answers', async () => {
+test('opening a chat waits until SillyTavern has loaded the one it is loading, then answers', async () => {
     const t = await boot();
     t.ctx.chatMetadata = {}; // the reopen's getChat is in flight for Ada
     t.bridge().selectCharacter('o1', 'Ada.png', null, false);
@@ -462,7 +462,7 @@ test('a chat load that starts during the greeting refresh stops its save', async
     assert.deepEqual(t.saves, [], 'no greeting-only save over a loading chat');
 });
 
-test('without PerformanceObserver the wait ends when SillyTavern clears its processor', async () => {
+test('in a browser without PerformanceObserver, the wait ends when SillyTavern is done with the reply', async () => {
     const t = await boot({ noPerf: true });
     startReply(t);
     await t.c.advance(500);
@@ -475,7 +475,7 @@ test('without PerformanceObserver the wait ends when SillyTavern clears its proc
     assert.equal(t.selects.length, 1);
 });
 
-test('a group chat save also ends the wait', async () => {
+test('the save of a group chat ends the wait too', async () => {
     const t = await boot();
     startReply(t);
     await t.c.advance(500);
@@ -488,7 +488,7 @@ test('a group chat save also ends the wait', async () => {
     assert.equal(t.selects.length, 1);
 });
 
-test('an open replaced while it waits for a chat load never starts', async () => {
+test('when a second chat is opened during the wait, the first one never opens', async () => {
     const t = await boot();
     t.ctx.chatMetadata = {}; // a load is running for Ada
     t.bridge().selectCharacter('q1', 'Bo.png', null, false);
@@ -602,7 +602,7 @@ test('Send and Write for me answer busy while a reply is starting, and a page re
     assert.deepEqual(t.reloadPosts('x'), ['reply', 'reloadable']);
 });
 
-test('the "…" card shows from the tap on, without Stop, and goes when the reply is over', async () => {
+test('the "…" card shows from the tap on without Stop, and goes when the reply is over', async () => {
     const t = await bootStarting({ card: true });
     await t.ctx.eventSource.emit('GENERATION_STARTED', 'normal', {}, false);
     assert.equal(t.cards.length, 0, 'another reply waits for Stop');
@@ -613,7 +613,7 @@ test('the "…" card shows from the tap on, without Stop, and goes when the repl
     assert.equal(t.cards.length, 0);
 });
 
-test('while a part saves the open chat no chat is opened, started or deleted, not even after the select time limit', async () => {
+test("no chat is opened, started or deleted while one of the app's page scripts saves the open chat", async () => {
     const t = await bootStarting(); let end; const saved = t.p.kit.asChatSave(() => new Promise((r) => { end = r; }));
     t.bridge().selectCharacter('p1', 'Bo.png', null, false); await t.c.advance(50); assert.equal(t.selects.length, 0, 'inside the 100 ms SillyTavern waits');
     t.bridge().newChat('p2', false, 'Ada.png'); t.bridge().deleteChat('p3', 'Ada.png', 'chat'); t.bridge().deleteCharacter('p4', 'Ada.png'); await t.c.advance(10);
@@ -621,7 +621,7 @@ test('while a part saves the open chat no chat is opened, started or deleted, no
     await t.c.advance(8000); assert.equal(t.selects.length, 0); end(true); assert.equal(await saved, true); await t.c.advance(200); assert.equal(t.selects.length, 1); assert.deepEqual(t.errors(), []);
 });
 
-test('a part cannot start a save while the page is switching', async () => {
+test("a page script can't start a save while another chat is being opened", async () => {
     const t = await bootStarting(); let go; t.ctx.selectCharacterById = () => new Promise((r) => { go = r; }); let asked = 0;
     t.bridge().selectCharacter('q1', 'Bo.png', null, false); await t.c.advance(200); assert.ok(go);
     assert.equal(await t.p.kit.asChatSave(async () => { asked++; return true; }), false); assert.equal(asked, 0); go(); await t.c.advance(200); assert.equal(await t.p.kit.asChatSave(async () => true), true);
@@ -638,7 +638,7 @@ function chatServer(t, saveMs) {
     return files;
 }
 
-test('what the user changes during a part\'s slow save, which SillyTavern then never saves, is saved after it, before a switch', async () => {
+test("what the user changes during a page script's slow save is saved after it, before another chat opens", async () => {
     const t = await bootStarting(); const files = chatServer(t, 10000);
     const saved = t.p.kit.asChatSave(async () => { await t.ctx.saveMetadata(); return true; }); await t.c.advance(300);
     t.ctx.chat[0].mes = 'edited'; t.ctx.saveMetadata(); t.bridge().selectCharacter('e1', 'Bo.png', null, false);
@@ -646,32 +646,32 @@ test('what the user changes during a part\'s slow save, which SillyTavern then n
     await t.c.advance(12000); assert.deepEqual(files, [['hello'], ['edited']]); assert.equal(t.selects.length, 1); assert.deepEqual(t.errors(), []);
 });
 
-test('the open chat is read again only after such a change is saved', async () => {
+test("the chat is read again only after a change made during a page script's save is saved", async () => {
     const t = await bootStarting(); const files = chatServer(t, 10000); t.p.kit.asChatSave(async () => { await t.ctx.saveMetadata(); return true; }); await t.c.advance(300);
     t.ctx.chat[0].mes = 'edited'; t.bridge().reloadChat(false); await t.c.advance(15000); assert.equal(t.p.rereads.length, 0); await t.c.advance(9000); assert.equal(files.length, 2); assert.equal(t.p.rereads.length, 1);
 });
 
-test('a message sent during a part\'s save is saved once its reply is over; nothing changed means no second save', async () => {
+test("a message sent during a page script's save is saved once its reply is over, and without changes there is no second save", async () => {
     const t = await bootStarting(); const files = chatServer(t, 3000);
     const quiet = t.p.kit.asChatSave(async () => { await t.ctx.saveMetadata(); return true; }); await t.c.advance(9000); await quiet; assert.equal(files.length, 1);
     t.p.kit.asChatSave(async () => { await t.ctx.saveMetadata(); return true; }); await t.c.advance(300); t.ctx.chat.push({ is_user: true, mes: 'hi', send_date: 'd1' }); startReply(t);
     await t.c.advance(90000); assert.equal(files.length, 2, 'not during the reply'); t.script.streamingProcessor = null; t.script.is_send_press = false; t.setStop(false); await t.c.advance(70000); assert.deepEqual(files.at(-1), ['hello', 'hi']);
 });
 
-test('another chat open by then is never saved for it', async () => {
+test("when another chat is open by then, that chat isn't saved by mistake", async () => {
     const t = await bootStarting(); const files = chatServer(t, 3000); t.p.kit.asChatSave(async () => { await t.ctx.saveMetadata(); return true; }); await t.c.advance(300);
     t.ctx.chat[0].mes = 'x'; startReply(t); await t.c.advance(5000); t.ctx.chatMetadata = { integrity: 'other' }; t.script.streamingProcessor = null; t.script.is_send_press = false; t.setStop(false); await t.c.advance(80000); assert.equal(files.length, 1);
     t.bridge().selectCharacter('g', 'Bo.png', null, false); await t.c.advance(500); assert.equal(t.selects.length, 1, 'nothing is held any more');
 });
 
-test('Branch waits for a part\'s save, and a part\'s save for a branch', async () => {
+test("Branch waits for a page script's save, and such a save waits for a branch", async () => {
     const t = await bootStarting(); let end; t.p.kit.asChatSave(() => new Promise((r) => { end = r; })); t.bridge().messageAction('b1', 0, 'd0', 'branch', 'Ada.png'); await t.c.advance(10);
     assert.equal(t.posted.find((m) => m.requestId === 'b1').error, 'busy'); end(true); await t.c.advance(10);
     t.bridge().messageAction('b2', 0, 'd0', 'branch', 'Ada.png'); await t.c.advance(10); assert.equal(await t.p.kit.asChatSave(async () => true), false); assert.equal(t.p.kit.isChatChanging(), true);
     await t.ctx.eventSource.emit('CHAT_CHANGED'); assert.equal(t.p.kit.isChatChanging(), false); assert.equal(await t.p.kit.asChatSave(async () => true), true);
 });
 
-test('a second save that never ends holds the page for a minute at most', async () => {
+test('a second save that never ends holds up the page for a minute at most', async () => {
     const t = await bootStarting(); let end; t.p.kit.asChatSave(() => new Promise((r) => { end = r; })); await t.c.advance(10); t.ctx.chat[0].mes = 'edited'; t.ctx.saveMetadata = () => new Promise(() => {}); end(true);
     await t.c.advance(30000); t.bridge().newChat('h1', false, 'Ada.png'); await t.c.advance(10); assert.equal(t.posted.find((m) => m.requestId === 'h1').error, 'busy');
     await t.c.advance(31000); t.bridge().selectCharacter('h2', 'Bo.png', null, false); await t.c.advance(500); assert.equal(t.selects.length, 1);
@@ -688,7 +688,7 @@ async function bootShowing() {
     return Object.assign(t, { kit: () => kit, shown: () => shown, draws: () => draws });
 }
 
-test('a streamed reply whose save takes seconds is drawn again after that save', async () => {
+test('a streamed reply is shown again after its slow save', async () => {
     const t = await bootShowing();
     startReply(t); await t.c.advance(1000);
     unblockReply(t); await t.c.advance(300);
@@ -697,14 +697,14 @@ test('a streamed reply whose save takes seconds is drawn again after that save',
     const draws = t.draws(); await t.c.advance(20000); assert.equal(t.draws(), draws, 'no redrawing goes on'); assert.deepEqual(t.saves, []);
 });
 
-test('Regenerate, a swipe to SillyTavern: drawn again when SillyTavern lets go of the swipe', async () => {
+test('after Regenerate the reply is shown once SillyTavern has finished its swipe', async () => {
     const t = await bootShowing();
     t.swipe = 'swiping'; startReply(t); t.setBody('swiping', true); await t.c.advance(1000);
     unblockReply(t); await saveReply(t, 3000); await t.c.advance(500); assert.equal(t.shown(), false, 'the swipe still runs');
     t.swipe = 'none'; t.setBody('swiping', false); assert.equal(t.shown(), true);
 });
 
-test('a swipe to a reply that is there sets no flag: drawn again after its save, also one that failed', async () => {
+test('after a swipe to an existing reply, the reply is shown once its save ended, even when that failed', async () => {
     for (const status of [200, 500]) {
         const t = await bootShowing();
         t.swipe = 'swiping'; await t.ctx.eventSource.emit('MESSAGE_SWIPED', 1); assert.equal(t.shown(), false);
@@ -713,7 +713,7 @@ test('a swipe to a reply that is there sets no flag: drawn again after its save,
     }
 });
 
-test("a part's save that ends last: drawn again after it, and after the later changes it saves", async () => {
+test("when a page script's save ends last, the reply is shown after it and after the changes it still saves", async () => {
     const t = await bootShowing(); const save = () => t.kit().asChatSave(() => new Promise((r) => { t.end = r; }));
     let done = save(); await t.c.advance(10); await t.ctx.eventSource.emit('MESSAGE_RECEIVED', 1); assert.equal(t.shown(), false);
     t.end(true); assert.equal(await done, true); assert.equal(t.shown(), true);
@@ -723,12 +723,12 @@ test("a part's save that ends last: drawn again after it, and after the later ch
     endLater(); await t.c.advance(200); assert.equal(t.shown(), true);
 });
 
-test('without the app\'s port the page still draws again', async () => {
+test('the reply is shown again even when the page runs without the app', async () => {
     const t = await bootShowing(); t.dropPort();
     startReply(t); await t.c.advance(500); unblockReply(t); await saveReply(t, 2000); await t.c.advance(200); assert.equal(t.shown(), true);
 });
 
-test('a request that fails before SillyTavern shows Stop: drawn again once it is over', async () => {
+test('when a request fails before SillyTavern shows Stop, the chat is shown again once it is over', async () => {
     const t = await bootShowing();
     t.ctx.onlineStatus = 'Valid'; t.bridge().impersonate('w1'); assert.equal(t.posted.find((m) => m.requestId === 'w1').ok, true); t.script.is_send_press = true; await t.ctx.eventSource.emit('GENERATION_STARTED', 'impersonate', {}, false);
     await t.c.advance(1000); assert.equal(t.shown(), false);
@@ -748,21 +748,21 @@ async function replyEndedWithSelect(t) {
     assert.equal(t.selects.length, 0); return ended;
 }
 
-test('compressed saves: one asked for before the reply ended, but sent after it, is not the reply\'s', async () => {
+test("a compressed save asked for before the reply ended doesn't count as the reply's save", async () => {
     const t = await boot(); const ended = await replyEndedWithSelect(t);
     compressing(t, { [ended + 100]: ended - 50, [ended + 400]: ended + 200 });
     t.completeChatSave(ended + 100, '/api/chats/save', 200); await t.c.advance(300); assert.equal(t.selects.length, 0);
     t.completeChatSave(ended + 400, '/api/chats/save', 200); await t.c.advance(300); assert.equal(t.selects.length, 1);
 });
 
-test('compressed saves: a 415 is not the end of the reply\'s save, its plain repeat is', async () => {
+test("a compressed save refused with 415 doesn't count as the reply's save, but the plain one after it does", async () => {
     const t = await boot(); const ended = await replyEndedWithSelect(t);
     compressing(t, { [ended + 100]: ended + 10, [ended + 200]: ended + 10 });
     t.completeChatSave(ended + 100, '/api/chats/save', 415); await t.c.advance(300); assert.equal(t.selects.length, 0);
     t.completeChatSave(ended + 200, '/api/chats/save', 200); await t.c.advance(300); assert.equal(t.selects.length, 1);
 });
 
-test('compressed saves: a watch for one save takes neither an older one nor a 415', async () => {
+test('waiting for one compressed save ignores an older save and a 415', async () => {
     const t = await bootShowing(); await t.c.advance(1000); const now = t.c.now();
     compressing(t, { [now + 10]: now - 5, [now + 20]: now + 1, [now + 30]: now + 1 });
     const watch = t.kit().watchUpload('/api/chats/save', 60000);

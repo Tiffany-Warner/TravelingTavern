@@ -56,7 +56,7 @@ test('a chat that was scrolled up by less than the keyboard takes does not jump 
     assert.strictEqual(chat.away(), 100);
 });
 
-test('full SillyTavern keeps its own way', () => {
+test("in full SillyTavern the app doesn't change how the chat moves", () => {
     const chat = openChat({ height: 400, away: 0, clean: false });
     chat.resize(700, 300);
     assert.strictEqual(chat.away(), 300);

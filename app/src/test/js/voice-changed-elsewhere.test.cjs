@@ -48,7 +48,7 @@ async function openWithNote() {
     return Object.assign(app, { shown, changeElsewhere, isNote: () => card().classList.contains('tt-voice-note'), state: () => card().querySelector('.tt-voice').getAttribute('data-state') });
 }
 
-test('a voice note that nobody changed keeps its audio, also when only its date is another one', async () => {
+test("a voice note that wasn't changed keeps its audio, even when only its date differs", async () => {
     const app = await openWithNote();
     await app.changeElsewhere(() => {});
     assert.deepEqual([app.isNote(), app.state()], [true, 'ready']);
@@ -56,13 +56,13 @@ test('a voice note that nobody changed keeps its audio, also when only its date 
     assert.deepEqual([app.isNote(), app.state()], [true, 'ready']);
 });
 
-test('one that was edited is a voice note without audio', async () => {
+test('a voice note whose text was edited elsewhere stays one, but without audio', async () => {
     const app = await openWithNote();
     await app.changeElsewhere((reply) => { reply.mes = 'On the river.'; });
     assert.deepEqual([app.isNote(), app.state()], [true, 'empty']);
 });
 
-test('another reply, or more of it, is an ordinary message, and the swipe before it still has its audio', async () => {
+test('a different or longer reply is an ordinary message, and the swipe before it keeps its audio', async () => {
     const app = await openWithNote();
     await app.changeElsewhere((reply) => { Object.assign(reply, { swipe_id: 2, mes: 'In a tent.', send_date: '9' }); });
     assert.equal(app.isNote(), false);
@@ -72,7 +72,7 @@ test('another reply, or more of it, is an ordinary message, and the swipe before
     assert.deepEqual([app.isNote(), app.state()], [true, 'ready']);
 });
 
-test('an edit in the app deletes the audio, but not while another swipe names it', async () => {
+test('editing a voice note in the app deletes its audio, unless another swipe uses the file', async () => {
     const app = await openWithNote();
     app.shown().mes = 'On the river.';
     app.shown().swipe_info[0].extra = structuredClone(app.shown().extra);
