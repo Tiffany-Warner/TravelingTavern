@@ -136,9 +136,8 @@ class MemoryBooksRepositoryImpl @Inject constructor(
     override suspend fun answerQuestion(id: Long, answer: MemoryAnswer): Result<Unit> {
         val current = numberedQuestion.value?.takeIf { it.question.id == id && question.value?.id == id } ?: return failure(MemoryBooksFailure.Gone)
         val requestId = "mbq${nextRequestId.incrementAndGet()}"
-        val limit = if (answer == MemoryAnswer.MoveOn || answer == MemoryAnswer.KeepPlace) PROGRESS_TIMEOUT else QUESTION_TIMEOUT
         val send = suspend { client.answerMemoryQuestion(requestId, current.pageId, answer.toPage(), (answer as? MemoryAnswer.Lorebook)?.name) }
-        val reply = awaitReply(send, limit) {
+        val reply = awaitReply(send, QUESTION_TIMEOUT) {
             it is BridgeMessage.MemoryQuestionResult && it.requestId == requestId
         } as? BridgeMessage.MemoryQuestionResult
         return outcome("Memory question", ok = reply?.ok, error = reply?.error)
@@ -394,10 +393,7 @@ class MemoryBooksRepositoryImpl @Inject constructor(
         private const val KIND_MEMORY = "memory"
         val ACTION_TIMEOUT = 10.seconds
 
-        /** The page saves the chat for some answers, and waits until Memory Books is done with the question. */
-        val QUESTION_TIMEOUT = 25.seconds
-
-        /** Memory Books checks the memory and the chat before it moves on: the page waits up to 40 s for it. */
-        val PROGRESS_TIMEOUT = 60.seconds
+        /** Longer than the page waits for Memory Books, whatever the answer: with its slowest one, about 63 s (`memory-questions.js`). */
+        val QUESTION_TIMEOUT = 70.seconds
     }
 }

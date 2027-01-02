@@ -33,6 +33,7 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
@@ -232,7 +233,7 @@ class MemoryBooksRepositoryImplTest {
 
     private fun summaries(id: Int, kind: String = """"tier":"Arc","level":1""") = bridge.onRawMessage(
         """{"v":1,"type":"summaryPreview","id":$id,$kind,"choices":true,"saved":1,"leftOver":2,""" +
-            """"cards":[{"index":0,"heading":"Arc 1","title":"T","content":"C","keywords":["a"],"keep":true,""" +
+            """"cards":[{"index":0,"title":"T","content":"C","keywords":["a"],"keep":true,""" +
             """"sources":[{"title":"[001] - One"}]}],""" +
             """"chat":{"characterId":"Mara.png","chatFile":"Mara - 1","name":"Mara"}}"""
     )
@@ -387,6 +388,24 @@ class MemoryBooksRepositoryImplTest {
             assertEquals(failure, failureOf(repository.answerQuestion(id, MemoryAnswer.DeleteAffected)))
         }
         assertEquals(MemoryBooksFailure.Gone, failureOf(repository.answerQuestion(id + 100, MemoryAnswer.Later)))
+    }
+
+    @Test
+    fun `every answer gets as long as the page waits for Memory Books`() = runTest {
+        val repository = repository()
+        ask(4)
+        val id = checkNotNull(repository.question.value).id
+        coEvery { client.answerMemoryQuestion(any(), any(), any(), any()) } coAnswers {
+            val requestId = firstArg<String>()
+            backgroundScope.launch {
+                delay(63.seconds)
+                bridge.onRawMessage("""{"v":1,"type":"memoryQuestionResult","requestId":"$requestId","ok":true}""")
+            }
+            true
+        }
+        for (answer in listOf(MemoryAnswer.SaveSummary, MemoryAnswer.ForgetSummary, MemoryAnswer.MoveOn)) {
+            assertTrue("$answer", repository.answerQuestion(id, answer).isSuccess)
+        }
     }
 
     @Test
