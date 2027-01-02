@@ -128,7 +128,7 @@ private val PICTURE_HEIGHT = 200.dp
 private fun ChatBackgroundSheetPreview() = TravelingTavernTheme {
     Surface {
         ChatBackgroundSheetContent(
-            ChatBackgroundUiState("Ivy", ChatBackground("file:///a", "file:///b", PhotoCrop.Full, 1f), portraitUrl = "portrait"),
+            ChatBackgroundUiState("Ivy", ChatBackground("file:///a", "file:///b", PhotoCrop.Full, originalAspect = 1f, brightness = 1f), portraitUrl = "portrait"),
             windowAspect = 9f / 20f,
             actions = ChatBackgroundActions()
         )

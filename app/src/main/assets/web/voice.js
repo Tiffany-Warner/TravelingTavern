@@ -261,10 +261,13 @@
             const mark = savedMark(message);
             const of = mark && mark.from === 'character' ? mark.of : null;
             if (!isObject(of) || of.text === printOf(message[M.text])) return mark;
-            return of.date === dateOf(message) ? plainMark(mark.spoken) : null;
+            return of.date === dateOf(message) ? plainMark() : null;
         }
 
-        /** What tells text [text] from another one without keeping it: its length and a hash. */
+        /**
+         * What tells text [text] from another one without keeping it: its length and a hash. It is saved in chats, so the way it is
+         * worked out must stay the same, or voice notes that are there already would count as changed and lose their audio.
+         */
         function printOf(text) {
             const all = String(text || '');
             let hash = 0;

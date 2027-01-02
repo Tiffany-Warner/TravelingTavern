@@ -166,8 +166,8 @@ interface MemoryBooksRepository {
     val availability: StateFlow<MemoryBooksAvailability>
 
     /**
-     * True while a SillyTavern pop-up the app doesn't show itself waits for an answer in the page (the
-     * previews the app reviews natively aren't among them); false after a reload and while parked.
+     * True while a SillyTavern pop-up waits for an answer in the page, also one whose question the app asks
+     * ([question]); the previews the app reviews aren't among them. False after a reload and while parked.
      */
     val popupWaiting: StateFlow<Boolean>
 

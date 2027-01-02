@@ -11,5 +11,5 @@ interface CharacterImportRepository {
      * instead. Cancelling stops the request; a character that had already landed then shows in the library.
      * A card whose expression pictures would replace some of another character is sent only with [replaceExpressions].
      */
-    suspend fun importCard(uri: String, replaceExpressions: Boolean = false): CardImportResult
+    suspend fun importCard(uri: String, replaceExpressions: Boolean): CardImportResult
 }

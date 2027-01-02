@@ -848,13 +848,13 @@
             kit.post('presetResult', Object.assign({ requestId: requestId, ok: !result.error }, result));
         }
 
-        /** Answers `presetRules` tagged [requestId]: preset [name]'s text rules as in its file, and whether they may run. */
+        /** Answers `presetRules` tagged [requestId]: preset [name]'s text rules as in its file. */
         function requestPresetRules(requestId, name) {
             const result = { requestId: requestId, ok: false };
             try {
                 const ctx = kit.context();
                 const preset = savedPreset(ctx, name);
-                if (preset !== undefined) Object.assign(result, { ok: true, rules: rulesOf(preset), on: areRulesOn(ctx, name) });
+                if (preset !== undefined) Object.assign(result, { ok: true, rules: rulesOf(preset) });
             } catch (e) {
                 kit.postError('Text rules not read: ' + (e && e.name));
             }

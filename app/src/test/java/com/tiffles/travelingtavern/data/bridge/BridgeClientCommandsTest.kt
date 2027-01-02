@@ -363,7 +363,7 @@ class BridgeClientCommandsTest {
                 answerSummaryPreview("r", 3, "accept", listOf(EditedSummary(1, "Title", "text", listOf("a"), keep = false)))
             },
             tap("""answerMemoryQuestion("r",3,"lorebook","Harbor")""") { answerMemoryQuestion("r", 3, "lorebook", "Harbor") },
-            tap("""answerMemoryQuestion("r",4,"later",null)""") { answerMemoryQuestion("r", 4, "later") },
+            tap("""answerMemoryQuestion("r",4,"later",null)""") { answerMemoryQuestion("r", 4, "later", null) },
             tap("""cancelMemoryJob("r","j1")""") { cancelMemoryJob("r", "j1") },
             tap("""retryMemoryJob("r","j1")""") { retryMemoryJob("r", "j1") },
             app("""requestChatDisplay("r")""") { requestChatDisplay("r") },

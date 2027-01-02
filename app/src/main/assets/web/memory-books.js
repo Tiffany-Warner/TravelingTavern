@@ -450,7 +450,6 @@
         function cardInfo(card, choices) {
             return {
                 index: card.index,
-                heading: card.heading,
                 title: card.title.value,
                 content: card.content.value,
                 keywords: splitKeywords(card.keywords.value),

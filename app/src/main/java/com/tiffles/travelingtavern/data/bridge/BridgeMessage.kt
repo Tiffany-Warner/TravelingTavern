@@ -870,10 +870,9 @@ sealed interface BridgeMessage {
     data class PresetRules(
         val requestId: String,
         val ok: Boolean,
-        val rules: JsonArray = JsonArray(emptyList()),
-        val on: Boolean = false
+        val rules: JsonArray = JsonArray(emptyList())
     ) : BridgeMessage {
-        override fun toString() = "PresetRules(requestId=$requestId, ok=$ok, ${rules.size} rules, on=$on)"
+        override fun toString() = "PresetRules(requestId=$requestId, ok=$ok, ${rules.size} rules)"
     }
 
     /** The answer to `requestRenameOutcome`: whether the server has a preset of the old and of the new name. */
@@ -1158,7 +1157,7 @@ sealed interface BridgeMessage {
         val entries: List<MemoryEntryDto> = emptyList()
     ) : BridgeMessage
 
-    /** Whether a SillyTavern pop-up the app doesn't show itself is open in the page. */
+    /** Whether a SillyTavern pop-up other than a review waits for an answer in the page. */
     @Serializable
     data class PopupWaiting(val waiting: Boolean = false) : BridgeMessage
 
@@ -1207,7 +1206,6 @@ sealed interface BridgeMessage {
 @Serializable
 data class SummaryCardDto(
     val index: Int,
-    val heading: String = "",
     val title: String,
     val content: String,
     val keywords: List<String> = emptyList(),

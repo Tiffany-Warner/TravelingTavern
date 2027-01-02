@@ -193,7 +193,7 @@ class PresetRepositoryImplTest {
     fun `a preset's rules, and why there are none`() = test {
         coEvery { client.requestPresetRules(any(), any()) } answers { requestId = firstArg(); true }
         val read = async { repository.rules("A") }
-        page("presetRules", ""","requestId":"$requestId","ok":true,"on":false,"rules":[{"scriptName":"Hide"},{"disabled":true}]""")
+        page("presetRules", ""","requestId":"$requestId","ok":true,"rules":[{"scriptName":"Hide"},{"disabled":true}]""")
         val rules = (read.await() as SavedRules.Read).rules
         assertEquals("Hide" to 1, rules.rules.single().name to rules.offInFile)
 

@@ -12,7 +12,7 @@ data class ChatBackground(
     val originalUri: String,
     val crop: PhotoCrop,
     val originalAspect: Float,
-    val brightness: Float = 1f
+    val brightness: Float
 )
 
 /** What became of a picture that was to be a chat's background. */

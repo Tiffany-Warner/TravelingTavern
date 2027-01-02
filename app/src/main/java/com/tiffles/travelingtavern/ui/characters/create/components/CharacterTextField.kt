@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.ui.components.FieldLabel
 import com.tiffles.travelingtavern.ui.components.LongTextField
-import com.tiffles.travelingtavern.ui.components.SpokenLabel
 import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**

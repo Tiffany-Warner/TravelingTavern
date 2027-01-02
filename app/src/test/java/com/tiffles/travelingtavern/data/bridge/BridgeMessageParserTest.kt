@@ -487,7 +487,7 @@ class BridgeMessageParserTest {
     fun `an imported preset and its rules, never logging what they hold`() {
         val added = parse("""{"v":1,"type":"presetResult","requestId":"p1","ok":true,"name":"Secret"}""")
         val adding = parse("""{"v":1,"type":"presetAdding","requestId":"p1","name":"Secret","names":["Secret 0"]}""")
-        val rules = parse("""{"v":1,"type":"presetRules","requestId":"p2","ok":true,"on":true,"rules":[{"scriptName":"Secret"}]}""")
+        val rules = parse("""{"v":1,"type":"presetRules","requestId":"p2","ok":true,"rules":[{"scriptName":"Secret"}]}""")
         val list = parse(
             """{"v":1,"type":"presets","isChatCompletion":true,"apiName":"x","names":["Secret"],"selected":null,"rules":[{"name":"Secret","count":4,"on":false}]}"""
         )

@@ -8,7 +8,6 @@ import com.tiffles.travelingtavern.domain.FakeMemoryBooksRepository
 import com.tiffles.travelingtavern.domain.FakeVisualNovelRepository
 import com.tiffles.travelingtavern.domain.model.appearance.MessageLook
 import com.tiffles.travelingtavern.domain.model.appearance.MessageTextSize
-import com.tiffles.travelingtavern.domain.model.appearance.NeutralTint
 import com.tiffles.travelingtavern.domain.model.appearance.Rgb
 import com.tiffles.travelingtavern.domain.model.appearance.TextRoom
 import com.tiffles.travelingtavern.domain.model.appearance.VisualNovelSettings

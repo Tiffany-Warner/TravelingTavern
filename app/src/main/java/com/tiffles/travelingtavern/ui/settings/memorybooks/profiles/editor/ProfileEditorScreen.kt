@@ -53,7 +53,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tiffles.travelingtavern.R
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBooksLimits
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryPrompt
-import com.tiffles.travelingtavern.domain.model.memorybooks.ProfileConnection
 import com.tiffles.travelingtavern.ui.components.Choice
 import com.tiffles.travelingtavern.ui.components.ChoiceSheet
 import com.tiffles.travelingtavern.ui.components.EmptyState

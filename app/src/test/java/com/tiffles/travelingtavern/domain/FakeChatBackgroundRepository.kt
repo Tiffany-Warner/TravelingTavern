@@ -17,7 +17,7 @@ class FakeChatBackgroundRepository : ChatBackgroundRepository {
     /** Set: a save waits for it. */
     var slow: CompletableDeferred<Unit>? = null
 
-    override suspend fun set(characterId: String, uri: String, crop: PhotoCrop) = save(characterId, ChatBackground(uri, uri, crop, 1f))
+    override suspend fun set(characterId: String, uri: String, crop: PhotoCrop) = save(characterId, ChatBackground(uri, uri, crop, originalAspect = 1f, brightness = 1f))
 
     override suspend fun recrop(characterId: String, crop: PhotoCrop) = save(characterId, backgrounds.value!!.getValue(characterId).copy(crop = crop))
 

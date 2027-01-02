@@ -340,7 +340,7 @@ class BridgeRepository @Inject constructor(private val lease: LeaseStateStore) {
         is BridgeMessage.Presets -> "presets (${names.size}) isChatCompletion=$isChatCompletion"
         is BridgeMessage.PresetResult -> if (ok) "presetResult ok" else "presetResult ${error.orEmpty()}"
         is BridgeMessage.PresetAdding -> "presetAdding"
-        is BridgeMessage.PresetRules -> "presetRules ok=$ok (${rules.size}) on=$on"
+        is BridgeMessage.PresetRules -> "presetRules ok=$ok (${rules.size})"
         is BridgeMessage.PresetNames -> "presetNames ok=$ok hasOld=$hasOld hasNew=$hasNew"
         is BridgeMessage.CharacterIds -> if (ok) "characterIds (${ids.size})" else "characterIds failed"
         is BridgeMessage.GenerationState -> "generationState $running"

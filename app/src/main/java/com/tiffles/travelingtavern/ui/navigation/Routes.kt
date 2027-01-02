@@ -253,7 +253,7 @@ object Routes {
             const val ARG_KIND = "kind"
             const val ROUTE = "memories/summary/{$ARG_CHARACTER_ID}/{$ARG_CHAT_FILE}?$ARG_KIND={$ARG_KIND}"
 
-            fun create(characterId: String, chatFile: String, kind: SummaryKind? = null): String =
+            fun create(characterId: String, chatFile: String, kind: SummaryKind?): String =
                 "memories/summary/${Uri.encode(characterId)}/${Uri.encode(chatFile)}" + kind?.let { "?$ARG_KIND=${it.name}" }.orEmpty()
         }
 

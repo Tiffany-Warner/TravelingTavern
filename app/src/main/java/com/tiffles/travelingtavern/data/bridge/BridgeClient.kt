@@ -975,7 +975,7 @@ class BridgeClient @Inject constructor(
      * [value] goes with `lorebook`, its name. Answered by `memoryQuestionResult` tagged [requestId]. User origin (the
      * lease is checked first): an answer can save the chat, and delete entries.
      */
-    suspend fun answerMemoryQuestion(requestId: String, questionId: Int, answer: String, value: String? = null) =
+    suspend fun answerMemoryQuestion(requestId: String, questionId: Int, answer: String, value: String?) =
         run(BridgeScript.call("answerMemoryQuestion", JsonPrimitive(requestId), JsonPrimitive(questionId), JsonPrimitive(answer), JsonPrimitive(value)))
 
     /**

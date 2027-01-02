@@ -3910,13 +3910,13 @@
     /** How long after that check SillyTavern may take at most to read the chat for the reply. */
     const REQUEST_READ_MS = 1000;
 
-    /** What [sendMessage] put in SillyTavern's own field (`value`) and its chat, until SillyTavern takes it from there. */
+    /** What [sendMessage] put in SillyTavern's own field, until SillyTavern takes it from there. */
     let unreadMessage = null;
 
     function isMessageUnread() {
         if (unreadMessage === null) return false;
         const input = document.querySelector(S.dom.sendTextarea);
-        if (!input || input.value !== unreadMessage.value) {
+        if (!input || input.value !== unreadMessage) {
             unreadMessage = null;
             post('sendState', { state: 'taken' });
         }
@@ -4564,7 +4564,7 @@
                 if (isCommand) noteChatWrite(); else noteReplyAsked();
                 setInputText(input, message);
                 // The field's own copy: it changes line breaks.
-                unreadMessage = isCommand ? null : { value: input.value };
+                unreadMessage = isCommand ? null : input.value;
                 if (!isCommand) {
                     const ctx = context();
                     post('sendState', { state: 'waiting', text: message, characterId: currentCharacterId(ctx), chatFile: currentChatFile(ctx) });
@@ -5470,7 +5470,6 @@
         translator: function () { return i18nApi().then(function (module) { return module[A.translate]; }); },
         /** () → the names of the lorebooks the page knows at that moment. */
         lorebookLister: function () { return worldInfo().then(function (wi) { return function () { return lorebookNames(wi); }; }); },
-        learnLorebook: learnLorebook,
         readLorebook: readLorebook, popupModule: popupModule, scriptModule: scriptModule,
         modelConnected: isModelConnected, replyRunning: isReplyRunning, refusesReply: refusesReply, postJson: postJson, whileAsking: whileAsking,
         /** Reads the characters from the server again and sends them to the app. */

@@ -27,7 +27,7 @@ class ChatBackgroundTest {
 
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val taps = mutableListOf<String>()
-    private val background = ChatBackground("file:///shown", "file:///whole", PhotoCrop.Full, 1f)
+    private val background = ChatBackground("file:///shown", "file:///whole", PhotoCrop.Full, originalAspect = 1f, brightness = 1f)
     private val actions = ChatBackgroundActions(
         onEdit = { taps += "edit" }, onChoosePhoto = { taps += "photos" }, onBrowseFiles = { taps += "files" }, onUsePortrait = { taps += "portrait" },
         onAskToRemove = { taps += "ask" }, onRemove = { taps += "remove" }, onCancelRemove = { taps += "keep" }

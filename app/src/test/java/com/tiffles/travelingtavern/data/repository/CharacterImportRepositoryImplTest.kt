@@ -120,7 +120,7 @@ class CharacterImportRepositoryImplTest {
 
     private fun post(type: String, id: String, body: String) = bridge.onRawMessage("""{"v":1,"type":"$type","requestId":"$id",$body}""")
 
-    private fun TestScope.importing() = async { repository.importCard("content://card") }
+    private fun TestScope.importing() = async { repository.importCard("content://card", replaceExpressions = false) }
 
     private fun failed(failure: CardImportFailure) = CardImportResult.Failed(failure)
 

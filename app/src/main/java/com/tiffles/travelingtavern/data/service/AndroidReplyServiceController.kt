@@ -1,7 +1,6 @@
 package com.tiffles.travelingtavern.data.service
 
 import android.content.Context
-import android.content.Intent
 import android.os.Build
 import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
