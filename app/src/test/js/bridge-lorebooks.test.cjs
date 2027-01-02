@@ -437,3 +437,26 @@ test("a chat's lorebook is not set in another chat, during a reply or while the 
     await app.wait(20000);
     assert.equal(metadata(app).world_info, undefined);
 });
+
+// -- The app's photos
+
+for (const change of ['deleteLorebook', 'setLorebookPicture']) test('a memory being saved in another lorebook survives ' + change + ' of one with a photo', async () => {
+    const app = await openBooks();
+    assert.deepEqual(await app.ask('setLorebookPhoto', ['Ports', 'data:image/jpeg;base64,AAAA']), OK);
+    await app.wait(3000);
+
+    const book = await load(app, 'Isles');
+    book.entries[2] = { uid: 2, key: [], comment: 'New memory', content: 'New.', disable: false };
+    app.server.slow[EDIT] = 3000;
+    app.st.module.saveWorldInfo('Isles', book, true);
+    app.server.slow[EDIT] = 0;
+    await app.wait(50);
+    app.call(change, 'Ports', null);
+    await app.wait(15000);
+
+    const next = await load(app, 'Isles');
+    next.entries[3] = { uid: 3, key: [], comment: 'Next memory', content: 'Later.', disable: false };
+    app.st.module.saveWorldInfo('Isles', next, true);
+    await app.wait(5000);
+    assert.deepEqual(Object.keys(app.server.books.Isles.entries), ['0', '1', '2', '3']);
+});

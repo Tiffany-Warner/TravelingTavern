@@ -509,7 +509,8 @@
 
     /**
      * Deletes the app's photo at [path] unless a lorebook other than [except] still shows it (an
-     * imported copy keeps the same path). Any lorebook that can't be read counts as using it.
+     * imported copy keeps the same path). Any lorebook that can't be read counts as using it. The
+     * page's own copies stay as they are: one that is being saved would fall back to the version before.
      * Never throws: a photo left behind is only a stray file.
      */
     async function deletePhotoIfUnused(wi, path, except) {
@@ -518,9 +519,8 @@
             if (!ctx || !isOwnPhotoPath(path)) return;
             await wi[W.module.updateList]();
             const others = lorebookNames(wi).filter(function (n) { return n !== except; });
-            evict(wi, others);
             const paths = await Promise.all(others.map(function (n) {
-                return wi[W.module.load](n).then(photoPathOf, function () { return path; });
+                return savedLorebook(ctx, n).then(photoPathOf, function () { return path; });
             }));
             if (paths.indexOf(path) >= 0) return;
             const response = await postJson(ctx, S.api.imageDelete, { path: path });
