@@ -28,7 +28,8 @@ internal fun BridgeMessage.MemoryBook.toDomain() = MemoryBook(
     overlapAllowed = overlapAllowed,
     profile = profile,
     entries = entries.mapNotNull { it.toDomain() },
-    canMakeSummary = summaries
+    canMakeSummary = summaries,
+    chatLorebook = chatLorebook
 )
 
 /** Types the page's `summarySources` answer. A minimum the page left out reads as Memory Books' lowest. */

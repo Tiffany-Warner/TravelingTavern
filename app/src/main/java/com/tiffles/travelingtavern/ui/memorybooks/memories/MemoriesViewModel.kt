@@ -3,6 +3,8 @@ package com.tiffles.travelingtavern.ui.memorybooks.memories
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tiffles.travelingtavern.domain.model.lorebooks.Lorebook
+import com.tiffles.travelingtavern.domain.model.lorebooks.LorebookCard
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryBook
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryEntry
 import com.tiffles.travelingtavern.domain.model.memorybooks.MemoryKind
@@ -14,6 +16,7 @@ import com.tiffles.travelingtavern.domain.repository.ChatSessionRepository
 import com.tiffles.travelingtavern.domain.repository.MemoryBooksRepository
 import com.tiffles.travelingtavern.domain.repository.SummariesRepository
 import com.tiffles.travelingtavern.domain.repository.isChatLoading
+import com.tiffles.travelingtavern.domain.usecase.lorebooks.GetLorebooksUseCase
 import com.tiffles.travelingtavern.ui.memorybooks.OwnChat
 import com.tiffles.travelingtavern.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -38,11 +41,15 @@ sealed interface MemoriesUiState {
     /** Couldn't read Memory Books' data (the page didn't answer, or has another chat open now). */
     data object Failed : MemoriesUiState
 
-    /** No book to save into yet. [manual]: Memory Books picks it (Manual mode), in full SillyTavern. */
-    data class NoBook(val manual: Boolean) : MemoriesUiState
+    /**
+     * No book to save into yet. [manual]: Memory Books picks it (Manual mode), in full SillyTavern; the
+     * chat's own [lorebook] (null: none) is apart from that.
+     */
+    data class NoBook(val manual: Boolean, val lorebook: LorebookCard? = null) : MemoriesUiState
 
     /**
-     * The chat's Memory Book. [kinds]: the kinds present, for the filter chips (shown only when
+     * The chat's Memory Book. [lorebook]: the chat's own (null: none); [separateBook]: where memories go when that
+     * is another one (Manual mode). [kinds]: the kinds present, for the filter chips (shown only when
      * more than one); [selected] the chip on; [cards] that kind's entries, newest first, without the
      * memories of other chats in the same book, which are [fromOtherChats], newest first.
      * [coverage]: null when there are no memories yet. [make]: the Make a memory button.
@@ -58,7 +65,9 @@ sealed interface MemoriesUiState {
         val make: MakeMemoryState = MakeMemoryState(block = null, from = 0, profile = null),
         val summaryRun: SummaryRun? = null,
         val memoryFailed: Boolean = false,
-        val fromOtherChats: List<MemoryEntry> = emptyList()
+        val fromOtherChats: List<MemoryEntry> = emptyList(),
+        val lorebook: LorebookCard? = null,
+        val separateBook: LorebookCard? = null
     ) : MemoriesUiState {
         val bookName: String get() = book.name.orEmpty()
     }
@@ -91,6 +100,7 @@ class MemoriesViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val memoryBooks: MemoryBooksRepository,
     private val summaries: SummariesRepository,
+    getLorebooks: GetLorebooksUseCase,
     characters: CharacterRepository,
     chat: ChatSessionRepository
 ) : ViewModel() {
@@ -105,12 +115,15 @@ class MemoriesViewModel @Inject constructor(
     private val ownChat = OwnChat(characters, chat, characterId, chatFile, viewModelScope) { load(showLoading = loaded.value !is Loaded.Book) }
 
     val uiState: StateFlow<MemoriesUiState> =
-        combine(loaded, selectedKind, maker.activity, maker.attempt) { result, kind, now, attempt ->
+        combine(loaded, selectedKind, maker.activity, maker.attempt, getLorebooks()) { result, kind, now, attempt, lorebooks ->
             when (result) {
                 null -> MemoriesUiState.Loading
                 Loaded.Failed -> MemoriesUiState.Failed
-                is Loaded.Book -> if (result.book.name == null) MemoriesUiState.NoBook(result.book.manual)
-                else ready(result.book, kind, maker.state(result.book, now)).copy(
+                is Loaded.Book -> if (result.book.name == null) {
+                    MemoriesUiState.NoBook(result.book.manual, lorebooks.card(result.book.chatLorebook))
+                } else ready(result.book, kind, maker.state(result.book, now)).copy(
+                    lorebook = lorebooks.card(result.book.chatLorebook),
+                    separateBook = lorebooks.card(result.book.name.takeIf { it != result.book.chatLorebook }),
                     summaryRun = now.run?.takeIf { it.state in SHOWN_RUNS },
                     memoryFailed = maker.failureFor(result.book, attempt) == MakeMemoryFailure.NotMade
                 )
@@ -228,6 +241,11 @@ class MemoriesViewModel @Inject constructor(
         return MemoriesUiState.Ready(
             book, kinds, selected, own.newestFirst(selected), coverage(book, own), make, fromOtherChats = others.newestFirst(selected)
         )
+    }
+
+    /** Lorebook [name] as the Lorebooks tab shows it; only its name while the list has none like it. */
+    private fun List<LorebookCard>?.card(name: String?): LorebookCard? = name?.let {
+        this?.find { card -> card.lorebook.name == name } ?: LorebookCard(Lorebook(name, null, false, emptyList(), emptyList()), emptyList())
     }
 
     private fun List<MemoryEntry>.newestFirst(kind: MemoryKind?): List<MemoryEntry> = filter { it.kind == kind }

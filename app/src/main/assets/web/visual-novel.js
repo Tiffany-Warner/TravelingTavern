@@ -4,7 +4,7 @@
 //
 // It changes only how the page looks and where the chat stands. SillyTavern scrolls to the end of the chat as always: with
 // nothing under the newest message, that end shows the user's own message and the start of the reply until the reply needs the
-// room. While the mode is off nothing here does anything.
+// room. While the mode is off only the chat's place is kept, as its height changes and around an edited message.
 //
 // Full screen leaves the face free while the chat is at rest: at its end, with the keyboard closed. The messages keep their places;
 // only those above the line where Half screen begins are hidden then, so nothing jumps when that changes.
@@ -241,6 +241,8 @@
         /**
          * The keyboard or the message box took room or gave some back: the end of what is read stays where it was. SillyTavern
          * moves the chat too, just before this (its chat block's ResizeObserver), so this goes by the place from before both.
+         * It counts with visual novel mode off too: at the end of the chat SillyTavern can move it once more than the browser already
+         * did, as it compares heights in whole pixels with a place that has fractions, and the newest message goes out of view.
          */
         function onResize() {
             const element = chat();
@@ -262,7 +264,7 @@
                 showReplyEnd(element);
                 return;
             }
-            if (isOn() && height > 0 && !editedMessage(element)) {
+            if (document.body.classList.contains(S.cleanClass) && height > 0 && !editedMessage(element)) {
                 const kept = place + height - element.clientHeight;
                 // SillyTavern, or the "…" card, went to the end meanwhile: after Send the own message is to be seen.
                 const wentToEnd = distanceToEnd(element) <= AT_END_PX && element.scrollTop > Math.max(place, kept) + 1;

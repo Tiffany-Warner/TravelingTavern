@@ -41,7 +41,7 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
  * What Chat's ⋮ offers: [enabled] for what saves the chat (it waits for a reply); [chatShown] for reads of the
- * open chat; [memoryBooksOn] adds Memories. [character]: null while it isn't known, so there is nothing to edit or set.
+ * open chat; [memoryBooksOn]: Memories opens the chat's memories, else only its lorebook. [character]: null while it isn't known, so there is nothing to edit or set.
  */
 data class ChatMenuState(
     val enabled: Boolean,
@@ -76,8 +76,8 @@ fun ChatMenuSheet(state: ChatMenuState, actions: ChatActions, onDismiss: () -> U
 }
 
 /**
- * The menu's tiles. New chat and Lorebook wait while a reply is written, as they save the chat. Edit character doesn't: only
- * its Save waits. New chat has a line that says that a tap changes nothing yet.
+ * The menu's tiles. New chat waits while a reply is written, as it saves the chat, and so does Memories when it opens the
+ * chat's lorebook. Edit character doesn't: only its Save waits. New chat has a line that says that a tap changes nothing yet.
  */
 @Composable
 private fun ChatMenuContent(state: ChatMenuState, actions: ChatActions, onNewChat: () -> Unit, closeThen: (() -> Unit) -> Unit) {
@@ -87,14 +87,14 @@ private fun ChatMenuContent(state: ChatMenuState, actions: ChatActions, onNewCha
     SheetColumn(R.string.chat_menu_title) {
         TileGrid(
             columns = 3,
-            tiles = listOfNotNull(
+            tiles = listOf(
                 tile(R.drawable.ic_add_comment, R.string.chat_new_title, state.enabled, stringResource(R.string.chat_new_line), onNewChat),
-                if (state.memoryBooksOn) {
-                    tile(R.drawable.ic_bookmark_outline, R.string.memories_menu, state.chatShown) { closeThen(actions.onOpenMemories) }
-                } else {
-                    null
-                },
-                tile(R.drawable.ic_book_outline, R.string.chat_lorebook_menu, state.enabled) { closeThen(actions.onOpenLorebook) },
+                tile(
+                    R.drawable.ic_bookmark_outline,
+                    R.string.memories_menu,
+                    enabled = if (state.memoryBooksOn) state.chatShown else state.enabled,
+                    line = stringResource(R.string.memories_menu_line)
+                ) { closeThen(if (state.memoryBooksOn) actions.onOpenMemories else actions.onOpenLorebook) },
                 tile(R.drawable.ic_format_size, R.string.chat_display_menu, state.chatShown) { closeThen(actions.onOpenChatDisplay) },
                 tile(R.drawable.ic_edit, R.string.edit_character_menu, state.character != null) { closeThen(actions.onEditCharacter) }
             ),

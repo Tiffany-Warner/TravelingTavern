@@ -26,7 +26,7 @@ import com.tiffles.travelingtavern.ui.theme.TravelingTavernTheme
 
 /**
  * One lorebook in a list: its cover (the book tile when it has none) at [coverWidth], its name and
- * one line of [supportingText], then [trailing] (an untie button, a checkbox, a menu). The caller
+ * one line of [supportingText] ([overline] above the name, [extraText] last), then [trailing] (an untie button, a checkbox, a menu). The caller
  * adds any tap handling through [modifier].
  */
 @Composable
@@ -36,6 +36,7 @@ fun LorebookRow(
     modifier: Modifier = Modifier,
     coverWidth: Dp = DEFAULT_COVER_WIDTH,
     extraText: String? = null,
+    overline: String? = null,
     trailing: @Composable RowScope.() -> Unit = {}
 ) {
     Row(
@@ -50,6 +51,7 @@ fun LorebookRow(
             modifier = Modifier.width(coverWidth).clip(MaterialTheme.shapes.medium)
         )
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            overline?.let { SecondaryText(it, style = MaterialTheme.typography.bodySmall) }
             Text(card.lorebook.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             SecondaryText(supportingText)
             extraText?.let { SecondaryText(it, style = MaterialTheme.typography.bodySmall) }

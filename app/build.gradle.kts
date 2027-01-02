@@ -41,8 +41,8 @@ android {
         minSdk = 31
         targetSdk = 37
         // See "Versioning" in CLAUDE.md
-        versionCode = 211
-        versionName = "1.17.13"
+        versionCode = 213
+        versionName = "1.17.15"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
